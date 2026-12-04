@@ -139,7 +139,9 @@ function renderSetup() {
       <div class="chips">${[[0, 'Keins'], [15, '15'], [20, '20'], [25, '25']].map(([v, t]) => chip(S_.rounds, v, t, 'SETUP.rounds')).join('')}</div>`
       : `<label class="nomt">Startpunktzahl</label><div class="chips">${[301, 501, 701].map(v => chip(S_.start, v, v, 'SETUP.start')).join('')}</div>
       <label>Format</label>
-      <div class="chips">${chip(S_.mode, 'legs', 'Legs', 'SETUP.mode')}${chip(S_.mode, 'sets', 'Sets (Set = FT 3 Legs)', 'SETUP.mode')}</div>`}
+      <div class="chips">${chip(S_.mode, 'legs', 'Legs', 'SETUP.mode')}${chip(S_.mode, 'sets', 'Sets (Set = FT 3 Legs)', 'SETUP.mode')}</div>
+      <label>Start</label>
+      <div class="chips">${chip(!!S_.din, false, 'Straight In', 'SETUP.din')}${chip(!!S_.din, true, 'Double-In', 'SETUP.din')}</div>`}
       <div class="stepper"><span>First to</span><button onclick="SETUP.to=Math.max(1,SETUP.to-1);renderSetup()">${ic('minus', 18)}</button><b>${S_.to}</b><button onclick="SETUP.to=Math.min(15,SETUP.to+1);renderSetup()">${ic('plus', 18)}</button><span class="mut">${S_.mode === 'sets' && S_.game !== 'cricket' ? 'Sets' : 'Legs'}</span></div>
       ${S_.game !== 'cricket' ? '<p class="hint">Double Out · Checkout-Wege und Caller inklusive.</p>' : ''}</div>
     <button class="btn primary block lg" onclick="startLocal()">Spiel starten</button>
@@ -167,6 +169,7 @@ function startLocal() {
   APP.lastSetup = JSON.parse(JSON.stringify(s)); saveApp();
   if (s.game === 'cricket') return beginCricket(players, { variant: s.variant || 'std', legs: s.to, maxRounds: s.rounds || 0 });
   const fmt = s.mode === 'sets' ? { sets: s.to, legs: 3 } : { legs: s.to, sets: 0 };
+  if (s.din) fmt.din = true;
   beginMatch(players, fmt, { kind: 'local', title: players.length === 2 ? 'Match' : `${players.length}-Spieler-Match`, sub: `${s.start} · ${fmtText(fmt)}`, start: s.start });
 }
 
@@ -187,6 +190,7 @@ function renderAppStats() {
   let h = sel + `<div class="bigstat"><div><span class="kicker">X01-Average · ${esc(pr?.name || '')}</span><div class="huge">${f1(avg)}</div><span class="mut small">${C.matches} Matches</span></div>${ringGauge(avg)}</div>
     <div class="stat-grid">${tiles}</div>`;
   if (ps.avgs.length > 1) h += `<div class="sec">Average-Verlauf</div><div class="card">${avgChart(ps.avgs.slice(-40))}</div>`;
+  h += dblStatsHTML(C);
   const CC = ps.cricket;
   h += `<div class="sec">Cricket</div>${CC && CC.games ? `<div class="stat-grid">
       <div class="stat"><b>${(CC.marks / Math.max(1, CC.visits)).toFixed(2)}</b><span>MPR</span></div>
@@ -215,7 +219,11 @@ function renderProfilePage() {
     <div class="sec">Einstellungen</div><div class="card">
       <div class="switch"><span>Caller-Ansagen<small>Scores werden angesagt</small></span><input type="checkbox" ${st.caller ? 'checked' : ''} onchange="APP.settings.caller=this.checked;saveApp()"></div>
       <div class="switch"><span>Soundeffekte</span><input type="checkbox" ${st.sounds ? 'checked' : ''} onchange="APP.settings.sounds=this.checked;saveApp()"></div>
-      <div class="switch"><span>Darts aufs Doppel erfassen<small>für eine echte Checkout-Quote</small></span><input type="checkbox" ${st.dblTrack ? 'checked' : ''} onchange="APP.settings.dblTrack=this.checked;saveApp()"></div>
+      <div class="switch"><span>Darts aufs Doppel erfassen<small>Aufnahme-Eingabe: Nachfrage für eine echte Checkout-Quote</small></span><input type="checkbox" ${st.dblTrack ? 'checked' : ''} onchange="APP.settings.dblTrack=this.checked;saveApp()"></div>
+      <div class="switch"><span>Einzeldart-Eingabe als Standard<small>jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik</small></span><input type="checkbox" ${st.dartInput ? 'checked' : ''} onchange="APP.settings.dartInput=this.checked;saveApp()"></div>
+      <div class="switch"><span>Großanzeige im Match<small>Restpunkte riesig – gut lesbar vom Oche</small></span><input type="checkbox" ${st.bigView ? 'checked' : ''} onchange="APP.settings.bigView=this.checked;saveApp()"></div>
+      <div class="switch"><span>Bildschirm wach halten<small>während Matches und Training</small></span><input type="checkbox" ${st.wake ? 'checked' : ''} onchange="APP.settings.wake=this.checked;saveApp()"></div>
+      <p class="hint">Spracheingabe: im Match auf das Mikrofon tippen und Scores ansagen („hundertvierzig“, „Check“, „No Score“, „Zurück“). Bei der Einzeldart-Eingabe und im Cricket: „Triple zwanzig, Single fünf, Doppel sechzehn“. ${voiceSupported() ? '' : '<b>Dieser Browser unterstützt keine Spracheingabe.</b>'}</p>
       <label>Tempo der Bot-Würfe</label><select onchange="APP.settings.speed=this.value;saveApp()">
         ${[['fast', 'Schnell'], ['normal', 'Normal'], ['slow', 'Langsam']].map(([k, t]) => `<option value="${k}" ${st.speed === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
     </div>

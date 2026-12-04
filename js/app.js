@@ -12,7 +12,7 @@ function defaultApp() {
     stats: {},        // pid → {x01: Statistik, avgs: [{a, w, at}]}
     records: {},      // pid → {spiel: {best, plays, last, hist: []}}
     history: [],      // letzte lokale Matches
-    settings: { caller: true, sounds: true, speed: 'normal', dblTrack: true },
+    settings: { caller: true, sounds: true, speed: 'normal', dblTrack: true, wake: true, bigView: false, dartInput: false, voice: false },
     activeMatch: null, activeCricket: null, lastSetup: null
   };
 }
@@ -69,6 +69,7 @@ function recordLocalMatch(M) {
     C.hiScore = Math.max(C.hiScore || 0, st.hiScore);
     if (st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
     C.hiAvg = Math.max(C.hiAvg, avg);
+    C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
     if (st.darts >= 9) {
       P_.avgs.push({ a: +avg.toFixed(1), w: won, at: Date.now() });
       if (P_.avgs.length > 200) P_.avgs.shift();
@@ -170,4 +171,129 @@ function stopWalkon(now) {
   if (!a) return;
   if (now) { a.pause(); return; }
   const iv = setInterval(() => { a.volume = Math.max(0, a.volume - 0.07); if (a.volume <= 0.01) { clearInterval(iv); a.pause(); } }, 80);
+}
+
+
+/* ---------------- Bildschirm bleibt an (Wake Lock) ---------------- */
+let WAKE = null, WANT_AWAKE = false;
+async function setAwake(on) {
+  WANT_AWAKE = !!on && setting('wake');
+  try {
+    if (WANT_AWAKE && !WAKE && 'wakeLock' in navigator) {
+      WAKE = await navigator.wakeLock.request('screen');
+      WAKE.addEventListener('release', () => { WAKE = null; });
+    } else if (!WANT_AWAKE && WAKE) { const w = WAKE; WAKE = null; await w.release(); }
+  } catch (e) { WAKE = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && WANT_AWAKE && !WAKE) setAwake(true); });
+
+/* ---------------- Spracheingabe (Deutsch) ---------------- */
+const VOICE = { on: false, rec: null, mute: false, last: '' };
+function voiceSupported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+function voiceBtn() {
+  if (!voiceSupported()) return '';
+  return `<button class="micbtn ${VOICE.on ? 'on' : ''}" onclick="toggleVoice()" title="Spracheingabe">${ic('mic')}</button>`;
+}
+function toggleVoice() {
+  if (VOICE.on) { voiceStop(); toast('Spracheingabe aus'); }
+  else { voiceStart(); }
+  document.querySelectorAll('.micbtn').forEach(b => b.classList.toggle('on', VOICE.on));
+}
+function voiceStart() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('Spracheingabe wird von diesem Browser nicht unterstützt');
+  const rec = new SR();
+  rec.lang = 'de-DE'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 3;
+  rec.onresult = e => {
+    for (let k = e.resultIndex; k < e.results.length; k++) {
+      if (!e.results[k].isFinal) continue;
+      const alts = Array.from(e.results[k]).map(a => a.transcript.trim());
+      voiceDispatch(alts);
+    }
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { VOICE.on = false; toast('Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben'); document.querySelectorAll('.micbtn').forEach(b => b.classList.remove('on')); }
+  };
+  rec.onend = () => { if (VOICE.on) setTimeout(() => { try { rec.start(); } catch (e) { } }, 250); };
+  try { rec.start(); VOICE.rec = rec; VOICE.on = true; toast('Spracheingabe an – sag z. B. „hundertvierzig“'); }
+  catch (e) { toast('Spracheingabe konnte nicht gestartet werden'); }
+}
+function voiceStop() { VOICE.on = false; try { VOICE.rec && VOICE.rec.stop(); } catch (e) { } VOICE.rec = null; }
+function voiceHeard(t, ok) {
+  const el = document.createElement('div'); el.className = 'heard ' + (ok ? 'ok' : 'no'); el.textContent = (ok ? '' : '? ') + t;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1600);
+}
+// Verteilt das Gesagte an den aktiven Bildschirm
+function voiceDispatch(alts) {
+  if (VOICE.mute) return;
+  for (const t of alts) {
+    let ok = false;
+    const opts = document.querySelectorAll('#modal:not(.hidden) .opt-grid button[data-v]');
+    if (opts.length) {
+      const n = deNum(t);
+      const b = [...opts].find(x => +x.dataset.v === n);
+      if (b) { b.click(); ok = true; }
+    } else if (typeof AM !== 'undefined' && AM) ok = x01Voice(t);
+    else if (typeof CG !== 'undefined' && CG) ok = cricketVoice(t);
+    else if (typeof TR !== 'undefined' && TR) ok = trainingVoice(t);
+    if (ok) { voiceHeard(t, true); return; }
+  }
+  voiceHeard(alts[0] || '', false);
+}
+// Befehle
+function voiceCmd(t) {
+  t = t.toLowerCase();
+  if (/zurück|rückgängig|undo|korrigier|falsch/.test(t)) return 'undo';
+  if (/^(check|checkout|gecheckt|aus|game ?shot|ausgecheckt|fertig)\b/.test(t) || /\bcheck(out)?\b/.test(t)) return 'check';
+  if (/no ?score|kein(e)? ?(score|punkte)|nichts|^null$|^bust|überworfen/.test(t)) return 'zero';
+  return null;
+}
+// Deutsche Zahlwörter → Zahl (0–180), auch „140“, „einhundertachtzig“, „hundert vierzig“
+const DE_U = { null: 0, ein: 1, eins: 1, eine: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9 };
+const DE_T = { zehn: 10, elf: 11, zwölf: 12, dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19 };
+const DE_Z = { zwanzig: 20, dreißig: 30, dreissig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 };
+function below100(t) {
+  if (t in DE_U) return DE_U[t]; if (t in DE_T) return DE_T[t]; if (t in DE_Z) return DE_Z[t];
+  const u = t.indexOf('und');
+  if (u > 0) { const a = DE_U[t.slice(0, u)], b = DE_Z[t.slice(u + 3)]; if (a != null && b != null) return a + b; }
+  return null;
+}
+function deNum(text) {
+  const raw = String(text).toLowerCase();
+  const dig = raw.match(/\d+/);
+  if (dig) return +dig[0];
+  let t = raw.replace(/punkte?|darts?|bitte|score/g, '').replace(/[^a-zäöüß]/g, '');
+  if (!t) return null;
+  let n = 0;
+  const h = t.indexOf('hundert');
+  if (h >= 0) {
+    const pre = t.slice(0, h);
+    if (pre === '' || pre === 'ein' || pre === 'eins' || pre === 'einen') n = 100; else return null;
+    t = t.slice(h + 7);
+    if (t.startsWith('und')) t = t.slice(3);
+    if (!t) return n;
+  }
+  const r = below100(t);
+  return r == null ? null : n + r;
+}
+// Einzelne Darts aus Sprache: „Triple zwanzig, Single fünf, Doppel sechzehn“, „Bull“, „daneben“
+function parseDarts(text, cricket) {
+  const toks = String(text).toLowerCase().replace(/[,.;]/g, ' ').split(/\s+/).filter(Boolean);
+  const out = []; let m = null;
+  for (let k = 0; k < toks.length; k++) {
+    const w = toks[k];
+    if (/^(triple|treble|tripel|dreifach|t)$/.test(w)) { m = 3; continue; }
+    if (/^(doppel|double|doppelt|d)$/.test(w)) { m = 2; continue; }
+    if (/^(single|einfach|s)$/.test(w)) { m = 1; continue; }
+    if (/^(daneben|vorbei|miss|null|nichts|kein)$/.test(w)) { out.push({ m: 0, n: 0 }); m = null; continue; }
+    if (/^(bull|bullseye|bulls)$/.test(w)) { out.push(m === 1 ? { m: 1, n: 25 } : { m: 2, n: 25 }); m = null; continue; }
+    const tm = w.match(/^([tds])(\d+)$/);
+    if (tm) { out.push({ m: { t: 3, d: 2, s: 1 }[tm[1]], n: +tm[2] }); m = null; continue; }
+    let n = deNum(w);
+    if (n == null && toks[k + 1]) { n = deNum(w + toks[k + 1]); if (n != null) k++; }
+    if (n == null) continue;
+    if (n === 25 || n === 50) { out.push({ m: n === 50 ? 2 : 1, n: 25 }); m = null; continue; }
+    if (n >= 1 && n <= 20) { out.push({ m: m || 1, n }); m = null; }
+  }
+  return out.slice(0, 3);
 }

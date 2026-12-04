@@ -120,32 +120,47 @@ function setupCost(s) {
   if (s.n === 25) return 8;
   return 1;
 }
-// CO[k][r] = {cost, route:[seg,...]} – beste Route mit max. k Darts
-const CO = [null, [], [], []];
-(function buildCheckouts() {
-  for (let r = 0; r <= 170; r++) { CO[1][r] = null; CO[2][r] = null; CO[3][r] = null; }
+// Tabelle[k][r] = {cost, route:[seg,...]} – beste Route mit max. k Darts. dblCost = Vorliebe je Doppel (kleiner = lieber)
+function makeCO(dblCost) {
+  const T = [null, [], [], []];
+  for (let r = 0; r <= 170; r++) { T[1][r] = null; T[2][r] = null; T[3][r] = null; }
   SEGS.filter(s => s.m === 2).forEach(d => {
     const v = segVal(d);
-    const c = 100 + (DBL_COST[d.n] ?? 4);
-    if (!CO[1][v] || c < CO[1][v].cost) CO[1][v] = { cost: c, route: [d] };
+    const c = 100 + (dblCost[d.n] ?? 4);
+    if (!T[1][v] || c < T[1][v].cost) T[1][v] = { cost: c, route: [d] };
   });
   for (let k = 2; k <= 3; k++) {
     for (let r = 2; r <= 170; r++) {
-      let best = CO[k - 1][r];
+      let best = T[k - 1][r];
       for (const s of SEGS) {
         const v = segVal(s), rest = r - v;
         if (rest < 2) continue;
-        const sub = CO[k - 1][rest];
+        const sub = T[k - 1][rest];
         if (!sub) continue;
         const c = sub.cost + 100 + setupCost(s);
         if (!best || c < best.cost) best = { cost: c, route: [s, ...sub.route] };
       }
-      CO[k][r] = best;
+      T[k][r] = best;
     }
   }
-})();
-function checkoutRoute(rem, darts = 3) { return rem >= 2 && rem <= 170 ? (CO[darts][rem] ? CO[darts][rem].route : null) : null; }
-function checkoutText(rem, darts = 3) { const r = checkoutRoute(rem, darts); return r ? r.map(segLabel).join(' ') : ''; }
+  return T;
+}
+const CO = makeCO(DBL_COST);
+// Persönliche Checkout-Tabelle aus der eigenen Doppel-Statistik (dd = {Doppelzahl: [Versuche, Treffer]})
+const CO_CACHE = {};
+function personalCO(dd) {
+  if (!dd) return null;
+  const rows = Object.entries(dd).filter(([, v]) => v[0] >= 6);
+  const att = rows.reduce((a, [, v]) => a + v[0], 0);
+  if (att < 30 || rows.length < 2) return null;
+  const mean = rows.reduce((a, [, v]) => a + v[1], 0) / att;
+  const cost = { ...DBL_COST };
+  rows.forEach(([n, v]) => { cost[n] = clamp((DBL_COST[n] ?? 4) - (v[1] / v[0] - mean) * 30, -4, 14); });
+  const key = Object.keys(cost).sort().map(k => k + ':' + Math.round(cost[k])).join(',');
+  return CO_CACHE[key] || (CO_CACHE[key] = makeCO(cost));
+}
+function checkoutRoute(rem, darts = 3, T = CO) { T = T || CO; return rem >= 2 && rem <= 170 ? (T[darts][rem] ? T[darts][rem].route : null) : null; }
+function checkoutText(rem, darts = 3, T = CO) { const r = checkoutRoute(rem, darts, T); return r ? r.map(segLabel).join(' ') : ''; }
 function canFinish(rem) { return !!checkoutRoute(rem, 3); }
 function minDarts(rem) { for (let k = 1; k <= 3; k++) if (checkoutRoute(rem, k)) return k; return 4; }
 
@@ -200,27 +215,56 @@ function pickTarget(rem, left) {
   if (r3) return r3[0];
   return { m: 3, n: 20 };
 }
-// Eine Aufnahme (3 Darts) der KI
-function aiVisit(sk, rem) {
-  let r = rem, dblAtt = 0;
+// Eine Aufnahme (3 Darts) der KI. needIn = Double-In noch offen (Punkte zählen erst ab dem ersten Doppel)
+function aiVisit(sk, rem, needIn = false) {
+  let r = rem, dblAtt = 0, inHit = false;
   const darts = [];
   for (let i = 0; i < 3; i++) {
+    if (needIn) {
+      const hit = throwDart(sk, { m: 2, n: R.chance(0.7) ? 20 : 16 });
+      darts.push(segLabel(hit));
+      if (hit.m === 2) { needIn = false; inHit = true; r -= segVal(hit); }
+      continue;
+    }
     const tg = pickTarget(r, 3 - i);
     if (tg.m === 2 && segVal(tg) === r) dblAtt++;
     const hit = throwDart(sk, tg);
     const v = segVal(hit);
     darts.push(segLabel(hit));
     const nr = r - v;
-    if (nr === 0 && hit.m === 2) return { score: rem, finished: true, dartsUsed: i + 1, dblAtt, darts };
+    if (nr === 0 && hit.m === 2) return { score: rem, finished: true, dartsUsed: i + 1, dblAtt, darts, inHit };
     if (nr < 2) return { score: 0, bust: true, dblAtt, darts };
     r = nr;
   }
-  return { score: rem - r, dblAtt, darts };
+  return { score: rem - r, dblAtt, darts, inHit };
 }
+// Auswertung einzelner Darts (Dart-für-Dart-Eingabe): Aufnahme-Ergebnis + Detail-Statistik
+// detail = [{m, n}], m: 0 = daneben, 1/2/3; n: 1–20 oder 25
+function evalDarts(rem, detail, needIn = false) {
+  let r = rem, dblAtt = 0, inHit = false;
+  const dd = {}, sc = [0, 0, 0], labels = [];
+  for (let i = 0; i < detail.length; i++) {
+    const d = detail[i], v = segVal(d);
+    labels.push(segLabel(d));
+    if (needIn) {
+      if (d.m === 2) { needIn = false; inHit = true; } else continue;
+    }
+    // Wurf auf ein Doppel, mit dem man auschecken könnte
+    const tgt = r === 50 ? 25 : (r <= 40 && r % 2 === 0 ? r / 2 : null);
+    if (tgt) { dblAtt++; dd[tgt] = dd[tgt] || [0, 0]; dd[tgt][0]++; if (d.m === 2 && d.n === tgt) dd[tgt][1]++; }
+    if (r > 99) { sc[0]++; if (d.m === 3) sc[1]++; if (d.m === 3 && d.n === 20) sc[2]++; }
+    const nr = r - v;
+    if (nr === 0 && d.m === 2) return { score: rem, finished: true, dartsUsed: i + 1, dblAtt, darts: labels, dstat: { dd, sc }, inHit, done: true };
+    if (nr < 2 && !(nr === 0 && d.m === 2)) return { score: 0, bust: true, dblAtt, darts: labels, dstat: { dd, sc }, done: true };
+    r = nr;
+  }
+  return { score: rem - r, dblAtt, darts: labels, dstat: { dd, sc }, inHit, done: detail.length >= 3 };
+}
+function mergeDd(into, dd) { for (const [k, v] of Object.entries(dd || {})) { into[k] = into[k] || [0, 0]; into[k][0] += v[0]; into[k][1] += v[1]; } return into; }
 
 /* ---------------- Match-Logik (gemeinsam für Spieler & Simulation) ---------------- */
 function newStats() {
-  return { points: 0, darts: 0, f9p: 0, f9d: 0, s100: 0, s140: 0, s180: 0, coHit: 0, coAtt: 0, hiCo: 0, bestLeg: 0, legsWon: 0, nine: 0, hiScore: 0 };
+  return { points: 0, darts: 0, f9p: 0, f9d: 0, s100: 0, s140: 0, s180: 0, coHit: 0, coAtt: 0, hiCo: 0, bestLeg: 0, legsWon: 0, nine: 0, hiScore: 0, dd: {}, sc: [0, 0, 0] };
 }
 // fmt: {legs: n, sets: m}  (sets=0 → nur Legs, "first to legs")
 // players: Array mit 2–4 Spielern
@@ -230,13 +274,14 @@ function newMatch(players, fmt, starter = 0, start = 501) {
     p: players, fmt, start, rem: Array(n).fill(start), legs: z(), sets: z(),
     legStarter: starter, setStarter: starter, turn: starter, legNo: 1,
     legDarts: z(), legVisits: z(), log: [], stats: players.map(() => newStats()),
-    done: false, winner: -1, legWinners: []
+    done: false, winner: -1, legWinners: [], inOk: Array(n).fill(!fmt.din), tw: z()
   };
 }
 function newLeg(M, newSet) {
   const n = M.p.length;
   M.legNo++;
   M.rem = Array(n).fill(M.start); M.legDarts = Array(n).fill(0); M.legVisits = Array(n).fill(0); M.log = [];
+  M.inOk = Array(n).fill(!M.fmt.din);
   if (newSet) { M.setStarter = (M.setStarter + 1) % n; M.legStarter = M.setStarter; }
   else M.legStarter = (M.legStarter + 1) % n;
   M.turn = M.legStarter;
@@ -253,6 +298,8 @@ function applyVisit(M, i, v) {
   if (pts === 180) st.s180++; else if (pts >= 140) st.s140++; else if (pts >= 100) st.s100++;
   if (pts > st.hiScore) st.hiScore = pts;
   st.coAtt += v.dblAtt || 0;
+  if (v.dstat) { st.dd = mergeDd(st.dd || {}, v.dstat.dd); st.sc = (st.sc || [0, 0, 0]).map((x, k) => x + v.dstat.sc[k]); }
+  if (M.fmt.din && !v.bust && (v.inHit || pts > 0)) M.inOk[i] = true;
   M.legDarts[i] += darts;
   M.rem[i] = before - pts;
   M.log.push({ i, score: pts, bust: !!v.bust, rem: M.rem[i], fin: !!v.finished, darts: v.darts || null });
@@ -279,6 +326,7 @@ function applyVisit(M, i, v) {
   } else {
     M.turn = (i + 1) % M.p.length;
   }
+  if (M.p[i] && M.p[i].team) M.tw[i] = 1 - (M.tw[i] || 0); // Paare: Partner wirft als Nächstes
   return ev;
 }
 function statAvg(st) { return st.darts ? st.points / st.darts * 3 : 0; }
@@ -292,13 +340,14 @@ function simMatch(skA, skB, fmt) {
   let guard = 0;
   while (!M.done && guard++ < 20000) {
     const i = M.turn;
-    applyVisit(M, i, aiVisit(sk[i], M.rem[i]));
+    applyVisit(M, i, aiVisit(sk[i], M.rem[i], M.fmt.din && !M.inOk[i]));
   }
   return M;
 }
 function fmtText(fmt) {
-  if (fmt.sets) return `First to ${fmt.sets} Sets`;
-  return `First to ${fmt.legs} Legs`;
+  const din = fmt.din ? ' · Double-In' : '';
+  if (fmt.sets) return `First to ${fmt.sets} Sets${fmt.legs && fmt.legs !== 3 ? ` (Satz FT ${fmt.legs})` : ''}${din}`;
+  return `First to ${fmt.legs} Legs${din}`;
 }
 function scoreText(M, i = 0) {
   const arr = M.fmt.sets ? M.sets : M.legs;
@@ -306,4 +355,4 @@ function scoreText(M, i = 0) {
   return `${arr[i]}–${arr[1 - i]}`;
 }
 
-if (typeof module !== 'undefined') module.exports = { R, clamp, makeSkill, aiVisit, simMatch, statAvg, statCo, checkoutText, checkoutRoute, canFinish, minDarts, newMatch, applyVisit, COUNTRIES, NICKNAMES, weightedCountry };
+if (typeof module !== 'undefined') module.exports = { R, clamp, makeSkill, aiVisit, evalDarts, personalCO, simMatch, statAvg, statCo, checkoutText, checkoutRoute, canFinish, minDarts, newMatch, applyVisit, COUNTRIES, NICKNAMES, weightedCountry };

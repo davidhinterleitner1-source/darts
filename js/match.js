@@ -1,13 +1,16 @@
 /* ============================================================
-   DARTS APP – X01-Match-Bildschirm (2–4 Spieler, Menschen & Bots,
-   Karriere-Matches, Caller, Eingabe)
+   DARTS – X01-Match-Bildschirm
+   2–4 Spieler oder Paare, Menschen & Bots, Karriere-Matches,
+   Aufnahme- oder Einzeldart-Eingabe, Spracheingabe, Großanzeige,
+   Double-In, Caller
    ============================================================ */
 
-let AM = null;      // aktives Match {M, ctx, undo[]}
-let inp = '';       // aktuelle Eingabe
+let AM = null;      // aktives Match {M, ctx, undo[], dIn[]}
+let inp = '';       // Eingabe (Aufnahme-Modus)
 let busy = false;   // ein Bot wirft gerade
+let dMult = 1;      // Multiplikator (Einzeldart-Modus)
 
-const isCareerCtx = ctx => ctx && (ctx.kind === 'tour' || ctx.kind === 'qual');
+const isCareerCtx = ctx => ctx && (ctx.kind === 'tour' || ctx.kind === 'qual' || ctx.kind === 'wcup');
 
 /* ---------------- Sound & Caller ---------------- */
 let voice = null, actx = null;
@@ -24,6 +27,9 @@ function speak(t) {
   const u = new SpeechSynthesisUtterance(t);
   if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
   u.rate = 1.0; u.pitch = 0.85;
+  // Während der Caller spricht, hört die Spracheingabe nicht zu
+  u.onstart = () => { VOICE.mute = true; };
+  u.onend = () => setTimeout(() => { VOICE.mute = false; }, 350);
   speechSynthesis.speak(u);
 }
 function sfx(kind) {
@@ -48,12 +54,16 @@ function banner(html, cls = '', ms = 1300) {
 function speedMs() { return { fast: 220, normal: 550, slow: 900 }[setting('speed')] || 550; }
 function firstName(n) { return String(n).split(' ')[0]; }
 
+/* ---------------- Paare (Nations Cup): wer wirft gerade? ---------------- */
+function thrower(M, i = M.turn) { const s = M.p[i]; return s && s.team ? s.team[M.tw ? (M.tw[i] || 0) : 0] : s; }
+
 /* ---------------- Match starten ---------------- */
 function activeMatchAny() { return (APP && APP.activeMatch) || (S && S.activeMatch) || null; }
 function anyGameRunning() { return activeMatchAny() || (APP && APP.activeCricket); }
 function startTourMatch() {
   if (S.activeMatch) return resumeMatch('career');
   const T = S.activeTour;
+  if (T.stage === 'wcup') return startWcupMatch();
   let oppId, fmt, sub;
   if (T.stage === 'qual') { oppId = T.qualOpp; fmt = (T.ucfg && T.ucfg.fmt.q) || qualFmt(); sub = 'Qualifikation'; }
   else if (T.stage === 'groups') { oppId = userOpponent(T); fmt = groupFmt(true); sub = `Gruppe ${'ABCD'[T.gm[T.pending].g]} · Spieltag ${T.md}`; }
@@ -69,29 +79,28 @@ function beginMatch(players, fmt, ctx) {
   if (activeMatchAny()) { toast('Es läuft bereits ein Match'); return resumeMatch(APP.activeMatch ? 'app' : 'career'); }
   showWalkon(players, ctx, starter => {
     const M = newMatch(players, fmt, starter, ctx.start || 501);
-    AM = { M, ctx, undo: [] };
+    AM = { M, ctx, undo: [], dIn: [] };
     persist();
     speak('Game on!');
     enterMatch();
   });
 }
+function sideNames(p) { return p.team ? p.team.map(t => firstName(t.name)).join(' & ') : ''; }
 function showWalkon(players, ctx, cb) {
   const big = ctx.type && EV[ctx.type] && EV[ctx.type].major;
-  const card = (p, cls) => `<div class="wo-player ${cls}">${avatar(p, 92, 'ring' + (p.bot ? ' red' : ''))}
-      <div><div class="big">${esc(p.name)}</div>${p.nick ? `<div class="nick">„${esc(p.nick)}“</div>` : ''}
-      ${p.walkon ? `<div class="song">Walk-on: ${esc(p.walkon)}</div>` : `<div class="small mut">${p.country ? `<span class="fl">${flagOf(p.country)}</span> ` : ''}${p.bot ? 'Ø ' + f1(p.avg) : ''}</div>`}</div></div>`;
+  const card = (p, cls) => `<div class="wo-player ${cls}">${p.team ? `<div class="wo-flag fl">${flagOf(p.country)}</div>` : avatar(p, 92, 'ring' + (p.bot ? ' red' : ''))}
+      <div><div class="big">${esc(p.name)}</div>${p.team ? `<div class="nick">${esc(p.team.map(t => t.name).join(' & '))}</div>` : p.nick ? `<div class="nick">„${esc(p.nick)}“</div>` : ''}
+      ${p.walkon ? `<div class="song">Walk-on: ${esc(p.walkon)}</div>` : `<div class="small mut">${!p.team && p.country ? `<span class="fl">${flagOf(p.country)}</span> ` : ''}${p.bot && !p.team ? 'Ø ' + f1(p.avg) : ''}</div>`}</div></div>`;
   let stage;
   if (players.length === 2) {
-    // Gegner zuerst ankündigen, du kommst als Zweiter
     const order = players[0].bot ? [0, 1] : [1, 0];
     stage = card(players[order[0]], 'opp') + '<div class="vs">VS</div>' + card(players[order[1]], 'me');
   } else {
     stage = `<div class="wo-list">${players.map(p => `<div class="wo-row">${avatar(p, 48, 'ring' + (p.bot ? ' red' : ''))}<b>${esc(p.name)}</b><span class="mut small">${p.bot ? 'Ø ' + f1(p.avg) : ''}</span></div>`).join('')}</div>`;
   }
-  const btns = players.map((p, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-s="${i}">${isCareerCtx(ctx) ? (i === 0 ? 'Ich beginne' : 'Gegner beginnt') : esc(firstName(p.name)) + ' beginnt'}</button>`).join('');
+  const btns = players.map((p, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-s="${i}">${isCareerCtx(ctx) ? (i === 0 ? (p.team ? 'Wir beginnen' : 'Ich beginne') : 'Gegner beginnt') : esc(firstName(p.name)) + ' beginnt'}</button>`).join('');
   const back = isCareerCtx(ctx) ? 'renderTour()' : 'go(\'play\')';
   show(`<div class="walkon ${big ? 'major' : ''}">
-    <div class="lights"></div>
     <div class="intro">${esc(ctx.title)}${ctx.venue ? ' · ' + esc(ctx.venue) : ''}</div>
     <div class="intro sub">${esc(ctx.sub)}</div>
     ${stage}
@@ -115,10 +124,11 @@ function showWalkon(players, ctx, cb) {
 function resumeMatch(src = 'career') {
   AM = src === 'app' ? APP.activeMatch : S.activeMatch;
   if (!AM) return go('play');
+  AM.dIn = AM.dIn || [];
   enterMatch();
 }
 function enterMatch() {
-  busy = false; inp = '';
+  busy = false; inp = ''; dMult = 1;
   document.removeEventListener('keydown', onKey);
   document.addEventListener('keydown', onKey);
   renderMatch();
@@ -134,23 +144,39 @@ function clearActive(ctx) {
   else { APP.activeMatch = null; saveApp(); }
 }
 
+/* ---------------- Persönliche Checkout-Wege ---------------- */
+function playerDd(p) {
+  if (!p || p.bot) return null;
+  if (p.pid != null && APP.stats[p.pid]) return APP.stats[p.pid].x01.dd;
+  if (p.id === 0 && S && S.career) return S.career.dd;
+  return null;
+}
+function coFor(p, rem) {
+  const T = personalCO(playerDd(p));
+  return { text: rem <= 170 ? checkoutText(rem, 3, T) : '', mine: !!T };
+}
+
 /* ---------------- Rendering ---------------- */
-function isHumanTurn() { const M = AM && AM.M; return M && !M.done && !busy && !M.p[M.turn].bot; }
+function isHumanTurn() { const M = AM && AM.M; return M && !M.done && !busy && !thrower(M).bot; }
 function renderMatch() {
   if (!AM) return;
   const { M, ctx } = AM;
-  const n = M.p.length;
+  const n = M.p.length, big = setting('bigView');
   const pl = i => {
-    const p = M.p[i], st = M.stats[i], on = M.turn === i && !M.done;
-    const rem = M.rem[i];
-    const co = rem <= 170 ? checkoutText(rem) : '';
+    const side = M.p[i], st = M.stats[i], on = M.turn === i && !M.done;
+    const th = thrower(M, i);
+    let rem = M.rem[i];
+    if (on && AM.dIn.length && isHumanTurn()) { const e = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]); if (!e.bust) rem = M.rem[i] - e.score; }
+    const needIn = M.fmt.din && !M.inOk[i];
+    const co = needIn ? { text: 'Erst ein Doppel', mine: false } : coFor(th, rem);
     const last = [...M.log].reverse().find(x => x.i === i);
-    return `<div class="pl ${on ? 'on' : ''} ${p.bot ? 'opp' : ''}">
+    return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}">
       <div class="last">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
-      <div class="pn">${avatar(p, 26)}<span class="nmx">${esc(p.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
-      <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span></div>
+      <div class="pn">${side.team ? `<span class="fl">${flagOf(side.country)}</span>` : avatar(side, 26)}<span class="nmx">${esc(side.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
+      ${side.team ? `<div class="thrower">Am Wurf: <b>${esc(firstName(th.name))}</b></div>` : ''}
+      <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}</div>
       <div class="rem">${rem}</div>
-      <div class="co">${co}</div>
+      <div class="co ${co.mine ? 'mine' : ''}">${co.text}</div>
       <div class="ps"><span>Ø <b>${f1(statAvg(st))}</b></span><span>Darts <b>${M.legDarts[i]}</b></span></div>
     </div>`;
   };
@@ -158,37 +184,63 @@ function renderMatch() {
     `<span class="${M.p[x.i].bot ? 'op' : 'me'} ${x.score >= 100 ? 'hi' : ''}">${esc(firstName(M.p[x.i].name))} ${x.bust ? 'Bust' : x.score}${x.fin ? ' ✓' : ''}</span>`).join('');
   const legInfo = M.fmt.sets ? `Set ${M.sets.reduce((a, b) => a + b, 0) + 1} · Leg ${M.legs.reduce((a, b) => a + b, 0) + 1}` : `Leg ${M.legNo}`;
   let input;
-  if (isHumanTurn()) {
-    const cur = M.p[M.turn];
-    const quick = [26, 41, 45, 55, 60, 81, 85, 95, 100, 121, 140, 180]
-      .map(v => `<button class="${v >= 100 ? 't' : ''}" onclick="submitUser(${v})">${v}</button>`).join('');
-    const canCo = canFinish(M.rem[M.turn]);
-    const multiHuman = M.p.filter(p => !p.bot).length > 1;
-    input = `<div class="input">
-      <div class="disp">${multiHuman ? `<div class="who-turn">${avatar(cur, 34)}<b>${esc(firstName(cur.name))}</b></div>` : ''}<div class="v ${inp ? '' : 'ph'}" id="disp">${inp || 'Score'}</div></div>
-      <div class="quick">${quick}</div>
-      <div class="keys">
-        <button onclick="press(1)">1</button><button onclick="press(2)">2</button><button onclick="press(3)">3</button><button class="fn" onclick="delKey()">Löschen</button>
-        <button onclick="press(4)">4</button><button onclick="press(5)">5</button><button onclick="press(6)">6</button><button class="ok" onclick="okKey()">OK</button>
-        <button onclick="press(7)">7</button><button onclick="press(8)">8</button><button onclick="press(9)">9</button>
-        <button class="fn" onclick="undo()" ${AM.undo.length ? '' : 'disabled'}>${ic('undo', 18)}</button><button onclick="press(0)">0</button>
-        <button class="fn redk" onclick="submitUser(0)">No Score</button><button class="fn co" ${canCo ? '' : 'disabled'} onclick="submitUser(AM.M.rem[AM.M.turn])">Check</button>
-      </div></div>`;
-  } else {
-    const cur = M.p[M.turn];
+  if (isHumanTurn()) input = setting('dartInput') ? dartPadHTML() : visitPadHTML();
+  else {
+    const cur = thrower(M);
     input = `<div class="input"><div class="ai-throw" id="aiz"><div class="sum">${M.done ? 'Match beendet' : esc(cur.name) + ' ist am Oche …'}</div>
       <div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div></div></div>`;
   }
-  show(`<div class="match">
-    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button><div class="t"><b>${esc(ctx.title)}</b><span>${esc(ctx.sub)} · ${legInfo}</span></div></div>
+  show(`<div class="match ${big ? 'bigview' : ''}">
+    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button><div class="t"><b>${esc(ctx.title)}</b><span>${esc(ctx.sub)} · ${legInfo}</span></div>
+      ${voiceBtn()}<button class="${big ? 'on' : ''}" onclick="toggleBig()" title="Großanzeige">${ic('expand')}</button></div>
     <div class="sb n${n}">${M.p.map((_, i) => pl(i)).join('')}</div>
     <div class="vlog">${vlog}</div>
     ${input}
   </div>`);
 }
+function modeSwitch() {
+  const d = setting('dartInput');
+  return `<div class="modesw"><button class="${d ? '' : 'on'}" onclick="setInputMode(false)">Aufnahme</button><button class="${d ? 'on' : ''}" onclick="setInputMode(true)">Einzeldarts</button></div>`;
+}
+function setInputMode(dart) { APP.settings.dartInput = dart; saveApp(); AM.dIn = []; inp = ''; renderMatch(); }
+function toggleBig() { APP.settings.bigView = !setting('bigView'); saveApp(); renderMatch(); }
+function whoTurnHTML() {
+  const M = AM.M, cur = thrower(M);
+  const multi = M.p.filter(p => !p.bot).length > 1 || M.p[M.turn].team;
+  return multi ? `<div class="who-turn">${avatar(cur, 30)}<b>${esc(firstName(cur.name))}</b></div>` : '';
+}
+function visitPadHTML() {
+  const M = AM.M;
+  const quick = [26, 41, 45, 55, 60, 81, 85, 95, 100, 121, 140, 180]
+    .map(v => `<button class="${v >= 100 ? 't' : ''}" onclick="submitUser(${v})">${v}</button>`).join('');
+  const canCo = canFinish(M.rem[M.turn]) && !(M.fmt.din && !M.inOk[M.turn]);
+  return `<div class="input">${modeSwitch()}
+    <div class="disp">${whoTurnHTML()}<div class="v ${inp ? '' : 'ph'}" id="disp">${inp || 'Score'}</div></div>
+    <div class="quick">${quick}</div>
+    <div class="keys">
+      <button onclick="press(1)">1</button><button onclick="press(2)">2</button><button onclick="press(3)">3</button><button class="fn" onclick="delKey()">Löschen</button>
+      <button onclick="press(4)">4</button><button onclick="press(5)">5</button><button onclick="press(6)">6</button><button class="ok" onclick="okKey()">OK</button>
+      <button onclick="press(7)">7</button><button onclick="press(8)">8</button><button onclick="press(9)">9</button>
+      <button class="fn" onclick="undo()" ${AM.undo.length ? '' : 'disabled'}>${ic('undo', 18)}</button><button onclick="press(0)">0</button>
+      <button class="fn redk" onclick="submitUser(0)">No Score</button><button class="fn co" ${canCo ? '' : 'disabled'} onclick="submitUser(AM.M.rem[AM.M.turn])">Check</button>
+    </div></div>`;
+}
+function dartPadHTML() {
+  const M = AM.M, i = M.turn;
+  const e = AM.dIn.length ? evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]) : null;
+  const slots = [0, 1, 2].map(k => { const d = AM.dIn[k]; return `<span class="${d ? '' : 'e'}">${d ? segLabel(d) : ''}</span>`; }).join('');
+  const nums = Array.from({ length: 20 }, (_, k) => `<button onclick="dTap(${k + 1})">${k + 1}</button>`).join('');
+  return `<div class="input dartmode">${modeSwitch()}
+    <div class="disp">${whoTurnHTML()}<div class="dslots">${slots}</div><div class="dsum"><span>Aufnahme</span><b>${e ? (e.bust ? 'Bust' : e.score) : 0}</b></div></div>
+    <div class="crmult">${[[1, 'Single'], [2, 'Double'], [3, 'Triple']].map(([m, t]) => `<button class="${dMult === m ? 'on' : ''}" onclick="dMult=${m};renderMatch()">${t}</button>`).join('')}</div>
+    <div class="dgrid">${nums}</div>
+    <div class="dfoot"><button onclick="dTap(25)">25</button><button onclick="dBull()">Bull</button><button class="miss" onclick="dTap(0)">Daneben</button>
+      <button class="fn" onclick="dBack()">${ic('undo', 18)}</button><button class="ok" onclick="dCommit()">${AM.dIn.length && AM.dIn.length < 3 ? 'Fertig' : 'OK'}</button></div>
+  </div>`;
+}
 function updDisp() { const d = $('#disp'); if (!d) return; d.textContent = inp || 'Score'; d.classList.toggle('ph', !inp); }
 
-/* ---------------- Eingabe ---------------- */
+/* ---------------- Eingabe: Aufnahme ---------------- */
 function press(d) {
   if (!isHumanTurn()) return;
   const n = String(+(inp + d));
@@ -206,7 +258,7 @@ function onKey(e) {
 // Generischer Auswahl-Dialog (auch vom Training benutzt)
 function ask(title, sub, opts, cb, cancel = true) {
   modal(`<h2 class="center">${title}</h2>${sub ? `<p class="center mut small">${sub}</p>` : ''}
-    <div class="opt-grid">${opts.map((o, i) => `<button class="btn ${o.cls || ''}" data-i="${i}">${o.l}</button>`).join('')}</div>
+    <div class="opt-grid">${opts.map((o, i) => `<button class="btn ${o.cls || ''}" data-i="${i}" data-v="${o.v}">${o.l}</button>`).join('')}</div>
     ${cancel ? '<button class="btn ghost block" style="margin-top:14px" data-i="-1">Abbrechen</button>' : ''}`);
   $('#modal').dataset.lock = '1';
   $('#modal').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => {
@@ -223,7 +275,8 @@ function submitUser(v) {
   const rem = M.rem[i];
   const md = minDarts(rem);
   const track = setting('dblTrack');
-  if (v === rem && md <= 3) {
+  const needIn = M.fmt.din && !M.inOk[i];
+  if (v === rem && md <= 3 && !needIn) {
     const afterDarts = du => {
       const maxD = du - md + 1;
       if (!track || maxD <= 1) return commit({ score: v, finished: true, dartsUsed: du, dblAtt: 1 });
@@ -238,17 +291,55 @@ function submitUser(v) {
   const bust = v > rem || rem - v === 1 || v === rem;
   const finish = s => commit({ score: bust ? 0 : v, bust, dblAtt: s });
   if (bust) toast('Überworfen! (Bust)');
-  if (track && md <= 2) {
+  if (track && md <= 2 && !needIn) {
     const maxD = 3 - md + 1;
     ask('Darts auf Doppel?', `Rest war ${rem}. Wie viele Darts gingen aufs Doppel?`,
       Array.from({ length: maxD + 1 }, (_, k) => ({ l: k, v: k })), finish);
   } else finish(0);
 }
+
+/* ---------------- Eingabe: Einzeldarts ---------------- */
+let dTimer = null; // automatisches Bestätigen nach dem 3. Dart
+function dStopTimer() { if (dTimer) { clearTimeout(dTimer); dTimer = null; busy = false; } }
+function dTap(n) {
+  if (!isHumanTurn() || AM.dIn.length >= 3) return;
+  let m = n === 0 ? 0 : dMult;
+  if (n === 25 && m === 3) m = 2;
+  AM.dIn.push({ m, n });
+  dMult = 1; sfx('dart');
+  const M = AM.M, i = M.turn;
+  const e = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]);
+  renderMatch();
+  if (e.done) {
+    busy = true; const tok = AM.dIn;
+    clearTimeout(dTimer);
+    dTimer = setTimeout(() => { dTimer = null; busy = false; if (AM && AM.dIn === tok && tok.length) dCommit(); }, 380);
+  }
+}
+function dBull() { dMult = 2; dTap(25); }
+function dBack() {
+  dStopTimer();
+  if (AM.dIn.length) { AM.dIn.pop(); renderMatch(); return; }
+  undo();
+}
+function dCommit() {
+  if (!AM || AM.M.done || thrower(AM.M).bot) return;
+  dStopTimer();
+  const M = AM.M, i = M.turn;
+  const darts = AM.dIn.slice();
+  while (darts.length < 3) darts.push({ m: 0, n: 0 });
+  const e = evalDarts(M.rem[i], AM.dIn.length ? AM.dIn : darts, M.fmt.din && !M.inOk[i]);
+  const full = e.done ? e : evalDarts(M.rem[i], darts, M.fmt.din && !M.inOk[i]);
+  AM.dIn = [];
+  if (full.bust) toast('Überworfen! (Bust)');
+  commit({ score: full.score, bust: full.bust, finished: full.finished, dartsUsed: full.dartsUsed, dblAtt: full.dblAtt, darts: full.darts, dstat: full.dstat, inHit: full.inHit });
+}
+
 function commit(v) {
   const i = AM.M.turn;
   AM.undo.push(JSON.stringify(AM.M));
   if (AM.undo.length > 30) AM.undo.shift();
-  inp = '';
+  inp = ''; AM.dIn = [];
   const ev = applyVisit(AM.M, i, v);
   sfx('dart');
   callScore(ev, i);
@@ -257,7 +348,7 @@ function commit(v) {
 function undo() {
   if (busy || !AM || !AM.undo.length) return;
   AM.M = JSON.parse(AM.undo.pop());
-  inp = '';
+  inp = ''; AM.dIn = [];
   persist();
   renderMatch();
   toast('Letzte Aufnahme zurückgenommen');
@@ -271,7 +362,8 @@ function callScore(ev, i) {
   else if (ev.score === 180) speak('One hundred and eighty!');
   else speak(String(ev.score));
   const nx = M.turn;
-  if (!ev.leg && !M.done && nx !== i && !M.p[nx].bot && canFinish(M.rem[nx])) speak(`${firstName(M.p[nx].name)}, you require ${M.rem[nx]}`);
+  const th = thrower(M, nx);
+  if (!ev.leg && !M.done && nx !== i && !th.bot && canFinish(M.rem[nx]) && !(M.fmt.din && !M.inOk[nx])) speak(`${firstName(th.name)}, you require ${M.rem[nx]}`);
 }
 function afterVisit(ev, i) {
   const M = AM.M;
@@ -280,7 +372,7 @@ function afterVisit(ev, i) {
   if (ev.score === 180) banner('180', 'max', 1200);
   if (ev.nine) banner('NEUN-DARTER', 'max', 2500);
   const p = M.p[i], cls = p.bot ? 'opp' : '';
-  const who = isCareerCtx(AM.ctx) && i === 0 ? 'Du' : esc(firstName(p.name));
+  const who = isCareerCtx(AM.ctx) && i === 0 ? (p.team ? esc(p.name) : 'Du') : esc(firstName(p.name));
   if (ev.match) {
     const txt = isCareerCtx(AM.ctx) ? (i === 0 ? 'SIEG' : 'NIEDERLAGE') : `${who} gewinnt`;
     banner(`${txt}<small>${scoreText(M)}</small>`, cls, 1800);
@@ -296,15 +388,15 @@ function afterVisit(ev, i) {
 /* ---------------- Bots ---------------- */
 function maybeAI(delay = 0) {
   const M = AM && AM.M;
-  if (!M || M.done || !M.p[M.turn].bot || busy) return;
+  if (!M || M.done || !thrower(M).bot || busy) return;
   busy = true;
   setTimeout(() => { renderMatch(); setTimeout(aiTurn, 250); }, delay);
 }
 function aiTurn() {
   if (!AM) return;
   const M = AM.M;
-  const i = M.turn, p = M.p[i];
-  const v = aiVisit(makeSkill(p.avg, p.dbl || 0), M.rem[i]);
+  const i = M.turn, p = thrower(M);
+  const v = aiVisit(makeSkill(p.avg, p.dbl || 0), M.rem[i], M.fmt.din && !M.inOk[i]);
   const step = speedMs();
   let k = 0, sum = 0;
   const next = () => {
@@ -337,6 +429,26 @@ function labelVal(l) {
   if (l[0] === 'T') return 3 * +l.slice(1);
   if (l[0] === 'D') return 2 * +l.slice(1);
   return +l;
+}
+
+/* ---------------- Spracheingabe im Match ---------------- */
+function x01Voice(text) {
+  if (!AM || !isHumanTurn()) return false;
+  const M = AM.M, cmd = voiceCmd(text);
+  if (cmd === 'undo') { setting('dartInput') && AM.dIn.length ? dBack() : undo(); return true; }
+  if (setting('dartInput')) {
+    if (cmd === 'check') { dCommit(); return true; }
+    const darts = parseDarts(text, false);
+    if (!darts.length) return false;
+    darts.forEach(d => { dMult = d.m || 1; dTap(d.n); });
+    return true;
+  }
+  if (cmd === 'check') { submitUser(M.rem[M.turn]); return true; }
+  if (cmd === 'zero') { submitUser(0); return true; }
+  const n = deNum(text);
+  if (n == null || n > 180) return false;
+  submitUser(n);
+  return true;
 }
 
 /* ---------------- Pause / Aufgeben ---------------- */
@@ -389,7 +501,8 @@ function matchEnd() {
     ['Höchstes Finish', s => s.hiCo || '–', s => s.hiCo],
     ['Bestes Leg', s => s.bestLeg ? s.bestLeg + ' D' : '–', s => s.bestLeg ? -s.bestLeg : -999],
   ];
-  const table = `<table class="sum-table n${n}"><tr><td></td>${M.p.map((p, i) => `<th>${avatar(p, 30)}<div>${esc(firstName(p.name))}</div>${M.winner === i ? '<span class="wtag">Sieger</span>' : ''}</th>`).join('')}</tr>
+  if (M.stats.some(s => s.sc && s.sc[0])) rows.push(['Triple-Quote', s => s.sc && s.sc[0] ? pct(s.sc[1], s.sc[0]) : '–', s => s.sc && s.sc[0] ? s.sc[1] / s.sc[0] : -1]);
+  const table = `<table class="sum-table n${n}"><tr><td></td>${M.p.map((p, i) => `<th>${p.team ? `<span class="fl big">${flagOf(p.country)}</span>` : avatar(p, 30)}<div>${esc(firstName(p.name))}</div>${M.winner === i ? '<span class="wtag">Sieger</span>' : ''}</th>`).join('')}</tr>
     ${rows.map(([lab, f, val]) => {
       const vals = M.stats.map(val), mx = Math.max(...vals);
       return `<tr><td class="lab">${lab}</td>${M.stats.map((s, i) => `<td class="${vals[i] === mx && vals.filter(v => v === mx).length === 1 ? 'better' : ''}">${f(s)}</td>`).join('')}</tr>`;
@@ -410,6 +523,13 @@ function finishMatch() {
   const A = AM; AM = null; busy = false;
   clearActive(A.ctx);
   if (!isCareerCtx(A.ctx)) { recordLocalMatch(A.M); return go('play'); }
+  if (A.ctx.kind === 'wcup') {
+    if (!A.M.p[0].team) recordUserMatch(A.M, 'wcup', A.ctx.oppId);
+    wcupUserResult(S.activeTour, A.M);
+    const T = S.activeTour;
+    if (T.done) { finishTour(T, false); lastTourResult = T; save(); return renderTourResult(); }
+    save(); tourViewRound = null; renderTour(); return flushAchievements();
+  }
   recordUserMatch(A.M, A.ctx.kind, A.ctx.oppId);
   if (A.ctx.kind === 'qual') { qualifierDone(A.M.winner === 0); tourViewRound = null; return renderTour(); }
   const T = S.activeTour;

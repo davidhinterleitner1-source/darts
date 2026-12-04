@@ -101,7 +101,7 @@ function renderTraining() {
   const pname_ = profile(T.pid)?.name || '';
   show(`<div class="match">
     <div class="mhead"><button onclick="quitTraining()">${ic('close')}</button><div class="t"><b>${t.name}</b><span>${esc(pname_)}</span></div>
-      <button onclick="trUndo()" ${TRundo.length ? '' : 'disabled'}>${ic('undo')}</button></div>
+      ${voiceBtn()}<button onclick="trUndo()" ${TRundo.length ? '' : 'disabled'}>${ic('undo')}</button></div>
     <div class="tr-prog"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>
     <div class="tr-stage">${big}</div>
     <div class="pad-x">${info}</div>
@@ -134,6 +134,22 @@ function trUndo() { if (!TRundo.length) return; TR = JSON.parse(TRundo.pop()); t
 function quitTraining() {
   if (TR && (TR.darts > 0 || TR.visits?.length) && !confirm('Training abbrechen? Es wird nicht gewertet.')) return;
   TR = null; go('train');
+}
+
+/* ---------------- Spracheingabe ---------------- */
+function trainingVoice(text) {
+  if (!TR || !$('#modal').classList.contains('hidden')) return false;
+  const cmd = voiceCmd(text);
+  if (cmd === 'undo') { trUndo(); return true; }
+  const hitGame = ['atc', 'bobs', 'doubles'].includes(TR.game);
+  if (!hitGame && cmd === 'check' && TR.game === 'checkout') { trScore(TR.rem); return true; }
+  if (cmd === 'zero') { hitGame ? trHits(0) : trScore(0); return true; }
+  const n = deNum(text);
+  if (n == null) return false;
+  if (hitGame) { if (n > 3) return false; trHits(n); return true; }
+  if (n > 180) return false;
+  trScore(n);
+  return true;
 }
 
 /* ---------------- Logik ---------------- */

@@ -165,7 +165,7 @@ function renderCricket() {
       <div class="center mut small" style="padding:30px 0">${G.done ? 'Spiel beendet' : esc(cp.name) + ' wirft …'}</div></div>`;
   }
   show(`<div class="match cricket">
-    <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div></div>
+    <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div>${voiceBtn()}</div>
     ${board}
     ${input}
   </div>`);
@@ -259,6 +259,22 @@ function crBotVisit() {
     } else { crBusy = false; crCommit(); }
   };
   setTimeout(next, step * 0.5);
+}
+
+/* ---------------- Spracheingabe ---------------- */
+function cricketVoice(text) {
+  if (!CG || CG.done || crBusy || CG.players[CG.turn].bot) return false;
+  const cmd = voiceCmd(text);
+  if (cmd === 'undo') { crBack(); return true; }
+  if (cmd === 'check') { crCommit(); return true; }
+  const darts = parseDarts(text, true);
+  if (!darts.length) return false;
+  for (const d of darts) {
+    if (CG.cur.length >= 3 || CG.legWon) break;
+    crMult = d.m || 1;
+    crTap(d.n && CR_NUMS.includes(d.n) ? d.n : 0);
+  }
+  return true;
 }
 
 /* ---------------- Menü & Ende ---------------- */

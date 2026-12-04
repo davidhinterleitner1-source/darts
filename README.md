@@ -29,9 +29,12 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 
 ## Features
 **Spielen**
-- X01 (301/501/701, Double Out) mit 2–4 Spielern: eigene Profile, Gäste und Bots (Stärke frei einstellbar) in beliebiger Mischung
+- X01 (301/501/701, Double Out, optional Double-In) mit 2–4 Spielern: eigene Profile, Gäste und Bots (Stärke frei einstellbar) in beliebiger Mischung
 - „Gegen Bot“ mit einem Tipp; der Bot passt sich deinem Average an
 - Legs oder Sets, Checkout-Wege, Darts aufs Doppel, Rücknahme, Pause, Caller-Sprachausgabe
+- **Spracheingabe**: Score ansagen („hundertvierzig“, „Check“, „zurück“) oder einzelne Darts („Triple zwanzig, Doppel acht“) – auch in Cricket und Training
+- **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)
+- **Großanzeige** für die Distanz vom Oche und **Bildschirm bleibt an** während des Matches
 - **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
 
 **Training**
@@ -47,8 +50,9 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Vor jedem Turnier: 301 oder 501, Matchlänge (Kurz / Normal wie in echt / Lang) und Legs bzw. Sets für jede Runde einzeln
 - Echte Spieler (private Datei) mit recherchierten Geburtsjahren, Titeln, Majors, WM-Titeln und echten Siegerlisten 2015–2026 der großen Turniere
 - Eigenes Menü mit eigener Navigation: Übersicht, Kalender, Tabellen, Statistik, Mehr
-- 80 Turniere pro Saison nach Kalenderwoche und echtem Datum: Q-School (KW 3), Masters, Elite League (16 Abende + Play-offs), Players Series, Euro Tour, Challenge Tour, Open Cup, Matchplay, Grand Prix (Sätze), Euro Championship, Grand Slam (Gruppenphase + K.-o.), Series Finals, Weltmeisterschaft (96 Spieler, Sätze)
-- Weltrangliste über 2 Jahre mit Auf-/Abstiegspfeilen, Players-Series-, Euro-Tour- und Challenge-Tour-Wertung, Elite-League-Tabelle
+- Rund 95 Turniere pro Saison nach Kalenderwoche und echtem Datum: Q-School (KW 3, 4 Tage), Masters, Elite League (16 Abende + Play-offs), Players Series, Euro Tour, Challenge Tour, Development Tour (U23), Global Series (Einladungsturniere + Finals), Nations Cup (Paare pro Nation, Doppel + Einzel), Open Cup, Matchplay, Grand Prix (Sätze, Double-In), Euro Championship, Grand Slam (Gruppenphase + K.-o.), Series Finals, Weltmeisterschaft (128 Spieler, Sätze)
+- 128 Tour Cards: Vergabe über Weltrangliste, Q-School, Challenge Tour und Development Tour
+- Rollierende Weltrangliste (Preisgeld der letzten zwei Jahre, Woche für Woche) mit Auf-/Abstiegspfeilen und „zu verteidigen“; Players-Series-, Euro-Tour-, Global-Series-, Development- und Challenge-Tour-Wertung, Elite-League-Tabelle
 - Spielerprofile mit Saison-Average, Bilanz, letzten Turnieren, Titelliste und Duell-Historie gegen dich
 - Rund 215 KI-Spieler, Sponsoren, Erfolge, Nachrichten; optional echte Spieler (private Kaderdatei) und Spieler-Editor mit Fotos
 - Saisonziele mit Prämie, Saison-Awards (Spieler des Jahres, Newcomer, bester Average, meiste 180er)
@@ -63,11 +67,12 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 ## Code
 - `js/core.js` – Checkouts, KI-Wurfmodell, Match-Logik
 - `js/career.js` – Spielstand, Kalender, Turnierbäume, Ranglisten, Saisons, Kader-Import, Erfolge
-- `js/app.js` – Profile, App-Einstellungen, Statistiken, Trainings-Rekorde
+- `js/app.js` – Profile, App-Einstellungen, Statistiken, Trainings-Rekorde, Spracheingabe, Bildschirm-an, Walk-on-Audio
 - `js/home.js` – App-Navigation, Spielen, Match-Setup, Statistik, Profil, Onboarding
 - `js/training.js` – Trainingsspiele
 - `js/cricket.js` – Cricket (Regeln, Bots, Bildschirm)
 - `js/ui.js` – Karriere-Hub, Ranglisten, Spieler-Editor, Turnieransicht, Hilfsfunktionen
-- `js/match.js` – X01-Match-Bildschirm (2–4 Spieler), Bots, Caller
+- `js/match.js` – X01-Match-Bildschirm (2–4 Spieler, Paare), Einzeldart-Eingabe, Großanzeige, Bots, Caller
+- `js/wcup.js` – Nations Cup (Team-Turnier der Nationen)
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons

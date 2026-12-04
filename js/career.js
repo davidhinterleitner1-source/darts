@@ -29,10 +29,14 @@ const EV = {
   pl:        { label: 'Elite League', tier: 'Elite League', fmt: [6], prize: [10000], ranking: false },
   plo:       { label: 'Elite League Play-offs', tier: 'Elite League', fmt: [11, 10], prize: [350000, 175000, 125000], ranking: false, major: true },
   matchplay: { label: 'Matchplay', tier: 'Major', fmt: [18, 17, 16, 11, 10], prize: [800000, 400000, 200000, 100000, 50000, 35000], major: true },
-  gp:        { label: 'Grand Prix', tier: 'Major', fmt: [5, 4, 3, 3, 2], sets: true, prize: [120000, 60000, 40000, 25000, 15000, 10000], major: true },
+  gp:        { label: 'Grand Prix', tier: 'Major', fmt: [5, 4, 3, 3, 2], sets: true, setLegs: 2, din: true, prize: [120000, 60000, 40000, 25000, 15000, 10000], major: true },
   ec:        { label: 'Euro Championship', tier: 'Major', fmt: [11, 11, 10, 10, 6], prize: [120000, 60000, 32000, 25000, 15000, 10000], major: true },
   gs:        { label: 'Grand Slam', tier: 'Major', fmt: [18, 16, 16], groupFmt: 5, prize: [150000, 70000, 40000, 25000, 12500], major: true },
   finals:    { label: 'Series Finals', tier: 'Major', fmt: [11, 10, 10, 10, 6, 6], prize: [120000, 60000, 30000, 20000, 10000, 7500, 5000], major: true },
+  dt:        { label: 'Development Tour', tier: 'Development', fmt: [5, 4], prize: [2000, 1000, 600, 400, 250, 150, 0], ranking: false },
+  ws:        { label: 'Global Series', tier: 'Global Series', fmt: [8, 7, 6], prize: [60000, 30000, 15000, 8000, 4000], ranking: false },
+  wsf:       { label: 'Global Series Finals', tier: 'Global Series', fmt: [11, 10, 10, 6, 6], prize: [100000, 50000, 30000, 20000, 10000, 5000], ranking: false },
+  wcup:      { label: 'Nations Cup', tier: 'Nations Cup', fmt: [5, 4, 4, 4, 4], prize: [100000, 50000, 30000, 20000, 10000, 6000], ranking: false, team: true },
   wc:        { label: 'Weltmeisterschaft', tier: 'WM', fmt: [7, 6, 5, 4, 4, 3, 3], sets: true, prize: [1000000, 400000, 200000, 100000, 60000, 35000, 25000, 15000], major: true },
 };
 // Koordinaten der Spielorte und möglichen Wohnorte [Breite, Länge, Land]
@@ -54,7 +58,7 @@ const CITY = {
   'Warschau': [52.23, 21.012, 'POL'], 'Stockholm': [59.329, 18.069, 'SWE'], 'Riga': [56.949, 24.105, 'LAT'], 'Lissabon': [38.722, -9.139, 'POR'],
   'Paris': [48.857, 2.352, 'FRA'], 'Budapest': [47.498, 19.04, 'HUN'], 'Edinburgh': [55.953, -3.188, 'SCO'], 'Swansea': [51.621, -3.944, 'WAL'],
   'New York': [40.713, -74.006, 'USA'], 'Toronto': [43.653, -79.383, 'CAN'], 'Sydney': [-33.869, 151.209, 'AUS'], 'Auckland': [-36.848, 174.763, 'NZL'],
-  'Tokio': [35.68, 139.69, 'JPN'], 'Manila': [14.6, 120.98, 'PHI'],
+  'Tokio': [35.68, 139.69, 'JPN'], 'Manila': [14.6, 120.98, 'PHI'], 'Manama': [26.224, 50.588, 'BHR'],
 };
 const CAPITAL = { GER: 'Berlin', AUT: 'Wien', SUI: 'Zürich', ENG: 'London', SCO: 'Glasgow', WAL: 'Cardiff', NIR: 'Belfast', IRL: 'Dublin', NED: 'Amsterdam',
   BEL: 'Brüssel', POL: 'Warschau', SWE: 'Stockholm', LAT: 'Riga', POR: 'Lissabon', CZE: 'Prag', FRA: 'Paris', HUN: 'Budapest', USA: 'New York', CAN: 'Toronto',
@@ -74,7 +78,7 @@ function homeCity() {
 function hotelPrice(city) { return city === 'London' ? 185 : CITY[city] && UK_IE.includes(CITY[city][2]) ? 95 : 110; }
 // Reiseplan für ein Turnier ab deinem Wohnort
 function travelPlan(ev) {
-  if (['pl', 'plo', 'masters'].includes(ev.type)) return { items: [], total: 0, note: 'Reise & Hotel zahlt der Veranstalter' };
+  if (['pl', 'plo', 'masters', 'ws', 'wsf', 'wcup'].includes(ev.type)) return { items: [], total: 0, note: 'Reise & Hotel zahlt der Veranstalter' };
   const from = homeCity(), to = ev.city;
   const items = [];
   if (ev.type === 'qs') items.push(['Startgeld Q-School', 450]);
@@ -93,7 +97,7 @@ function travelPlan(ev) {
   }
   return { items, total: items.reduce((a, x) => a + x[1], 0), from, to, km: Math.round(d), sameTrip };
 }
-const VENUES = { qs: 'Wigan', masters: 'Milton Keynes', pc: ['Wigan', 'Barnsley', 'Leicester', 'Milton Keynes', 'Hildesheim'], ct: ['Milton Keynes', 'Wigan', 'Hildesheim', 'Leicester'],
+const VENUES = { qs: 'Wigan', masters: 'Milton Keynes', dt: ['Milton Keynes', 'Hildesheim', 'Wigan', 'Leicester'], ws: ['Manama', 'New York', 'Sydney', 'Auckland'], wsf: 'Amsterdam', wcup: 'Frankfurt', pc: ['Wigan', 'Barnsley', 'Leicester', 'Milton Keynes', 'Hildesheim'], ct: ['Milton Keynes', 'Wigan', 'Hildesheim', 'Leicester'],
   open: 'Minehead', matchplay: 'Blackpool', gp: 'Leicester', ec: 'Dortmund', gs: 'Wolverhampton', finals: 'Minehead', wc: 'London', plo: 'London',
   pl: ['Belfast', 'Glasgow', 'Cardiff', 'Exeter', 'Nottingham', 'Brighton', 'Dublin', 'Liverpool', 'Newcastle', 'Leeds', 'Berlin', 'Rotterdam', 'Manchester', 'Aberdeen', 'Sheffield', 'Birmingham'],
   et: ['Düsseldorf', 'Rostock', 'Innsbruck', 'Antwerpen', 'Wien', 'Prag', 'Hamburg', 'Bremen', 'Essen', 'Graz', 'Maastricht', 'Dresden'] };
@@ -139,9 +143,18 @@ function genCalendar() {
     if (type === 'qs' && S && S.user) { const hc = CITY[homeCity()]; city = hc && !UK_IE.includes(hc[2]) ? 'Hildesheim' : 'Wigan'; }
     cal.push({ kw, wd, days, type, name, done: false, city, ...extra });
   };
-  add(3, 5, 'qs', 'Q-School · Tag 1', { day: 1 });
-  add(3, 6, 'qs', 'Q-School · Tag 2', { day: 2 });
-  add(3, 7, 'qs', 'Q-School · Tag 3', { day: 3 });
+  add(2, 5, 'ws', `${evName('ws', 'Global Series')} · Bahrain`, { region: ['BHR'] }, 2);
+  add(3, 4, 'qs', 'Q-School · Tag 1', { day: 1 });
+  add(3, 5, 'qs', 'Q-School · Tag 2', { day: 2 });
+  add(3, 6, 'qs', 'Q-School · Tag 3', { day: 3 });
+  add(3, 7, 'qs', 'Q-School · Tag 4', { day: 4 });
+  let dt = 0;
+  for (const kw of [13, 21, 30, 38]) { add(kw, 6, 'dt', `Development Tour ${++dt}`); add(kw, 7, 'dt', `Development Tour ${++dt}`); }
+  add(24, 4, 'wcup', evName('wcup', 'Nations Cup'), {}, 4);
+  add(25, 5, 'ws', `${evName('ws', 'Global Series')} · New York`, { region: ['USA', 'CAN'] }, 2);
+  add(31, 5, 'ws', `${evName('ws', 'Global Series')} · Australien`, { region: ['AUS', 'NZL'] }, 3);
+  add(32, 5, 'ws', `${evName('ws', 'Global Series')} · Neuseeland`, { region: ['NZL', 'AUS'] }, 2);
+  add(43, 5, 'wsf', evName('wsf', 'Global Series Finals'), {}, 3);
   add(5, 6, 'masters', evName('masters', 'Champions Masters'), {}, 2);
   for (let i = 1; i <= 16; i++) add(5 + i, 4, 'pl', `${evName('pl', 'Elite League')} · Abend ${i}`, { night: i });
   add(22, 4, 'plo', `${evName('pl', 'Elite League')} · Play-offs`);
@@ -169,7 +182,23 @@ function genCalendar() {
 /* ---------------- Spieler ---------------- */
 const P = id => S.players[id];
 const U = () => S.players[0];
-const oom = p => p.prize[0] + p.prize[1];
+const oom = p => p.oomC != null ? p.oomC : p.prize[0] + p.prize[1];
+const ROLL_WEEKS = 106; // 2 Jahre: dasselbe Turnier zwei Jahre später ersetzt das alte Preisgeld
+function weekNo(kw, year = seasonYear()) { return year * 53 + kw; }
+function nowWeek() { const ev = S.calendar[Math.min(S.evIdx, S.calendar.length - 1)]; return weekNo(ev ? ev.kw : 52); }
+function addRankPrize(p, amt, wk) { if (!amt) return; (p.pe = p.pe || []).push([wk, amt]); }
+function rollRanking(wk) {
+  for (const p of S.players) {
+    if (!p.pe) { p.oomC = 0; continue; }
+    p.pe = p.pe.filter(e => e[0] > wk - ROLL_WEEKS);
+    p.oomC = p.pe.reduce((a, e) => a + e[1], 0);
+  }
+}
+// Preisgeld, das in den nächsten Wochen aus der Wertung fällt
+function defending(p, weeks = 4) {
+  const wk = nowWeek();
+  return (p.pe || []).filter(e => e[0] <= wk - ROLL_WEEKS + weeks).reduce((a, e) => a + e[1], 0);
+}
 
 function uniqueName(country) {
   const C = COUNTRIES[country];
@@ -185,7 +214,7 @@ function makeAI(tier) {
   const usedNicks = new Set(S.players.map(p => p.nick));
   const freeNicks = NICKNAMES.filter(n => !usedNicks.has(n));
   let age, avg;
-  if (tier === 'card') { age = R.int(21, 45); avg = clamp(R.normal(88, 5), 77, 101); }
+  if (tier === 'card') { age = R.int(21, 45); avg = clamp(R.normal(85, 6), 72, 101); }
   else if (tier === 'young') { age = R.int(17, 22); avg = clamp(R.normal(70, 6), 56, 86); }
   else { age = R.int(18, 48); avg = clamp(R.normal(73, 6), 58, 87); }
   const p = {
@@ -203,6 +232,8 @@ function ranking() { return activePlayers().sort((a, b) => oom(b) - oom(a) || b.
 function rankOf(id) { return ranking().findIndex(p => p.id === id) + 1; }
 function ctRanking() { return activePlayers().filter(p => !p.card).sort((a, b) => b.ct - a.ct || oom(b) - oom(a)); }
 function pcRanking() { return activePlayers().filter(p => p.card).sort((a, b) => b.pc - a.pc || oom(b) - oom(a)); }
+function dtRanking() { return activePlayers().filter(p => p.age <= 23 && (p.dt || 0) > 0).sort((a, b) => b.dt - a.dt); }
+function wsRanking() { return activePlayers().filter(p => (p.ws || 0) > 0).sort((a, b) => b.ws - a.ws); }
 function etRanking() { return activePlayers().filter(p => p.card).sort((a, b) => b.et - a.et || oom(b) - oom(a)); }
 function rankMove(id) {
   if (!S.rankPrev || S.rankPrev[id] == null) return 0;
@@ -262,7 +293,7 @@ function loadSlot(n) {
     const t = localStorage.getItem(SLOT_KEY(n));
     if (!t) return false;
     S = JSON.parse(t); SLOT = n;
-    upgradeSave(); upgradeV3(); upgradeV4();
+    upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5();
     return true;
   } catch (e) { S = null; SLOT = null; return false; }
 }
@@ -283,7 +314,7 @@ function migrateOldSave() {
       localStorage.setItem(SLOT_KEY(1), old);
       for (const k of Object.keys(PHOTOS)) if (/^\d+$/.test(k)) { PHOTOS['c1_' + k] = PHOTOS[k]; delete PHOTOS[k]; }
       savePhotos();
-      SLOT = 1; S = JSON.parse(old); upgradeSave(); upgradeV3(); upgradeV4(); save(); unloadCareer();
+      SLOT = 1; S = JSON.parse(old); upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); save(); unloadCareer();
     }
     localStorage.removeItem('dartsCareer_v1');
   } catch (e) { }
@@ -306,6 +337,18 @@ function upgradeV3() {
   for (const ev of S.calendar) if (!ev.city) { const v = VENUES[ev.type]; ev.city = Array.isArray(v) ? v[0] : v; }
   S.v = 3;
 }
+function upgradeV5() {
+  if (S.v >= 5) return;
+  const y = seasonYear(), kw = Math.max(1, (S.calendar[S.evIdx] || { kw: 2 }).kw - 1);
+  for (const p of S.players) {
+    p.pe = [];
+    if (p.prize[1]) p.pe.push([weekNo(30, y - 1), p.prize[1]]);
+    if (p.prize[0]) p.pe.push([weekNo(kw, y), p.prize[0]]);
+    p.oomC = p.pe.reduce((a, e) => a + e[1], 0);
+    p.dt = p.dt || 0; p.ws = p.ws || 0;
+  }
+  S.v = 5;
+}
 function upgradeV4() {
   if (S.v >= 4) return;
   S.inbox = S.inbox || [];
@@ -322,7 +365,7 @@ function newCareer(o, slot) {
   SLOT = slot;
   for (const k of Object.keys(PHOTOS)) if (k.startsWith('c' + slot + '_')) delete PHOTOS[k];
   S = {
-    v: 4, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null,
+    v: 5, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null,
     user: { name: o.name, nick: o.nick, country: o.country, home: o.home, walkon: o.walkon, walkonStart: o.walkonStart || 0, birth: o.birth, arm: o.arm, estAvg: o.estAvg, startCard: o.startCard },
     settings: { diff: o.diff },
     players: [], calendar: [], evIdx: 0, news: [], qsPts: {}, pl: null, rankPrev: null,
@@ -332,8 +375,8 @@ function newCareer(o, slot) {
   };
   S.players.push({ id: 0, user: true, name: o.name, nick: o.nick, country: o.country, age: o.age || 25, arm: o.arm, born: o.birth ? +o.birth.slice(0, 4) : null, avg: o.estAvg, dbl: 0,
     card: false, cardUntil: 0, retired: false, ...blankRecord() });
-  for (let i = 0; i < 64; i++) makeAI('card');
-  for (let i = 0; i < 150; i++) makeAI('pool');
+  for (let i = 0; i < 128; i++) makeAI('card');
+  for (let i = 0; i < 172; i++) makeAI('pool');
   // Eine Saison im Hintergrund simulieren → echte Rangliste
   S.calendar = genCalendar();
   for (const ev of S.calendar) simulateEvent(ev, false, true);
@@ -373,12 +416,27 @@ function fieldFor(ev, withUser) {
   switch (ev.type) {
     case 'qs': {
       const pool = R.shuffle(non.filter(p => !p.user));
-      f = (non.some(p => p.user) ? [U()] : []).concat(pool).slice(0, 64);
+      f = (non.some(p => p.user) ? [U()] : []).concat(pool).slice(0, 128);
       R.shuffle(f);
       break;
     }
     case 'ct': f = non.slice(0, 64); break;
-    case 'pc': f = cards; break;
+    case 'pc': f = cards.slice(0, 128); break;
+    case 'dt': f = ps.filter(p => p.age <= 23).sort((a, b) => (b.dt || 0) - (a.dt || 0) || byOom(a, b)).slice(0, 64); break;
+    case 'ws': {
+      const stars = [...new Set(cards.slice(0, 6).concat(plPlayers().map(P).filter(p => withUser || !p.user)))].slice(0, 8);
+      const reg = ev.region || [];
+      const locals = ps.filter(p => !stars.includes(p) && reg.includes(p.country)).sort((a, b) => b.avg - a.avg).slice(0, 8);
+      const fill = non.filter(p => !stars.includes(p) && !locals.includes(p) && !p.user).sort((a, b) => b.avg - a.avg);
+      f = stars.concat(locals, fill).slice(0, 16);
+      break;
+    }
+    case 'wsf': {
+      const ws = ps.filter(p => (p.ws || 0) > 0).sort((a, b) => b.ws - a.ws);
+      f = [...new Set(ws.concat(cards))].slice(0, 24).sort(byOom);
+      break;
+    }
+    case 'wcup': f = wcupTeams(withUser).flatMap(t => t.p).map(P); break;
     case 'open': f = cards.concat(non.slice(0, 32)).sort(byOom); break;
     case 'masters': f = cards.slice(0, 16); break;
     case 'matchplay': case 'gp': f = cards.slice(0, 32); break;
@@ -390,7 +448,12 @@ function fieldFor(ev, withUser) {
       f = top.concat(form);
       break;
     }
-    case 'wc': f = cards.concat(non).slice(0, 128).sort(byOom); break;
+    case 'wc': {
+      const ct = non.slice(0, 16);
+      const dev = ps.filter(p => !p.card && p.age <= 23 && !ct.includes(p)).sort((a, b) => (b.dt || 0) - (a.dt || 0)).slice(0, 4);
+      f = [...new Set(cards.slice(0, 96).concat(ct, dev, cards.slice(96), non.slice(16)))].slice(0, 128).sort(byOom);
+      break;
+    }
     case 'et': {
       const seeds = cards.slice(0, 16);
       const quals = R.shuffle(cards.slice(16).filter(p => !p.user)).slice(0, 32);
@@ -409,6 +472,7 @@ function eligibility(ev) {
     return fieldFor(ev, true).includes(0) ? 'yes' : 'qual';
   }
   if (ev.type === 'qs' && U().card) return 'no';
+  if (ev.type === 'wcup') return wcupTeams(true).some(t => t.p.includes(0)) ? 'yes' : 'no';
   return fieldFor(ev, true).includes(0) ? 'yes' : 'no';
 }
 
@@ -475,8 +539,9 @@ function seedOrder(size) {
 function lengthFactor() { return 1; }
 const LENGTHS = { short: ['Kurz', 0.5], normal: ['Normal (wie in echt)', 1], long: ['Lang', 1.5] };
 function scaleFmt(f, k) {
-  if (f.sets) return { sets: Math.max(1, Math.round(f.sets * k)), legs: 3 };
-  return { legs: Math.max(1, Math.round(f.legs * k)), sets: 0 };
+  const r = f.sets ? { sets: Math.max(1, Math.round(f.sets * k)), legs: f.legs || 3 } : { legs: Math.max(1, Math.round(f.legs * k)), sets: 0 };
+  if (f.din) r.din = true;
+  return r;
 }
 // Formate, die du vor dem Turnier festlegst: T.ucfg = {start, len, fmt: {1: {...}, 2: {...}, g: {...}, q: {...}}}
 function tourRounds(T) {
@@ -497,7 +562,8 @@ function userRoundFmt(T, r) {
 function roundFmt(type, rounds, r, forUser) {
   const e = EV[type];
   const v = e.fmt[Math.min(rounds - r, e.fmt.length - 1)];
-  let f = e.sets ? { sets: v, legs: 3 } : { legs: v, sets: 0 };
+  let f = e.sets ? { sets: v, legs: e.setLegs || 3 } : { legs: v, sets: 0 };
+  if (e.din) f.din = true;
   if (forUser) {
     const k = lengthFactor();
     if (f.sets) f.sets = Math.max(1, Math.round(v * k));
@@ -520,7 +586,7 @@ function roundShort(rounds, r, won) {
   return left === 2 ? 'F' : left === 4 ? 'HF' : left === 8 ? 'VF' : 'L' + left;
 }
 // Wie viele Spieler sind gesetzt? Der Rest wird zugelost.
-const SEEDS = { qs: 0, ct: 0, pc: 32, et: 16, open: 0, masters: 16, matchplay: 16, gp: 8, ec: 8, finals: 64, wc: 32, plo: 4 };
+const SEEDS = { dt: 0, ws: 8, wsf: 8, qs: 0, ct: 0, pc: 32, et: 16, open: 0, masters: 16, matchplay: 16, gp: 8, ec: 8, finals: 64, wc: 32, plo: 4 };
 function drawSlots(type, field) {
   const n = field.length; let size = 2; while (size < n) size *= 2;
   const k = Math.min(SEEDS[type] ?? n, n);
@@ -595,6 +661,7 @@ function autoAdvance(T) {
   return T;
 }
 function runTourToEnd(T) {
+  if (T.stage === 'wcup') { wcupRunAll(T); return T; }
   if (T.stage === 'groups') { while (!T.koTour) groupAdvance(T); T = T.koTour; }
   while (!T.done) {
     if (T.pending != null) throw new Error('Offenes Spieler-Match');
@@ -699,6 +766,7 @@ function groupAdvance(T) {
 function currentEvent() { return S.calendar[S.evIdx] || null; }
 function buildTour(idx, field) {
   const ev = S.calendar[idx];
+  if (ev.type === 'wcup') return createWcup(idx, field.includes(0));
   if (ev.type === 'pl') {
     plPlayers();
     const slots = S.pl.fix[(ev.night || 1) - 1].map(id => field.includes(id) ? id : null);
@@ -749,6 +817,7 @@ function skipEvent() {
 }
 
 function finishTour(T, silent) {
+  if (T.stage === 'wcup') return finishWcup(T, silent);
   const ev = S.calendar[T.evIdx];
   const e = EV[T.type];
   const ranked = e.ranking !== false;
@@ -762,7 +831,9 @@ function finishTour(T, silent) {
   if (!silent) S.rankPrev = Object.fromEntries(ranking().map((p, i) => [p.id, i + 1]));
   for (const id of all) {
     const p = P(id), amt = T.type === 'pl' ? 0 : prizeFor(id);
-    if (ranked) p.prize[0] += amt;
+    if (ranked) { p.prize[0] += amt; addRankPrize(p, amt, weekNo(ev.kw)); }
+    if (T.type === 'dt') p.dt = (p.dt || 0) + amt;
+    if (T.type === 'ws') p.ws = (p.ws || 0) + amt;
     p.earn = (p.earn || 0) + amt;
     if (T.type === 'ct') p.ct += amt;
     if (T.type === 'pc') p.pc += amt;
@@ -782,7 +853,7 @@ function finishTour(T, silent) {
   }
   ev.done = true;
   ev.winner = T.winner;
-  if (['masters', 'open', 'plo', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc'].includes(T.type)) {
+  if (['masters', 'open', 'plo', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc', 'wsf'].includes(T.type)) {
     const f = T.res[T.rounds - 1] && T.res[T.rounds - 1][0];
     S.honours = S.honours || {};
     (S.honours[T.type] = S.honours[T.type] || []).unshift({ y: seasonYear() + (T.type === 'wc' ? 1 : 0), w: T.winner, ru: f ? (f.w === f.a ? f.b : f.a) : null, sc: f ? `${Math.max(f.sa, f.sb)}–${Math.min(f.sa, f.sb)}` : '' });
@@ -812,12 +883,13 @@ function finishTour(T, silent) {
   if (T.type === 'qs') {
     for (const id of all) {
       const r = id === T.winner ? T.rounds + 1 : T.elim[id];
-      S.qsPts[id] = (S.qsPts[id] || 0) + Math.max(0, r - (T.rounds - 3));
+      S.qsPts[id] = (S.qsPts[id] || 0) + Math.max(0, r - (T.rounds - 5));
     }
     grantCard(W, silent, `${W.user ? 'Du gewinnst' : W.name + ' gewinnt'} ${T.name} und ${W.user ? 'holst dir' : 'holt sich'} eine Tour Card!`);
-    if (ev.day === 3) {
+    if (ev.day === 4) {
+      const free = clamp(128 - activePlayers().filter(p => p.card).length, 6, 32);
       Object.entries(S.qsPts).map(([id, pts]) => [P(+id), pts]).filter(([p]) => !p.card && !p.retired)
-        .sort((a, b) => b[1] - a[1]).slice(0, 4)
+        .sort((a, b) => b[1] - a[1] || b[0].avg - a[0].avg).slice(0, free)
         .forEach(([p, pts]) => grantCard(p, silent, `${p.user ? 'Du sicherst dir' : p.name + ' sichert sich'} über die Q-School-Rangliste (${pts} Punkte) eine Tour Card.`));
     }
   }
@@ -841,6 +913,7 @@ function finishTour(T, silent) {
       addNews(`${W.name} gewinnt ${T.name}.`, 'info');
     }
   }
+  rollRanking(weekNo(ev.kw));
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
@@ -938,12 +1011,16 @@ function endSeason(silent = false) {
       else { p.card = false; if (p.user) summary.events.push('Tour Card verloren (nicht in den Top 64). Zurück zur Q-School.'); }
     } else if (p.user && p.card) summary.events.push(`Tour Card gültig bis Ende ${seasonYear(p.cardUntil)}.`);
   }
+  for (const p of dtRanking().filter(p => !p.card).slice(0, 2)) {
+    p.card = true; p.cardUntil = S.season + 2;
+    if (p.user) { S.flags.card = true; summary.events.push('Als Top 2 der Development Tour bekommst du eine Tour Card.'); }
+  }
   for (const p of ctRanking().slice(0, 2)) {
     if (p.ct <= 0) continue;
     p.card = true; p.cardUntil = S.season + 2;
     if (p.user) { S.flags.card = true; summary.events.push('Als Top 2 der Challenge Tour bekommst du eine Tour Card.'); }
   }
-  for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
+  for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.dt = 0; p.ws = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
   for (const p of activePlayers()) {
     p.age++;
     if (p.user) continue;
@@ -960,7 +1037,7 @@ function endSeason(silent = false) {
       if (!silent && p.titles > 2) addNews(`${p.name} beendet mit ${p.age} Jahren seine Karriere (${p.titles} Titel).`, 'info');
     }
   }
-  while (activePlayers().length < 215) makeAI('young');
+  while (activePlayers().length < 300) makeAI('young');
   S.season++;
   S.calendar = genCalendar();
   S.evIdx = 0;
@@ -1086,6 +1163,7 @@ function recordUserMatch(M, kind, oppId) {
     C.hiScore = Math.max(C.hiScore || 0, st.hiScore);
     if (st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
     C.hiAvg = Math.max(C.hiAvg, avg);
+    C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
   }
   if (st.darts >= 9) S.recentAvgs.push(+avg.toFixed(2));
   if (S.recentAvgs.length > 30) S.recentAvgs.shift();

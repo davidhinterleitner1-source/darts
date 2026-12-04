@@ -643,3 +643,73 @@ h2 { font-size: 26px; margin-bottom: 6px; }
 .cc-text b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 24px; text-transform: uppercase; line-height: 1.05; }
 .cc-text small { display: block; color: var(--mut); font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pagehead .emb { margin-right: -2px; }
+
+/* ============================================================
+   v5 – Board-Erlebnis & neue Turniere
+   ============================================================ */
+:root { --orange: #e07b39; --cyan: #33b5c9; --lime: #8cbf3f; }
+.tag.t-dt { background: var(--orange); color: #fff; } .tag.t-ws { background: var(--cyan); color: #04212a; } .tag.t-wcup { background: var(--lime); color: #142004; }
+.t-dt.dot, .t-dt.bar { background: var(--orange); } .t-ws.dot, .t-ws.bar { background: var(--cyan); } .t-wcup.dot, .t-wcup.bar { background: var(--lime); }
+.hero.t-dt { --tc: var(--orange); } .hero.t-ws { --tc: var(--cyan); } .hero.t-wcup { --tc: var(--lime); }
+.fl.big { font-size: 34px; line-height: 1; }
+
+/* Match-Kopf: Mikrofon & Großanzeige */
+.mhead button.on { background: var(--txt); color: var(--bg); }
+.micbtn.on { background: var(--accent) !important; color: #fff !important; animation: micpulse 1.4s infinite; }
+@keyframes micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(227,52,43,.55); } 50% { box-shadow: 0 0 0 8px rgba(227,52,43,0); } }
+.heard { position: fixed; left: 50%; bottom: calc(var(--sab) + 120px); transform: translateX(-50%); z-index: 75; padding: 8px 14px; border-radius: 20px; font-weight: 700; font-size: 15px; pointer-events: none; animation: drop .2s; }
+.heard.ok { background: var(--green); color: #fff; }
+.heard.no { background: var(--surf3); color: var(--mut); }
+
+/* Spieler-Kacheln: Paare, Double-In, persönlicher Checkout */
+.sb .pl .thrower { font-size: 11.5px; color: var(--mut); margin-top: 2px; }
+.sb .pl .thrower b { color: var(--txt); }
+.sb .pl .ls .din { background: var(--gold); color: #1a1406; font-weight: 700; }
+.sb .pl .co.mine::before { content: '★ '; color: var(--gold); }
+
+/* Eingabe-Umschalter */
+.modesw { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--surf); border: 1px solid var(--line); border-radius: 8px; padding: 3px; margin-bottom: 7px; }
+.modesw button { padding: 7px 0; border-radius: 6px; font-size: 12.5px; font-weight: 700; color: var(--mut); }
+.modesw button.on { background: var(--txt); color: var(--bg); }
+
+/* Einzeldart-Eingabe */
+.dartmode .disp { gap: 8px; }
+.dslots { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.dslots span { height: 46px; border-radius: 6px; background: var(--surf); border: 1px solid var(--line); display: grid; place-items: center; font-family: var(--disp); font-stretch: 85%; font-size: 24px; }
+.dslots span.e { opacity: .35; }
+.dsum { text-align: center; min-width: 62px; }
+.dsum span { display: block; font-size: 10px; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; }
+.dsum b { font-family: var(--disp); font-size: 28px; }
+.dgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 5px 0; }
+.dgrid button { height: 46px; border-radius: 6px; background: var(--surf2); font-family: var(--disp); font-stretch: 85%; font-size: 24px; }
+.dgrid button:active, .dfoot button:active { background: var(--surf3); }
+.dfoot { display: grid; grid-template-columns: 1fr 1fr 1.2fr .8fr 1.3fr; gap: 5px; }
+.dfoot button { height: 48px; border-radius: 6px; background: var(--surf2); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+.dfoot .miss { color: #ff8a82; }
+.dfoot .ok { background: var(--accent); color: #fff; }
+
+/* Großanzeige: Restpunkte riesig, gut lesbar vom Oche */
+.match.bigview .sb { grid-template-columns: 1fr !important; }
+.match.bigview .sb .pl { display: grid; grid-template-columns: 1fr auto; align-items: end; padding: 8px 14px; }
+.match.bigview .sb .pl > .pn, .match.bigview .sb .pl > .ls, .match.bigview .sb .pl > .thrower, .match.bigview .sb .pl > .ps { grid-column: 1; }
+.match.bigview .sb .pl .rem { grid-column: 2; grid-row: 1 / span 4; font-size: 64px; margin: 0; text-align: right; }
+.match.bigview .sb .pl .co { grid-column: 1; }
+.match.bigview .sb .pl.on { padding: 12px 14px; }
+.match.bigview .sb .pl.on .rem { font-size: min(34vw, 190px); line-height: .82; }
+.match.bigview .sb .pl.on .co { font-size: 26px; margin-top: 6px; }
+.match.bigview .vlog { display: none; }
+.match.bigview .sb .pl .last { position: static; grid-column: 1; }
+
+/* Doppel-Statistik */
+.dblgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+.dblgrid div { position: relative; overflow: hidden; background: var(--surf); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px 8px; }
+.dblgrid div.fav { border-color: var(--gold); }
+.dblgrid b { display: block; font-family: var(--disp); font-size: 18px; }
+.dblgrid span { font-size: 11px; color: var(--mut); }
+.dblgrid i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--green); }
+
+/* Nations Cup */
+.tie-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; margin: 14px 0; }
+.tie-head b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 22px; text-transform: uppercase; margin-top: 4px; }
+.tie-score { font-family: var(--disp); font-size: 48px; }
+.wo-flag { font-size: 70px; line-height: 1; }
