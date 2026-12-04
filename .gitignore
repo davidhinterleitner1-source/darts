@@ -1,0 +1,6 @@
+# Private Kaderdatei mit echten Spielernamen – nicht veröffentlichen
+rosters/private-*
+.claude/
+
+# Dateien nur für dein Handy (echte Namen) – nicht veröffentlichen
+Fuers-Handy/

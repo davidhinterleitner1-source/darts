@@ -1,0 +1,908 @@
+/* ============================================================
+   DARTS – gemeinsame UI-Helfer + Karrieremodus-Oberfläche
+   ============================================================ */
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let TAB = 'home';
+let SUBTAB = { rank: 'oom', stats: 'season' };
+let lastTourResult = null;
+
+function show(html) { $('#app').innerHTML = html; window.scrollTo(0, 0); }
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); $('#modal').innerHTML = ''; }
+$('#modal')?.addEventListener('click', e => { if (e.target.id === 'modal' && !$('#modal').dataset.lock) closeModal(); });
+function toast(msg, cls = '') {
+  const t = document.createElement('div'); t.className = 't ' + cls; t.innerHTML = msg;
+  $('#toast').appendChild(t); setTimeout(() => t.remove(), 2800);
+}
+function flushAchievements() {
+  newAchievements.forEach((a, i) => setTimeout(() => toast(`Erfolg freigeschaltet<b>${esc(a.t)}</b>`, 'ach'), i * 700));
+  newAchievements = [];
+}
+function f1(x) { return (x || 0).toFixed(1); }
+function pct(a, b) { return b ? (a / b * 100).toFixed(1) + '%' : '–'; }
+function shortMoney(n) {
+  n = n || 0;
+  if (n >= 1e6) return (n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' Mio. €';
+  if (n >= 1e4) return Math.round(n / 1000) + 'k €';
+  return money(n);
+}
+function tierCls(type) { return type === 'wc' ? 'wm' : (type === 'pl' || type === 'plo') ? 'pl' : EV[type].major ? 'major' : type === 'qs' ? 'qs' : type === 'ct' ? 'ct' : type === 'et' ? 'et' : 'tour'; }
+function tierBadge(type) { return `<span class="tag t-${tierCls(type)}">${EV[type].tier}</span>`; }
+function pname(id, withFlag = true) { const p = P(id); if (!p) return 'Freilos'; return (withFlag ? `<span class="fl">${flagOf(p.country)}</span> ` : '') + esc(p.name); }
+
+/* ---------------- Icons (Linien, keine Emojis) ---------------- */
+const ICONS = {
+  back: 'M15 5l-7 7 7 7', menu: 'M4 7h16M4 12h16M4 17h16', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', cal: 'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', more: 'M5 12h.01M12 12h.01M19 12h.01', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
+  trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4', bot: 'M6 9h12v10H6zM12 5v4M9 13h.01M15 13h.01M9 16h6M3 13v2M21 13v2',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7', grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
+  train: 'M3 17l6-6 4 4 8-8M15 7h6v6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', check: 'M5 12l5 5L20 7', play: 'M7 4l13 8-13 8z',
+  up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M18 13l-6 6-6-6', save: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3',
+  card: 'M3 6h18v12H3zM3 10h18', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+};
+function ic(name, size = 20) {
+  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+/* ---------------- Avatare ---------------- */
+function hueOf(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function initials(n) { const w = String(n || '?').trim().split(/\s+/); return ((w[0] || '')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); }
+function avatar(p, size = 40, cls = '') {
+  const key = p ? (p.photoKey ?? (p.id != null && SLOT ? ck(p.id) : null)) : null;
+  const ph = key != null ? PHOTOS[key] : null;
+  const st = `width:${size}px;height:${size}px;`;
+  if (ph) return `<img class="av ${cls}" src="${ph}" style="${st}" alt="">`;
+  if (p && p.bot && p.id == null) return `<div class="av ini botav ${cls}" style="${st}">${ic('bot', Math.round(size * 0.55))}</div>`;
+  const h = hueOf(p ? p.name : '?');
+  return `<div class="av ini ${cls}" style="${st}font-size:${Math.round(size * 0.38)}px;background:hsl(${h},28%,30%)">${esc(initials(p && p.name))}</div>`;
+}
+function readPhoto(file, cb) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), s = 192;
+    c.width = c.height = s;
+    const m = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
+    URL.revokeObjectURL(url);
+    cb(c.toDataURL('image/jpeg', 0.82));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Bild konnte nicht gelesen werden'); };
+  img.src = url;
+}
+function boardSVG(size = 150) {
+  const cx = 50, cy = 50; let out = '';
+  const ring = (r1, r2, i, col) => {
+    const a1 = (i * 18 - 99) * Math.PI / 180, a2 = ((i + 1) * 18 - 99) * Math.PI / 180;
+    const p = (r, a) => `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
+    return `<path d="M${p(r1, a1)} L${p(r2, a1)} A${r2},${r2} 0 0 1 ${p(r2, a2)} L${p(r1, a2)} A${r1},${r1} 0 0 0 ${p(r1, a1)}Z" fill="${col}"/>`;
+  };
+  for (let i = 0; i < 20; i++) {
+    const dark = i % 2 === 0;
+    out += ring(4.5, 25, i, dark ? '#16171a' : '#e9e2cf');
+    out += ring(25, 29, i, dark ? '#c8322b' : '#2f8a5b');
+    out += ring(29, 42, i, dark ? '#16171a' : '#e9e2cf');
+    out += ring(42, 46, i, dark ? '#c8322b' : '#2f8a5b');
+  }
+  return `<svg class="board" width="${size}" height="${size}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#0c0d0f"/>${out}<circle cx="50" cy="50" r="4.5" fill="#2f8a5b"/><circle cx="50" cy="50" r="2" fill="#c8322b"/></svg>`;
+}
+
+/* ================= Start ================= */
+function boot() {
+  loadPhotos();
+  loadApp();
+  migrateOldSave();
+  preloadWalkons();
+  if (!APP.profiles.length) return renderOnboarding();
+  if (APP.activeMatch) return resumeMatch('app');
+  if (APP.activeCricket) return resumeCricket();
+  const m = readMeta();
+  if (m.last && m[m.last] && m[m.last].inMatch && loadSlot(m.last) && S.activeMatch) return resumeMatch('career');
+  go('play');
+}
+function renderTitle() { go('play'); }
+function renderPractice() { openSetup(true); }
+
+/* ================= Karriere: Speicherplätze ================= */
+function renderCareerMenu() {
+  NAV = 'career';
+  const m = readMeta();
+  const slot = n => {
+    const i = m[n];
+    if (!i || !hasSlot(n)) return `<div class="slot-card empty" onclick="renderCreate(${n})">
+      <div class="slot-no">${n}</div><div class="slot-body"><b>Freier Speicherplatz</b><span>Neue Karriere starten</span></div>${ic('plus', 22)}</div>`;
+    const when = new Date(i.updated);
+    return `<div class="slot-card ${SLOT === n ? 'loaded' : ''}">
+      <div class="slot-no">${n}</div>
+      <div class="slot-body" onclick="openSlot(${n})">
+        <b>${esc(i.name)}</b>
+        <span>Saison ${i.year} · ${i.rank ? 'Weltrangliste #' + i.rank : 'ohne Ranking'} · ${i.titles} Titel</span>
+        <span class="mut">${i.inMatch ? 'Match pausiert · ' : ''}Nächstes: ${esc(i.next || '')}</span>
+        <span class="mut tiny">Zuletzt gespielt ${when.toLocaleDateString('de-DE')} ${when.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
+      </div>
+      <button class="iconbtn ghost" onclick="askDeleteSlot(${n})" title="Löschen">${ic('trash', 18)}</button></div>`;
+  };
+  show(`<div class="page career-menu">
+    <div class="pagehead"><button class="iconbtn" onclick="go('play')">${ic('back')}</button><div class="t"><span class="kicker">Hauptmenü</span><h1>Karriere</h1></div></div>
+    <p class="lead">Von der Q-School bis zum WM-Titel. Du spielst jedes Match am echten Board, der Rest der Tour läuft drumherum.</p>
+    <div class="sec">Spielstände</div>
+    ${[1, 2, 3].map(slot).join('')}
+    <div class="sec">Saisonablauf</div>
+    <div class="facts">
+      <div><b>80</b><span>Turniere pro Saison, nach Kalenderwoche</span></div>
+      <div><b>215</b><span>Spieler mit Entwicklung und Karriereende</span></div>
+      <div><b>16</b><span>Abende Elite League für die Top 8</span></div>
+      <div><b>96</b><span>Spieler bei der Weltmeisterschaft</span></div>
+    </div>
+  </div>`);
+}
+function openSlot(n) {
+  if (SLOT !== n && !loadSlot(n)) return toast('Spielstand konnte nicht geladen werden');
+  TAB = 'home';
+  renderHub();
+}
+function askDeleteSlot(n) {
+  const i = readMeta()[n];
+  modal(`<h2>Spielstand ${n} löschen?</h2><p class="mut">Die Karriere von <b>${esc(i ? i.name : '')}</b> (Saison ${i ? i.year : ''}) wird endgültig gelöscht.</p>
+    <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn danger" onclick="deleteSlot(${n});saveWalkon('walkon_c${n}',null);closeModal();renderCareerMenu()">Löschen</button></div>`);
+}
+function exitCareer() { if (S) save(); unloadCareer(); renderCareerMenu(); }
+
+/* ================= Karriere erstellen ================= */
+let createPhoto = null, createSlot = 1, createSong = null;
+function countryOpts(sel) { return Object.entries(COUNTRIES).map(([k, c]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${c.flag}  ${c.name}</option>`).join(''); }
+function songPicker(id, hasSong, startVal) {
+  return `<label>Walk-on-Song (MP3)</label>
+    <div class="song-pick"><button class="btn sm" onclick="$('#${id}_file').click()">${ic('mic', 16)} Datei wählen</button>
+      <span id="${id}_name" class="mut small">${hasSong ? 'Song gespeichert' : 'kein Song'}</span></div>
+    <input id="${id}_file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" class="hidden" onchange="pickSong('${id}', this.files[0])">
+    <div class="row2" style="margin-top:8px"><div><label class="nomt">Start bei Sekunde</label><input id="${id}_start" type="number" min="0" max="600" value="${startVal || 0}"></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn sm block" onclick="previewSong('${id}')">Probehören</button></div></div>`;
+}
+let songPick = {};
+function pickSong(id, f) {
+  if (!f) return;
+  if (f.size > 25 * 1024 * 1024) return toast('Die Datei ist zu groß (max. 25 MB)');
+  songPick[id] = f;
+  $('#' + id + '_name').textContent = f.name;
+}
+let previewAudio = null;
+function previewSong(id) {
+  if (previewAudio) { previewAudio.pause(); previewAudio = null; return; }
+  const f = songPick[id];
+  const url = f ? URL.createObjectURL(f) : AUDIO_URLS[id === 'c_song' ? null : id === 'e_song' ? 'walkon_c' + SLOT : 'walkon_p' + editProfilePid];
+  if (!url) return toast('Noch kein Song gewählt');
+  previewAudio = new Audio(url);
+  previewAudio.currentTime = +($('#' + id + '_start').value || 0);
+  previewAudio.play().catch(() => toast('Wiedergabe nicht möglich'));
+  setTimeout(() => { if (previewAudio) { previewAudio.pause(); previewAudio = null; } }, 15000);
+}
+function renderCreate(slot) {
+  createSlot = slot || createSlot;
+  createPhoto = null; songPick = {};
+  show(`<div class="page">
+    <div class="pagehead"><button class="iconbtn" onclick="renderCareerMenu()">${ic('back')}</button><div class="t"><span class="kicker">Speicherplatz ${createSlot}</span><h1>Neue Karriere</h1></div></div>
+    <div class="sec">Spieler</div>
+    <div class="card">
+      <div class="photo-pick" onclick="$('#c_photo').click()"><div id="c_av">${avatar({ name: '?' }, 84)}</div><span>Foto wählen</span></div>
+      <input id="c_photo" type="file" accept="image/*" class="hidden" onchange="pickCreatePhoto(this.files[0])">
+      <label>Name</label><input id="c_name" maxlength="24" placeholder="Vor- und Nachname" oninput="updCreateAv()">
+      <label>Spitzname</label><input id="c_nick" maxlength="24" placeholder="optional">
+      <label>Nation</label><select id="c_country">${countryOpts('GER')}</select>
+      <div class="row2"><div><label>Geburtsdatum</label><input id="c_birth" type="date" value="2000-01-01" min="1940-01-01" max="2014-12-31"></div>
+      <div><label>Wurfarm</label><select id="c_arm"><option value="R">Rechts</option><option value="L">Links</option></select></div></div>
+    </div>
+    <div class="sec">Walk-on</div>
+    <div class="card">
+      <label class="nomt">Song-Titel</label><input id="c_songname" maxlength="40" placeholder="z. B. Interpret – Titel">
+      ${songPicker('c_song', false, 0)}
+      <p class="hint">Der Song läuft beim Einlauf vor jedem Karriere-Match. Er wird nur auf diesem Gerät gespeichert.</p>
+    </div>
+    <div class="sec">Karriere</div>
+    <div class="card">
+      <label class="nomt">CPU-Schwierigkeit</label>
+      <select id="c_diff">${DIFFS.map(d => `<option value="${d[0]}" ${d[0] === 'standard' ? 'selected' : ''}>${diffLabel(d[0])}</option>`).join('')}</select>
+      <p class="hint">Bestimmt, wie stark die Gegner auf der Tour spielen. Die Spitzenspieler liegen am oberen Ende des Bereichs, schwächere Tour-Spieler am unteren. Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest.</p>
+      <label>Start</label>
+      <select id="c_start"><option value="qs" selected>Ohne Tour Card – Q-School & Challenge Tour</option><option value="card">Mit Tour Card</option></select>
+      <label>Spieler-Datenbank</label>
+      <select id="c_roster" onchange="$('#c_rfile_wrap').classList.toggle('hidden',this.value!=='file')">
+        <option value="fict" selected>Fiktive Spieler</option><option value="private">Echte Spieler (private Kaderdatei)</option><option value="file">Eigene Kaderdatei …</option></select>
+      <div id="c_rfile_wrap" class="hidden"><input id="c_rfile" type="file" accept=".json,application/json" style="margin-top:8px"></div>
+    </div>
+    <button class="btn primary block lg" onclick="doCreate()">Karriere starten</button>
+  </div>`);
+  setTimeout(prefillCreate);
+}
+function prefillCreate() {
+  const m = mainProfile(); if (!m || !$('#c_name')) return;
+  $('#c_name').value = m.name; $('#c_nick').value = m.nick || ''; $('#c_country').value = m.country || 'GER';
+  if (PHOTOS[m.photoKey]) { createPhoto = PHOTOS[m.photoKey]; $('#c_av').innerHTML = `<img class="av" src="${createPhoto}" style="width:84px;height:84px">`; }
+  else updCreateAv();
+}
+function updCreateAv() { if (!createPhoto) $('#c_av').innerHTML = avatar({ name: $('#c_name').value || '?' }, 84); }
+function pickCreatePhoto(f) { readPhoto(f, d => { createPhoto = d; $('#c_av').innerHTML = `<img class="av" src="${d}" style="width:84px;height:84px">`; }); }
+async function loadRosterChoice(v) {
+  if (v === 'private') {
+    if (!window.PRIVATE_ROSTER) throw new Error('Private Kaderdatei nicht gefunden (rosters/private-echte-spieler.js)');
+    return parseRosterFull(window.PRIVATE_ROSTER);
+  }
+  if (v === 'file') {
+    const f = $('#c_rfile').files[0];
+    if (!f) throw new Error('Bitte eine Kaderdatei auswählen');
+    return parseRosterFull(JSON.parse(await f.text()));
+  }
+  return null;
+}
+async function doCreate() {
+  const name = $('#c_name').value.trim();
+  if (!name) return toast('Bitte gib einen Namen ein');
+  const birth = $('#c_birth').value;
+  if (!birth) return toast('Bitte gib dein Geburtsdatum ein');
+  if (hasSlot(createSlot) && !confirm(`Speicherplatz ${createSlot} ist belegt und wird überschrieben. Fortfahren?`)) return;
+  let roster = null;
+  try { roster = await loadRosterChoice($('#c_roster').value); } catch (e) { return toast(esc(e.message)); }
+  const by = +birth.slice(0, 4), now = new Date().getFullYear();
+  const d = diffInfo($('#c_diff').value);
+  const o = {
+    name, nick: $('#c_nick').value.trim(), country: $('#c_country').value, walkon: $('#c_songname').value.trim(),
+    walkonStart: +$('#c_song_start').value || 0, birth, arm: $('#c_arm').value,
+    age: now - by, estAvg: d && d[2] != null ? (d[2] + d[3]) / 2 : 50, diff: $('#c_diff').value,
+    startCard: $('#c_start').value === 'card', roster
+  };
+  const photo = createPhoto, slot = createSlot, song = songPick.c_song;
+  show(`<div class="loading">${boardSVG(96)}<b>Tour wird erstellt</b><span>Eine komplette Saison wird im Hintergrund simuliert …</span></div>`);
+  if (song) await saveWalkon('walkon_c' + slot, song); else await saveWalkon('walkon_c' + slot, null);
+  setTimeout(() => {
+    newCareer(o, slot);
+    if (photo) { PHOTOS[ck(0)] = photo; savePhotos(); }
+    TAB = 'home';
+    renderHub();
+  }, 80);
+}
+
+/* ================= Karriere-Hub (eigene Navigation) ================= */
+function careerNav() {
+  const items = [['home', 'home', 'Übersicht'], ['cal', 'cal', 'Kalender'], ['rank', 'list', 'Tabellen'], ['stats', 'chart', 'Statistik'], ['more', 'more', 'Mehr']];
+  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
+}
+function renderHub() {
+  if (!S) return renderCareerMenu();
+  NAV = 'career';
+  const u = U();
+  const rk = rankOf(0), mv = rankMove(0);
+  const ev = currentEvent();
+  const top = `<header class="chead">
+    <div class="chead-row">
+      <button class="iconbtn" onclick="careerMenu()" title="Menü">${ic('menu')}</button>
+      <div class="chead-who" onclick="editPlayer(0)">${avatar(u, 40)}
+        <div><b>${esc(u.name)}</b><span>${u.card ? 'Tour Card bis ' + seasonYear(u.cardUntil) : 'Ohne Tour Card'}</span></div></div>
+      <div class="chead-date"><b>${ev ? 'KW ' + ev.kw : 'Ende'}</b><span>${seasonYear()}</span></div>
+    </div>
+    <div class="kpis">
+      <div><b>${oom(u) > 0 ? '#' + rk : '–'}${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</i>` : ''}</b><span>Weltrangliste</span></div>
+      <div><b>${shortMoney(oom(u))}</b><span>Ranglisten-Geld</span></div>
+      <div><b>${f1(userRating())}</b><span>Form-Ø</span></div>
+      <div><b>${u.sw}–${u.sl}</b><span>Bilanz ${seasonYear()}</span></div>
+    </div></header>`;
+  let body = '';
+  if (TAB === 'home') body = hubHome();
+  else if (TAB === 'cal') body = hubCalendar();
+  else if (TAB === 'rank') body = hubRankings();
+  else if (TAB === 'stats') body = hubStats();
+  else if (TAB === 'more') body = hubMore();
+  show(top + `<main class="content">${body}</main>` + careerNav());
+  flushAchievements();
+}
+function careerMenu() {
+  modal(`<h2>Karriere-Menü</h2>
+    <button class="menu-item" onclick="closeModal();exitCareer()">${ic('save')}<span><b>Spielstände</b><small>Speichern und zur Spielstand-Auswahl</small></span></button>
+    <button class="menu-item" onclick="closeModal();if(S)save();unloadCareer();go('play')">${ic('exit')}<span><b>Hauptmenü</b><small>Speichern und zurück zur App</small></span></button>
+    <button class="menu-item" onclick="closeModal()">${ic('close')}<span><b>Schließen</b></span></button>`);
+}
+
+function goalsHTML() {
+  if (!S.goals || S.goals.season !== S.season) return '';
+  return `<div class="sec">Saisonziele ${seasonYear()}<span>Prämie bei Erfolg</span></div><div class="list">${S.goals.list.map(g => {
+    const st = goalStatus(g);
+    return `<div class="li"><i class="ach-mark ${st.done ? 'ok' : ''}">${st.done ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(g.t)}</b><small>${esc(st.prog)}</small></div><div class="val">${shortMoney(g.reward)}</div></div>`;
+  }).join('')}</div>`;
+}
+function hubHome() {
+  let h = nextEventCard() + goalsHTML();
+  if (S.sponsorOffers) {
+    h += `<div class="sec">Sponsorenangebote</div><div class="list">${S.sponsorOffers.map((o, i) => `<div class="li">
+        <div class="logo-s" style="background:hsl(${hueOf(o.name)},25%,28%)">${esc(o.name.slice(0, 2).toUpperCase())}</div>
+        <div class="nmc"><b>${esc(o.name)}</b><small>${money(o.base)} Gage · ${money(o.winBonus)} pro Sieg · ${money(o.titleBonus)} pro Titel · ${o.seasonsLeft} Saison${o.seasonsLeft > 1 ? 's' : ''}</small></div>
+        <button class="btn sm primary" onclick="chooseSponsor(${i});renderHub()">Annehmen</button></div>`).join('')}</div>`;
+  }
+  if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
+  const lastM = S.avgHistory.slice(-10);
+  const u = U();
+  h += `<div class="sec">Saison ${seasonYear()}</div><div class="statline">
+    <div><b>${u.sw}–${u.sl}</b><span>Matches</span></div>
+    <div><b>${f1(seasonStatsObj().darts ? seasonStatsObj().points / seasonStatsObj().darts * 3 : 0)}</b><span>Average</span></div>
+    <div><b>${S.titles.filter(t => t.season === S.season).length}</b><span>Titel</span></div>
+    <div><b>${shortMoney(S.money)}</b><span>Kontostand</span></div></div>
+    <div class="formrow"><span>Form</span><div class="form-dots">${lastM.length ? lastM.map(x => `<i class="${x.w ? 'w' : 'l'}" title="Ø ${x.a}">${x.w ? 'S' : 'N'}</i>`).join('') : '<em>noch keine Matches</em>'}</div></div>`;
+  if (S.sponsor) h += `<p class="hint">Sponsor: ${esc(S.sponsor.name)} · ${money(S.sponsor.winBonus)} pro Sieg · noch ${S.sponsor.seasonsLeft} Saison${S.sponsor.seasonsLeft > 1 ? 's' : ''}</p>`;
+  const upcoming = S.calendar.slice(S.evIdx + 1).filter(ev => ['open', 'masters', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc', 'plo'].includes(ev.type)).slice(0, 3);
+  if (upcoming.length) h += `<div class="sec">Nächste Highlights</div><div class="list">${upcoming.map(ev => `<div class="li"><div class="kw">KW<b>${ev.kw}</b></div><div class="nmc"><b>${esc(ev.name)}</b><small>${fmtRange(ev)} · ${EV[ev.type].tier}</small></div>${tierDot(ev.type)}</div>`).join('')}</div>`;
+  h += `<div class="sec">Nachrichten</div><div class="list news">${newsList(8)}</div>`;
+  return h;
+}
+function tierDot(type) { return `<i class="dot t-${tierCls(type)}"></i>`; }
+function newsList(n) {
+  if (!S.news.length) return '<div class="li mut small">Keine Nachrichten.</div>';
+  return S.news.slice(0, n).map(x => `<div class="news-item ${x.type}"><span>KW ${x.kw} · ${x.year || ''}</span>${esc(x.text)}</div>`).join('');
+}
+function nextEventCard() {
+  if (S.activeMatch) {
+    const A = S.activeMatch;
+    return `<div class="hero t-resume"><div class="hero-top"><span class="tag">Pausiert</span></div><div class="evname">${esc(A.ctx.title)}</div>
+      <div class="meta">${esc(A.M.p[0].name)} gegen ${esc(A.M.p[1].name)} · Stand ${scoreText(A.M)}</div>
+      <button class="btn primary block" onclick="resumeMatch('career')">Match fortsetzen</button></div>`;
+  }
+  if (S.activeTour) {
+    const T = S.activeTour;
+    return `<div class="hero t-${tierCls(T.type)}"><div class="hero-top">${tierBadge(T.type)}<span>läuft</span></div><div class="evname">${esc(T.name)}</div>
+      <div class="meta">${T.stage === 'qual' ? 'Qualifikation' : T.stage === 'groups' ? 'Gruppenphase · Spieltag ' + T.md : roundName(T.rounds, T.round)}</div>
+      <button class="btn primary block" onclick="renderTour()">Zum Turnier</button></div>`;
+  }
+  if (seasonOver()) {
+    return `<div class="hero t-wm"><div class="hero-top"><span class="tag">Saisonende</span></div><div class="evname">Saison ${seasonYear()} beendet</div>
+      <div class="meta">Alle Turniere sind gespielt.</div>
+      <button class="btn primary block" onclick="doEndSeason()">Saisonbilanz</button></div>`;
+  }
+  const ev = currentEvent();
+  const e = EV[ev.type];
+  const el = eligibility(ev);
+  const n = fieldFor(ev, el !== 'no').length; let size = 2; while (size < n) size *= 2;
+  const rounds = Math.log2(size);
+  const first = ev.type === 'gs' ? `Gruppen FT ${groupFmt(true).legs}` : fmtText(roundFmt(ev.type, rounds, 1, true)).replace('First to ', 'FT ');
+  const fin = fmtText(roundFmt(ev.type, rounds, rounds, true)).replace('First to ', 'FT ');
+  let action;
+  if (el === 'yes') action = `<div class="row"><button class="btn primary lg" onclick="enterEvent()">Antreten</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
+  else if (el === 'qual') action = `<p class="meta">Nicht gesetzt – du musst durch die Qualifikation (1 Match).</p>
+      <div class="row"><button class="btn primary lg" onclick="enterEvent()">Qualifikation</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
+  else action = `<p class="meta">${notEligibleText(ev)}</p>
+      <div class="row"><button class="btn" onclick="skipCurrent()">Simulieren</button><button class="btn primary" onclick="simUntilMine()">Zum nächsten Turnier</button></div>`;
+  const prize = ev.type === 'pl' ? ['5 Pkt.', 'Abendsieg'] : e.prize[0] ? [shortMoney(e.prize[0]), 'Siegprämie'] : ['Tour Card', 'für den Sieger'];
+  return `<div class="hero t-${tierCls(ev.type)}">
+    <div class="hero-top">${tierBadge(ev.type)}<span>KW ${ev.kw} · ${fmtRange(ev)}</span></div>
+    ${ev.city ? `<div class="venue">${esc(ev.city)}</div>` : ''}
+    <div class="evname">${esc(ev.name)}</div>
+    <div class="facts3"><div><b>${n}</b><span>Spieler</span></div><div><b>${first}</b><span>${first === fin ? 'Format' : 'Finale ' + fin}</span></div><div><b>${prize[0]}</b><span>${prize[1]}</span></div></div>
+    ${action}</div>`;
+}
+function notEligibleText(ev) {
+  const t = ev.type;
+  if (t === 'qs') return 'Du hast bereits eine Tour Card.';
+  if (t === 'ct') return 'Die Challenge Tour ist nur für Spieler ohne Tour Card.';
+  if (t === 'pl' || t === 'plo') return 'Die Elite League spielen nur die Top 8 der Weltrangliste.';
+  if (!U().card) return 'Für dieses Turnier brauchst du eine Tour Card.';
+  if (t === 'masters') return 'Nur die Top 16 der Weltrangliste sind eingeladen.';
+  if (t === 'matchplay' || t === 'gp') return 'Nur die Top 32 der Weltrangliste sind dabei.';
+  if (t === 'ec') return 'Nur die Top 32 der Euro-Tour-Rangliste sind qualifiziert.';
+  if (t === 'gs') return 'Eingeladen sind die Top 8 der Weltrangliste und die 8 formstärksten Spieler der Saison.';
+  if (t === 'finals') return 'Nur die Top 64 der Players-Series-Rangliste sind qualifiziert.';
+  if (t === 'wc') return 'Nicht für die WM qualifiziert.';
+  return 'Du bist nicht qualifiziert.';
+}
+function skipCurrent() {
+  const ev = currentEvent();
+  skipEvent();
+  toast(`${esc(ev.name)}: ${pname(ev.winner)} gewinnt`);
+  renderHub();
+}
+function simUntilMine() {
+  let n = 0;
+  show(`<div class="loading">${boardSVG(80)}<b>Simuliere Turniere …</b></div>`);
+  setTimeout(() => {
+    while (!seasonOver() && eligibility(currentEvent()) === 'no' && n < 80) { skipEvent(); n++; }
+    toast(`${n} Turnier${n === 1 ? '' : 'e'} simuliert`);
+    renderHub();
+  }, 30);
+}
+function enterEvent() {
+  const T = startUserEvent();
+  T.ucfg = T.ucfg || defaultUcfg(T, S.lastLen || 'normal', S.lastStart || 501);
+  save();
+  tourViewRound = null; renderTour();
+  tourSetup(true);
+}
+// Format-Dialog: 301/501, Länge und Legs/Sets pro Runde
+let TS_FIRST = false;
+function tourSetup(first) {
+  if (first !== undefined) TS_FIRST = first; else first = TS_FIRST;
+  const T = S.activeTour; if (!T) return;
+  const c = T.ucfg || (T.ucfg = defaultUcfg(T));
+  const rounds = tourRounds(T);
+  const koRounds = T.stage === 'groups' ? 3 : rounds;
+  const curR = T.stage ? 0 : T.round;
+  const rows = [];
+  if (c.fmt.q) rows.push(['q', 'Qualifikation']);
+  if (c.fmt.g) rows.push(['g', 'Gruppenphase']);
+  for (let r = 1; r <= koRounds; r++) rows.push([r, roundName(koRounds, r)]);
+  const row = ([k, label]) => {
+    const f = c.fmt[k]; if (!f) return '';
+    const past = typeof k === 'number' && k < curR;
+    const unit = f.sets ? 'Sets' : 'Legs', v = f.sets || f.legs;
+    return `<div class="fmt-row ${past ? 'past' : ''}"><span>${label}</span>
+      <button class="iconbtn sm" ${past ? 'disabled' : ''} onclick="fmtStep('${k}',-1)">${ic('minus', 16)}</button>
+      <b>FT ${v}</b><button class="iconbtn sm" ${past ? 'disabled' : ''} onclick="fmtStep('${k}',1)">${ic('plus', 16)}</button><em>${unit}</em></div>`;
+  };
+  const chip = (cur, val, label, fn) => `<button class="chip ${cur === val ? 'on' : ''}" onclick="${fn}">${label}</button>`;
+  modal(`<span class="kicker">${esc(T.name)}</span><h2>Turnier-Einstellungen</h2>
+    <label>Startpunktzahl</label><div class="chips">${[301, 501].map(v => chip(c.start, v, v, `S.activeTour.ucfg.start=${v};tourSetup(${first})`)).join('')}</div>
+    <label>Matchlänge</label><div class="chips">${Object.entries(LENGTHS).map(([k, [t]]) => chip(c.len, k, t, `setTourLen('${k}',${first})`)).join('')}</div>
+    <label>Format pro Runde</label><div class="fmt-list">${rows.map(row).join('')}</div>
+    <p class="hint">„Normal“ entspricht den echten Formaten. Du kannst jede Runde einzeln anpassen – auch später noch für kommende Runden.${EV[T.type].sets ? ' Bei Sets ist jeder Satz First to 3 Legs.' : ''}</p>
+    <button class="btn primary block lg" onclick="S.lastLen=S.activeTour.ucfg.len;S.lastStart=S.activeTour.ucfg.start;save();closeModal();renderTour()">${first ? 'Turnier starten' : 'Übernehmen'}</button>`);
+}
+function setTourLen(len, first) {
+  const T = S.activeTour, start = T.ucfg.start;
+  T.ucfg = defaultUcfg(T, len, start);
+  tourSetup(first);
+}
+function fmtStep(k, d) {
+  const f = S.activeTour.ucfg.fmt[isNaN(+k) ? k : +k];
+  if (f.sets) f.sets = clamp(f.sets + d, 1, 13); else f.legs = clamp(f.legs + d, 1, 25);
+  tourSetup();
+}
+function doEndSeason() {
+  const sum = endSeason(false);
+  modal(`<span class="kicker">Saisonbilanz</span><h2>${sum.year}</h2>
+    <div class="statline" style="margin:14px 0">
+      <div><b>#${sum.rank}</b><span>Ranking</span></div><div><b>${shortMoney(sum.earnings)}</b><span>Ranglisten-Geld</span></div>
+      <div><b>${sum.titles}</b><span>Titel</span></div><div><b>${sum.record}</b><span>Matches</span></div></div>
+    ${sum.events.map(e => `<p>${esc(e)}</p>`).join('')}
+    ${sum.goals ? `<div class="sec">Saisonziele</div><div class="list">${sum.goals.map(g => `<div class="li"><i class="ach-mark ${g.done ? 'ok' : ''}">${g.done ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(g.t)}</b></div><div class="val ${g.done ? 'green' : 'mut'}">${g.done ? '+' + shortMoney(g.reward) : '–'}</div></div>`).join('')}</div>` : ''}
+    ${sum.awards ? `<div class="sec">Auszeichnungen ${sum.year}</div><div class="list">
+      <div class="li"><div class="nmc"><b>Spieler des Jahres</b></div><div class="val">${P(sum.awards.poy).user ? 'Du' : esc(P(sum.awards.poy).name)}</div></div>
+      ${sum.awards.newc != null ? `<div class="li"><div class="nmc"><b>Newcomer des Jahres</b></div><div class="val">${P(sum.awards.newc).user ? 'Du' : esc(P(sum.awards.newc).name)}</div></div>` : ''}
+      ${sum.awards.m180 != null ? `<div class="li"><div class="nmc"><b>Meiste 180er</b></div><div class="val">${P(sum.awards.m180).user ? 'Du' : esc(P(sum.awards.m180).name)} (${sum.awards.n180})</div></div>` : ''}</div>` : ''}
+    <p class="mut small">Die Saison ${seasonYear()} beginnt. Spieler sind älter geworden, Talente rücken nach, das Preisgeld von ${sum.year - 1} fällt aus der Rangliste.</p>
+    <button class="btn primary block" onclick="closeModal();TAB='home';renderHub()">Weiter</button>`);
+}
+
+/* ================= Kalender (nach KW) ================= */
+function hubCalendar() {
+  const weeks = [];
+  S.calendar.forEach((ev, i) => {
+    let w = weeks[weeks.length - 1];
+    if (!w || w.kw !== ev.kw) weeks.push(w = { kw: ev.kw, evs: [] });
+    w.evs.push([ev, i]);
+  });
+  const curKwNo = currentEvent() ? currentEvent().kw : 99;
+  let h = `<div class="cal-legend">${['qs', 'ct', 'tour', 'et', 'pl', 'major', 'wm'].map(t => `<span><i class="dot t-${t}"></i>${{ qs: 'Q-School', ct: 'Challenge', tour: 'Players', et: 'Euro Tour', pl: 'Elite League', major: 'Major', wm: 'WM' }[t]}</span>`).join('')}</div>`;
+  for (const w of weeks) {
+    h += `<div class="kwhead ${w.kw === curKwNo ? 'now' : ''}"><b>KW ${w.kw}</b><span>${kwRange(w.kw)}</span></div><div class="list">`;
+    for (const [ev, i] of w.evs) {
+      const cur = i === S.evIdx;
+      const mine = S.history.find(x => x.season === S.season && x.name === ev.name);
+      let right = '';
+      if (ev.done) right = `<div class="val small">${ev.winner === 0 ? '<b class="gold">Du</b>' : esc(P(ev.winner).name.split(' ').slice(-1)[0])}<small>Sieger</small></div>`;
+      else if (cur) right = `<span class="tag t-next">Als Nächstes</span>`;
+      h += `<div class="li ${ev.done ? 'done' : ''} ${cur ? 'cur' : ''}"><div class="date">${fmtD(evDate(ev)).replace(' ', '<br>')}</div><i class="bar t-${tierCls(ev.type)}"></i>
+        <div class="nmc"><b>${esc(ev.name)}</b><small>${ev.city ? esc(ev.city) + ' · ' : ''}${EV[ev.type].tier}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}${mine ? ' · Du: ' + esc(mine.res) : ''}</small></div>${right}</div>`;
+    }
+    h += '</div>';
+  }
+  return h;
+}
+
+/* ================= Tabellen ================= */
+function hubRankings() {
+  const sub = SUBTAB.rank;
+  const tabs = [['oom', 'Welt'], ['pl', 'Elite L.'], ['best', 'Bestenliste'], ['hof', 'Ehrentafel'], ['pc', 'Players'], ['et', 'Euro Tour'], ['ct', 'Challenge']];
+  const seg = tabs.map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.rank='${k}';renderHub()">${t}</button>`).join('');
+  if (sub === 'best') return `<div class="seg">${seg}</div>${leadersHTML()}`;
+  if (sub === 'hof') return `<div class="seg">${seg}</div>${honoursHTML()}`;
+  if (sub === 'pl') return `<div class="seg">${seg}</div>${S.pl && S.pl.season === S.season ? plTableHTML(false) : '<p class="hint">Die Elite League startet in KW 6. Dabei sind die Top 8 der Weltrangliste.</p>'}`;
+  let list, valFn, note;
+  if (sub === 'oom') { list = ranking(); valFn = p => shortMoney(oom(p)); note = 'Preisgeld der letzten zwei Jahre aus Ranglistenturnieren. Top 64 behalten ihre Tour Card.'; }
+  else if (sub === 'pc') { list = pcRanking(); valFn = p => shortMoney(p.pc); note = `Players Series ${seasonYear()}. Top 64 spielen die Series Finals.`; }
+  else if (sub === 'et') { list = etRanking(); valFn = p => shortMoney(p.et); note = `Euro Tour ${seasonYear()}. Top 32 spielen die Euro Championship.`; }
+  else { list = ctRanking(); valFn = p => shortMoney(p.ct); note = 'Nur Spieler ohne Tour Card. Top 2 erhalten eine Tour Card, Top 24 spielen die WM.'; }
+  const myIdx = list.findIndex(p => p.user);
+  let rows = list.slice(0, 100).map((p, i) => rankRow(p, i + 1, valFn, sub === 'oom')).join('');
+  if (myIdx >= 100) rows += `<div class="li center mut small">…</div>` + rankRow(list[myIdx], myIdx + 1, valFn, sub === 'oom');
+  if (myIdx < 0 && sub !== 'oom') rows = `<div class="li mut small">Du bist in dieser Wertung nicht geführt.</div>` + rows;
+  return `<div class="seg">${seg}</div><p class="hint">${note}</p>
+    <div class="thead"><span>#</span><span>Spieler</span><span>Ø ${seasonYear()}</span><span>Geld</span></div><div class="list table">${rows}</div>`;
+}
+function rankRow(p, r, valFn, showMove) {
+  const mv = showMove ? rankMove(p.id) : 0;
+  const sa = seasonAvg(p);
+  return `<div class="li click ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})"><div class="rk">${r}${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'}</i>` : ''}</div>
+    <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${p.sw + p.sl ? p.sw + '–' + p.sl : 'noch ohne Match'}</small></div>
+    <div class="avgc">${sa ? f1(p.user ? sa : sa * diffFactor()) : '–'}</div>
+    <div class="val">${valFn(p)}</div></div>`;
+}
+function leadersHTML() {
+  const act = activePlayers();
+  const block = (title, arr, val, sub) => `<div class="sec">${title}</div><div class="list table">${arr.map((p, i) => `<div class="li click ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})"><div class="rk">${i + 1}</div>
+      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b>${sub ? `<small>${sub(p)}</small>` : ''}</div><div class="val">${val(p)}</div></div>`).join('') || '<div class="li mut small">Noch keine Daten.</div>'}</div>`;
+  const sc = p => p.user ? seasonAvg(p) : seasonAvg(p) * diffFactor();
+  const avgL = act.filter(p => p.sw + p.sl >= 8).sort((a, b) => sc(b) - sc(a)).slice(0, 10);
+  const m180 = act.filter(p => p.s180).sort((a, b) => b.s180 - a.s180).slice(0, 10);
+  const hco = act.filter(p => p.hiCo).sort((a, b) => b.hiCo - a.hiCo).slice(0, 10);
+  const win = act.filter(p => p.sw).sort((a, b) => b.sw - a.sw || a.sl - b.sl).slice(0, 10);
+  const nine = act.filter(p => p.nine).sort((a, b) => b.nine - a.nine);
+  return `<p class="hint">Saison ${seasonYear()} · alle Turniere der Tour. Averages auf deine Schwierigkeit umgerechnet.</p>`
+    + block('Average (ab 8 Matches)', avgL, p => f1(sc(p)), p => `${p.sw + p.sl} Matches`)
+    + block('Meiste 180er', m180, p => p.s180, p => `${p.s180c} in der Karriere`)
+    + block('Höchstes Finish', hco, p => p.hiCo)
+    + block('Meiste Siege', win, p => `${p.sw}–${p.sl}`)
+    + (nine.length ? block('Neun-Darter', nine, p => p.nine, p => `${p.nineC} in der Karriere`) : '');
+}
+function honoursHTML() {
+  const H = S.honours || {};
+  const order = [['wc', 'Weltmeisterschaft'], ['matchplay', 'Matchplay'], ['gs', 'Grand Slam'], ['plo', 'Elite League'], ['gp', 'Grand Prix'], ['open', 'Open Cup'], ['ec', 'Euro Championship'], ['finals', 'Series Finals'], ['masters', 'Masters']];
+  const nm = (id, wn) => id == null ? esc(wn || '–') : (P(id).user ? '<b class="gold">Du</b>' : esc(P(id).name));
+  let h = '';
+  const aw = S.awards || [];
+  if (aw.length) h += `<div class="sec nomt">Auszeichnungen</div><div class="list">${aw.slice(0, 6).map(a => `<div class="li"><div class="kw">${a.y}</div><div class="nmc"><b>Spieler des Jahres: ${nm(a.poy)}</b><small>Newcomer: ${a.newc != null ? esc(P(a.newc).name) : '–'} · Bester Ø: ${a.avg != null ? esc(P(a.avg).name) + ' (' + f1(a.avgV * diffFactor()) + ')' : '–'} · Meiste 180er: ${a.m180 != null ? esc(P(a.m180).name) + ' (' + a.n180 + ')' : '–'}</small></div></div>`).join('')}</div>`;
+  for (const [k, t] of order) {
+    const L = H[k]; if (!L || !L.length) continue;
+    h += `<div class="sec">${t}</div><div class="list">${L.slice(0, 8).map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${nm(x.w, x.wn)}</b><small>${x.ru != null ? 'Finale gegen ' + esc(P(x.ru).name) : 'Siegerliste'}</small></div><div class="val">${esc(x.sc)}</div></div>`).join('')}</div>`;
+  }
+  const allTime = S.players.filter(p => p.titles).sort((a, b) => b.majors - a.majors || b.titles - a.titles).slice(0, 10);
+  h += `<div class="sec">Meiste Titel (seit Spielbeginn)</div><div class="list table">${allTime.map((p, i) => `<div class="li click ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})"><div class="rk">${i + 1}</div><div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}${p.retired ? ' <span class="mut small">(zurückgetreten)</span>' : ''}</b><small>${p.majors} Majors</small></div><div class="val">${p.titles}</div></div>`).join('')}</div>`;
+  return h;
+}
+function plTableHTML(compact) {
+  const rows = plTable();
+  const nights = S.calendar.filter(e => e.type === 'pl' && e.done).length;
+  return `<div class="list table pl">${!compact ? `<div class="li thead2"><div class="rk">#</div><div class="nmc">Spieler · ${nights}/16 Abende</div><div class="avgc">Siege</div><div class="avgc">Legs</div><div class="val">Pkt</div></div>` : ''}
+    ${rows.map((r, i) => `<div class="li click ${r.id === 0 ? 'me' : ''} ${i === 3 ? 'cut' : ''}" onclick="showProfile(${r.id})"><div class="rk">${i + 1}</div>
+      <div class="nmc"><b><span class="fl">${flagOf(P(r.id).country)}</span> ${esc(P(r.id).name)}</b></div>
+      <div class="avgc">${r.wins}</div><div class="avgc">${r.legs > 0 ? '+' : ''}${r.legs}</div><div class="val">${r.pts}</div></div>`).join('')}</div>
+    ${!compact ? '<p class="hint">Abendsieg 5 Punkte, Finale 3, Halbfinale 2. Die Top 4 spielen die Play-offs in KW 22.</p>' : ''}`;
+}
+function showProfile(id) {
+  const p = P(id);
+  const h = S.h2h[id], log = (S.h2hLog || {})[id] || [];
+  const sa = seasonAvg(p);
+  modal(`<div class="profile-head">${avatar(p, 88)}
+      <div><span class="kicker"><span class="fl">${flagOf(p.country)}</span> ${COUNTRIES[p.country]?.name || p.country} · ${p.age} Jahre${p.born ? ' (Jg. ' + p.born + ')' : ''}${p.arm ? ' · ' + (p.arm === 'L' ? 'Linkshänder' : 'Rechtshänder') : ''}</span>
+      <h2>${esc(p.name)}</h2>${p.nick ? `<div class="nickl">„${esc(p.nick)}“</div>` : ''}
+      ${p.retired ? '<span class="tag">Karriere beendet</span>' : p.card ? `<span class="tag t-tour">Tour Card bis ${seasonYear(p.cardUntil)}</span>` : '<span class="tag">Ohne Tour Card</span>'}</div></div>
+    <div class="statline">
+      <div><b>#${rankOf(id)}</b><span>Welt</span></div><div><b>${sa ? f1(p.user ? sa : sa * diffFactor()) : '–'}</b><span>Ø ${seasonYear()}</span></div>
+      <div><b>${p.sw}–${p.sl}</b><span>Matches</span></div><div><b>${shortMoney(oom(p))}</b><span>Ranglisten-€</span></div></div>
+    <div class="statline">
+      <div><b>${p.titles}</b><span>Titel</span></div><div><b>${p.majors}</b><span>Majors${p.wc ? ' · ' + p.wc + '× WM' : ''}</span></div>
+      <div><b>${shortMoney(p.earn || 0)}</b><span>Karriere-€</span></div><div><b>${f1(displayAvg(p))}</b><span>Stärke</span></div></div>
+    <div class="statline">
+      <div><b>${p.s180 || 0}</b><span>180er ${seasonYear()}</span></div><div><b>${p.s180c || 0}</b><span>180er gesamt</span></div>
+      <div><b>${p.hiCo || '–'}</b><span>High Finish</span></div><div><b>${p.nineC || 0}</b><span>Neun-Darter</span></div></div>
+    ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
+    ${p.titleList && p.titleList.length ? `<div class="sec">Titel</div><div class="list">${p.titleList.slice(0, 8).map(t => `<div class="li"><div class="kw">${t.y}</div><div class="nmc"><b>${esc(t.n)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>` : ''}
+    ${!p.user ? `<div class="sec">Duelle mit dir · ${h ? h.w + ':' + h.l : '0:0'}</div>${log.length ? `<div class="list">${log.map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${esc(x.e)}</b><small>Dein Ø ${f1(x.a)}</small></div><div class="val ${x.w ? 'green' : 'redt'}">${esc(x.s)}</div></div>`).join('')}</div>` : '<p class="hint">Noch kein Duell.</p>'}` : ''}
+    <div class="row" style="margin-top:14px"><button class="btn" onclick="editPlayer(${id})">${ic('edit', 18)} Bearbeiten</button><button class="btn" onclick="closeModal()">Schließen</button></div>`);
+}
+
+/* ================= Spieler-Editor ================= */
+let editPhoto;
+function editPlayer(id) {
+  const p = P(id);
+  editPhoto = undefined; songPick = {};
+  const opts = countryOpts(p.country);
+  modal(`<h2>${p.user ? 'Dein Karriere-Profil' : 'Spieler bearbeiten'}</h2>
+    <div class="photo-pick" onclick="$('#e_photo').click()"><div id="e_av">${avatar(p, 88)}</div><span>Foto ändern</span></div>
+    <input id="e_photo" type="file" accept="image/*" class="hidden" onchange="readPhoto(this.files[0],d=>{editPhoto=d;$('#e_av').innerHTML='<img class=&quot;av&quot; src=&quot;'+d+'&quot; style=&quot;width:88px;height:88px&quot;>'})">
+    ${PHOTOS[ck(id)] ? `<button class="btn sm" style="display:block;margin:0 auto" onclick="editPhoto=null;$('#e_av').innerHTML=avatar({name:P(${id}).name},88)">Foto entfernen</button>` : ''}
+    <label>Name</label><input id="e_name" maxlength="40" value="${esc(p.name)}">
+    <label>Spitzname</label><input id="e_nick" maxlength="40" value="${esc(p.nick || '')}">
+    <div class="row2"><div><label>Nation</label><select id="e_country">${opts}</select></div>
+    <div><label>Alter</label><input id="e_age" type="number" min="14" max="80" value="${p.age}"></div></div>
+    ${p.user ? `<label>Walk-on-Song (Titel)</label><input id="e_songname" maxlength="40" value="${esc(S.user.walkon || '')}">${songPicker('e_song', !!AUDIO_URLS['walkon_c' + SLOT], S.user.walkonStart)}`
+      : `<label>Stärke (Profi-Average): <b id="e_avgv">${f1(p.avg)}</b></label><input id="e_avg" type="range" min="50" max="110" step="0.5" value="${p.avg}" oninput="e_avgv.textContent=(+this.value).toFixed(1)">`}
+    <p class="hint">Fotos werden nur auf diesem Gerät gespeichert.</p>
+    <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="saveEdit(${id})">Speichern</button></div>`);
+}
+function saveEdit(id) {
+  const p = P(id);
+  const name = $('#e_name').value.trim();
+  if (!name) return toast('Name darf nicht leer sein');
+  p.name = name; p.nick = $('#e_nick').value.trim(); p.country = $('#e_country').value; p.age = +$('#e_age').value || p.age;
+  if (p.user) {
+    S.user.name = p.name; S.user.nick = p.nick; S.user.country = p.country; S.user.walkon = $('#e_songname').value.trim();
+    S.user.walkonStart = +$('#e_song_start').value || 0;
+    if (songPick.e_song) saveWalkon('walkon_c' + SLOT, songPick.e_song).then(() => toast('Walk-on-Song gespeichert'));
+  }
+  else p.avg = +$('#e_avg').value;
+  if (editPhoto !== undefined) {
+    if (editPhoto) PHOTOS[ck(id)] = editPhoto; else delete PHOTOS[ck(id)];
+    if (!savePhotos()) toast('Speicher voll – Foto konnte nicht gespeichert werden');
+  }
+  save(); closeModal(); toast('Gespeichert'); renderHub();
+}
+
+/* ================= Statistik ================= */
+function hubStats() {
+  const sub = SUBTAB.stats;
+  const seg = [['season', 'Saison ' + seasonYear()], ['career', 'Karriere']]
+    .map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.stats='${k}';renderHub()">${t}</button>`).join('');
+  const C = sub === 'career' ? S.career : seasonStatsObj();
+  const avg = C.darts ? C.points / C.darts * 3 : 0;
+  const tiles = [
+    [f1(C.f9d ? C.f9p / C.f9d * 3 : 0), 'First 9'], [pct(C.coHit, C.coAtt), 'Checkout'], [pct(C.wins, C.matches), 'Siegquote'],
+    [`${C.wins}–${C.matches - C.wins}`, 'Matches'], [`${C.legsWon}/${C.legs}`, 'Legs'], [f1(C.hiAvg), 'Bester Match-Ø'],
+    [C.s180, '180'], [C.s140, '140+'], [C.s100, '100+'],
+    [C.hiCo || '–', 'High Finish'], [C.bestLeg || '–', 'Bestes Leg'], [C.hiScore || '–', 'Höchster Score'],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  let h = `<div class="seg">${seg}</div>
+    <div class="bigstat"><div><span class="kicker">3-Dart-Average</span><div class="huge">${f1(avg)}</div></div>${ringGauge(avg)}</div>
+    <div class="stat-grid">${tiles}</div>`;
+  const hist = S.avgHistory.filter(x => sub === 'career' || x.s === S.season).slice(-40);
+  if (hist.length > 1) h += `<div class="sec">Average-Verlauf</div><div class="card">${avgChart(hist)}</div>`;
+  const rh = (S.rankHist || []).filter(x => sub === 'career' || x.y === seasonYear());
+  if (rh.length > 1) h += `<div class="sec">Weltranglisten-Verlauf</div><div class="card">${rankChart(rh)}</div>`;
+  const hs = S.history.filter(x => sub === 'career' || x.season === S.season).slice(0, 50);
+  h += `<div class="sec">Turnierergebnisse</div><div class="list">${hs.length ? hs.map(x => `<div class="li"><div class="kw">KW<b>${x.kw ?? ''}</b></div><i class="bar t-${tierCls(x.type)}"></i><div class="nmc"><b>${esc(x.name)}</b><small>${x.year || ''} · ${esc(x.res)}</small></div><div class="val small">${x.prize ? money(x.prize) : ''}</div></div>`).join('') : '<div class="li mut small">Noch keine Turniere gespielt.</div>'}</div>`;
+  if (S.titles.length) h += `<div class="sec">Titel (${S.titles.length})</div><div class="list">${S.titles.map(t => `<div class="li"><div class="kw">${t.year || ''}</div><div class="nmc"><b>${esc(t.name)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>`;
+  if (S.seasonSummaries?.length && sub === 'career') {
+    h += `<div class="sec">Saisons</div><div class="list">${S.seasonSummaries.map(s => `<div class="li"><div class="kw">${s.year || s.season}</div><div class="nmc"><b>Platz ${s.rank}</b><small>${s.titles} Titel · ${s.record || ''}</small></div><div class="val">${shortMoney(s.earnings)}</div></div>`).join('')}</div>`;
+  }
+  return h;
+}
+function rankChart(rh) {
+  const W = 320, H = 130, pad = 26;
+  const vals = rh.map(x => x.r);
+  const best = Math.min(...vals), worst = Math.max(...vals);
+  const lo = Math.max(1, best - 2), hi = worst + 2;
+  const X = i => pad + i * (W - pad - 6) / Math.max(1, rh.length - 1);
+  const Y = r => 10 + (r - lo) / Math.max(1, hi - lo) * (H - 28);
+  const pts = rh.map((x, i) => `${X(i).toFixed(1)},${Y(x.r).toFixed(1)}`).join(' ');
+  const yearMarks = rh.map((x, i) => i > 0 && x.y !== rh[i - 1].y ? `<line x1="${X(i)}" x2="${X(i)}" y1="6" y2="${H - 14}" stroke="var(--line)" stroke-dasharray="3 3"/><text x="${X(i) + 3}" y="${H - 2}" fill="var(--mut)" font-size="9">${x.y}</text>` : '').join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${yearMarks}
+    <text x="0" y="${Y(lo) + 4}" fill="var(--mut)" font-size="10">#${lo}</text><text x="0" y="${Y(hi) + 4}" fill="var(--mut)" font-size="10">#${hi}</text>
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${X(rh.length - 1)}" cy="${Y(rh[rh.length - 1].r)}" r="3.5" fill="var(--accent)"/></svg>
+    <div class="legend"><span>Bester Platz #${best}</span><span>Aktuell #${rh[rh.length - 1].r}</span></div>`;
+}
+function ringGauge(v) {
+  const r = 30, c = 2 * Math.PI * r, f = clamp(v / 110, 0, 1);
+  return `<svg width="76" height="76" viewBox="0 0 78 78"><circle cx="39" cy="39" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/>
+    <circle cx="39" cy="39" r="${r}" fill="none" stroke="var(--accent)" stroke-width="7" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 39 39)"/></svg>`;
+}
+function avgChart(hist) {
+  const W = 320, H = 130, pad = 22;
+  const vals = hist.map(x => x.a);
+  const mn = Math.floor(Math.min(...vals) / 10) * 10, mx = Math.ceil(Math.max(...vals) / 10) * 10 || 10;
+  const X = i => pad + i * (W - pad - 6) / (hist.length - 1);
+  const Y = v => H - 16 - (v - mn) / Math.max(1, mx - mn) * (H - 28);
+  const pts = hist.map((x, i) => `${X(i).toFixed(1)},${Y(x.a).toFixed(1)}`);
+  const dots = hist.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.a).toFixed(1)}" r="2.8" fill="${x.w ? 'var(--green)' : 'var(--accent)'}"/>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">
+    <line x1="${pad}" x2="${W}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="var(--line)"/><line x1="${pad}" x2="${W}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="var(--line)"/>
+    <text x="0" y="${Y(mx) + 4}" fill="var(--mut)" font-size="10">${mx}</text><text x="0" y="${Y(mn) + 4}" fill="var(--mut)" font-size="10">${mn}</text>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="var(--txt)" stroke-width="1.6" stroke-linejoin="round"/>${dots}</svg>
+    <div class="legend"><span><i class="dot" style="background:var(--green)"></i>Sieg</span><span><i class="dot" style="background:var(--accent)"></i>Niederlage</span></div>`;
+}
+
+/* ================= Mehr ================= */
+function hubMore() {
+  const got = ACHIEVEMENTS.filter(a => S.achievements[a.id]).length;
+  const st = S.settings;
+  return `<div class="sec nomt">Erfolge · ${got} von ${ACHIEVEMENTS.length}</div>
+    <div class="list ach-list">${ACHIEVEMENTS.map(a => `<div class="li ${S.achievements[a.id] ? '' : 'locked'}"><i class="ach-mark">${S.achievements[a.id] ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(a.t)}</b><small>${esc(a.d)}</small></div></div>`).join('')}</div>
+    ${financeHTML()}
+    <div class="sec">Spieler & Kader</div><div class="card">
+      <p class="hint nomt">In den Tabellen auf einen Spieler tippen, um Name, Nation, Stärke und Foto zu ändern. Oder einen kompletten Kader laden:</p>
+      <button class="btn block" onclick="importPrivateRoster()">Echte Spieler laden (private Datei)</button>
+      <button class="btn block" onclick="$('#rimp').click()">Kaderdatei importieren</button>
+      <input id="rimp" type="file" accept=".json,application/json" class="hidden" onchange="importRosterFile(this.files[0])">
+      <button class="btn block" onclick="exportRoster()">Kader als Vorlage exportieren</button>
+    </div>
+    <div class="sec">Karriere-Einstellungen</div><div class="card">
+      <label class="nomt">CPU-Schwierigkeit</label><select onchange="S.settings.diff=this.value;save();renderHub()">
+        ${DIFFS.map(d => `<option value="${d[0]}" ${st.diff === d[0] ? 'selected' : ''}>${diffLabel(d[0])}</option>`).join('')}
+        ${!diffInfo(st.diff) ? `<option value="${st.diff}" selected>Alt: ${st.diff}</option>` : ''}</select>
+      <p class="hint">Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest.</p>
+      <p class="hint">Caller, Sounds und Doppel-Erfassung stellst du im Hauptmenü unter Profil ein.</p>
+    </div>
+    <div class="sec">Alle Nachrichten</div><div class="list news" style="max-height:380px;overflow:auto">${newsList(150)}</div>
+    <div class="sec">Spielstand ${SLOT}</div><div class="card">
+      <button class="btn block" onclick="exportSave()">Spielstand exportieren</button>
+      <button class="btn block" onclick="$('#imp').click()">Spielstand in diesen Platz importieren</button>
+      <input id="imp" type="file" accept=".json,application/json" class="hidden" onchange="importSave(this.files[0])">
+      <button class="btn danger block" onclick="askDeleteSlot(${SLOT})">Spielstand löschen</button>
+    </div>`;
+}
+function financeHTML() {
+  const y = seasonYear(), cur = ledgerSum(y);
+  const L = (S.ledger || []).slice(0, 25);
+  return `<div class="sec">Finanzen</div>
+    <div class="statline"><div><b>${shortMoney(S.money)}</b><span>Kontostand</span></div><div><b class="green">${shortMoney(cur.inc)}</b><span>Einnahmen ${y}</span></div>
+      <div><b class="redt">${shortMoney(-cur.out)}</b><span>Ausgaben ${y}</span></div><div><b>${shortMoney(S.earnings)}</b><span>Preisgeld gesamt</span></div></div>
+    <div class="list">${L.length ? L.map(x => `<div class="li"><div class="kw">KW<b>${x.kw}</b></div><div class="nmc"><b>${esc(x.what)}</b><small>${x.y}</small></div><div class="val ${x.amt > 0 ? 'green' : 'redt'}">${x.amt > 0 ? '+' : '−'}${money(Math.abs(x.amt))}</div></div>`).join('') : '<div class="li mut small">Noch keine Buchungen.</div>'}</div>
+    <p class="hint">Bei jedem Turnier fallen Reise- und Hotelkosten an, bei der Q-School das Startgeld. Elite League und Masters zahlt der Veranstalter.</p>`;
+}
+function downloadJSON(obj, name) {
+  const blob = new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function exportSave() {
+  const photos = Object.fromEntries(Object.entries(PHOTOS).filter(([k]) => k.startsWith('c' + SLOT + '_')).map(([k, v]) => [k.split('_')[1], v]));
+  downloadJSON({ ...S, _photos: photos }, `darts-karriere-${seasonYear()}.json`);
+}
+function importSave(file) {
+  if (!file) return;
+  file.text().then(t => {
+    try {
+      const d = JSON.parse(t);
+      if (!d.players || !d.calendar) throw new Error();
+      const ph = d._photos; delete d._photos;
+      S = d; upgradeSave(); upgradeV3();
+      if (ph) { for (const [k, v] of Object.entries(ph)) PHOTOS[ck(k)] = v; savePhotos(); }
+      save(); toast('Spielstand geladen'); TAB = 'home'; renderHub();
+    } catch (e) { toast('Ungültige Datei'); }
+  });
+}
+function exportRoster() { downloadJSON(rosterExport(), 'darts-kader.json'); }
+function confirmRoster(list, history) {
+  if (!confirm(`${list.length} Spieler übernehmen? Namen, Nationen und Stärken der Top ${list.length} werden ersetzt.`)) return;
+  const n = applyRoster(list, history);
+  S.realNames = true;
+  save(); toast(`${n} Spieler übernommen`); renderHub();
+}
+function importPrivateRoster() {
+  if (!window.PRIVATE_ROSTER) return toast('Private Kaderdatei nicht gefunden');
+  const r = parseRosterFull(window.PRIVATE_ROSTER); confirmRoster(r.list, r.history);
+}
+function importRosterFile(f) {
+  if (!f) return;
+  f.text().then(t => { try { const r = parseRosterFull(JSON.parse(t)); if (r.events) S.eventNames = r.events; confirmRoster(r.list, r.history); } catch (e) { toast('Ungültige Kaderdatei'); } });
+}
+
+/* ================= Turnier-Bildschirm ================= */
+let tourViewRound = null;
+function tourHead(T) {
+  const ev = S.calendar[T.evIdx];
+  return `<header class="pagehead sticky"><button class="iconbtn" onclick="renderHub()">${ic('back')}</button>
+    <div class="t"><span class="kicker">${EV[T.type].tier} · KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''}</span><b>${esc(T.name)}</b></div>
+    <button class="iconbtn" onclick="tourSetup(false)" title="Format">${ic('edit', 18)}</button></header>`;
+}
+function renderTour() {
+  const T = S.activeTour;
+  if (!T) { if (lastTourResult) return renderTourResult(); return renderHub(); }
+  if (T.stage === 'qual') {
+    show(tourHead(T) + `<main class="content">
+      <div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">Qualifikation</span><span>${fmtText((T.ucfg && T.ucfg.fmt.q) || qualFmt())} · ${(T.ucfg && T.ucfg.start) || 501}</span></div>
+      ${vsCard(0, T.qualOpp)}
+      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button></div>
+      <p class="hint center">Mit einem Sieg bist du im Hauptfeld.</p></main>`);
+    return;
+  }
+  if (T.stage === 'groups') return renderGroups(T);
+  autoAdvance(T);
+  if (T.done) { finishTour(T, false); lastTourResult = T; save(); return renderTourResult(); }
+  const opp = userOpponent(T);
+  let top = '';
+  if (opp != null) {
+    const fmt = userRoundFmt(T, T.round);
+    top = `<div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">${roundName(T.rounds, T.round)}</span><span>${(T.ucfg && T.ucfg.start) || 501} · ${fmtText(fmt)}${fmt.sets ? ' · Set = FT 3 Legs' : ''}</span></div>
+      ${vsCard(0, opp, T)}
+      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button></div>`;
+  } else if (T.userOut || !T.userIn) {
+    top = `<div class="card"><b>${T.userIn ? (T.userGroupOut ? 'In der Gruppenphase ausgeschieden.' : 'Ausgeschieden – ' + roundName(T.rounds, T.elim[0])) : 'Du nimmst nicht teil.'}</b>
+      <button class="btn primary block" style="margin-top:12px" onclick="finishRest()">Turnier zu Ende simulieren</button></div>`;
+  }
+  const rv = tourViewRound === 'tree' ? 'tree' : tourViewRound != null && tourViewRound <= T.round ? tourViewRound : T.round;
+  const chips = `<button class="chip ${rv === 'tree' ? 'on' : ''}" onclick="tourViewRound='tree';renderTour()">Turnierbaum</button>` + (T.groups ? `<button class="chip ${rv === 0 ? 'on' : ''}" onclick="tourViewRound=0;renderTour()">Gruppen</button>` : '')
+    + T.res.map((_, i) => `<button class="chip ${rv === i + 1 ? 'on' : ''}" onclick="tourViewRound=${i + 1};renderTour()">${roundName(T.rounds, i + 1)}</button>`).join('');
+  const body = rv === 'tree' ? bracketHTML(T) : rv === 0 && T.groups ? groupTablesHTML(T, T.groupTabs) : `<div class="list">${(T.res[rv - 1] || []).filter(x => !(x.bye && x.w == null)).map(matchRow).join('')}</div>`;
+  show(tourHead(T) + `<main class="content">${top}<div class="sec">Ergebnisse</div><div class="chips">${chips}</div>${body}</main>`);
+}
+function renderGroups(T) {
+  const opp = userOpponent(T);
+  let top = '';
+  if (opp != null) {
+    top = `<div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">Gruppe ${'ABCD'[T.gm[T.pending].g]} · Spieltag ${T.md}</span><span>${fmtText(groupFmt(true))}</span></div>
+      ${vsCard(0, opp, T)}<button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button></div>`;
+  } else {
+    top = `<div class="card"><b>Spieltag ${T.md} von 3 ist gespielt.</b><button class="btn primary block" style="margin-top:12px" onclick="nextMatchday()">${T.md < 3 ? 'Nächster Spieltag' : 'K.-o.-Runde auslosen'}</button></div>`;
+  }
+  show(tourHead(T) + `<main class="content">${top}<div class="sec">Gruppen · die Top 2 kommen weiter</div>${groupTablesHTML(T)}</main>`);
+}
+function nextMatchday() {
+  const T = S.activeTour;
+  const K = groupAdvance(T);
+  save();
+  if (K !== T && K.userGroupOut) toast('In der Gruppenphase ausgeschieden');
+  tourViewRound = null; renderTour();
+}
+function groupTablesHTML(T, tabs) {
+  return [0, 1, 2, 3].map(g => {
+    const t = tabs ? tabs[g] : groupTable(T, g);
+    return `<div class="list table grp"><div class="li thead2"><div class="rk">${'ABCD'[g]}</div><div class="nmc">Gruppe ${'ABCD'[g]}</div><div class="avgc">S–N</div><div class="avgc">Legs</div><div class="val">Pkt</div></div>
+      ${t.map((r, i) => `<div class="li ${r.id === 0 ? 'me' : ''} ${i === 1 ? 'cut' : ''}"><div class="rk">${i + 1}</div><div class="nmc"><b>${pname(r.id)}</b></div><div class="avgc">${r.w}–${r.l}</div><div class="avgc">${r.lf - r.la > 0 ? '+' : ''}${r.lf - r.la}</div><div class="val">${r.p}</div></div>`).join('')}</div>`;
+  }).join('');
+}
+function bracketHTML(T) {
+  const from = Math.max(1, T.rounds - 3);
+  const cols = [];
+  for (let r = from; r <= T.rounds; r++) {
+    const n = T.size / Math.pow(2, r);
+    const res = T.res[r - 1];
+    const boxes = [];
+    for (let k = 0; k < n; k++) {
+      const x = res && res[k];
+      const line = (id, sc, win) => `<div class="bk-p ${win ? 'w' : ''} ${id === 0 ? 'me' : ''}"><span>${id != null ? esc(P(id).name.split(' ').slice(-1)[0]) : '–'}</span><b>${sc ?? ''}</b></div>`;
+      if (x && (x.a != null || x.b != null)) boxes.push(`<div class="bk-m">${line(x.a, x.bye ? '' : x.sa, x.w != null && x.w === x.a)}${line(x.b, x.bye ? '' : x.sb, x.w != null && x.w === x.b)}</div>`);
+      else boxes.push(`<div class="bk-m empty">${line(null)}${line(null)}</div>`);
+    }
+    cols.push(`<div class="bk-col"><div class="bk-h">${roundName(T.rounds, r)}</div><div class="bk-list">${boxes.join('')}</div></div>`);
+  }
+  return `<div class="bracket">${cols.join('')}</div>${from > 1 ? '<p class="hint">Gezeigt werden die letzten Runden. Frühere Runden findest du über die Runden-Auswahl.</p>' : ''}`;
+}
+function vsCard(a, b, T) {
+  const pa = P(a), pb = P(b);
+  const h = S.h2h[b];
+  const seed = id => T && !['qs', 'ct', 'pl'].includes(T.type) && T.seeds && T.seeds[id] && T.seeds[id] <= 32 && (T.size || 16) > 8 ? ` <span class="seed">${T.seeds[id]}</span>` : '';
+  const sa = seasonAvg(pb);
+  return `<div class="vs-card"><div>${avatar(pa, 72)}<div class="n">${esc(pa.name)}${seed(a)}</div><div class="k"><span class="fl">${flagOf(pa.country)}</span> Form-Ø ${f1(displayAvg(pa))}</div></div>
+    <div class="vs">vs</div>
+    <div onclick="showProfile(${b})" style="cursor:pointer">${avatar(pb, 72)}<div class="n">${esc(pb.name)}${seed(b)}</div><div class="k">${pb.nick ? '„' + esc(pb.nick) + '“<br>' : ''}<span class="fl">${flagOf(pb.country)}</span> #${rankOf(b)} · Ø ${f1(sa ? sa * diffFactor() : displayAvg(pb))}</div></div></div>
+    <p class="vs-foot">${h ? `Bilanz gegen ${esc(pb.name.split(' ').slice(-1)[0])}: ${h.w}:${h.l}` : 'Erstes Duell'}${pb.recent && pb.recent.length ? ` · Form: ${pb.recent.slice(0, 5).map(r => r.r).join(' ')}` : ''}</p>`;
+}
+function matchRow(x) {
+  if (x.user && x.w == null) return `<div class="match-row me"><div class="a">${pname(x.a)}</div><div class="sc">–</div><div>${pname(x.b)}</div></div>`;
+  if (x.bye) return `<div class="match-row"><div class="a w">${pname(x.w)}</div><div class="sc bye">Freilos</div><div class="l"></div></div>`;
+  const aw = x.w === x.a;
+  const sc = v => x.user ? f1(v) : f1(v * diffFactor());
+  return `<div class="match-row ${x.a === 0 || x.b === 0 ? 'me' : ''}"><div class="a ${aw ? 'w' : 'l'}">${pname(x.a)}<small>Ø ${sc(x.aa)}</small></div>
+    <div class="sc">${x.sa}–${x.sb}</div><div class="${aw ? 'l' : 'w'}">${pname(x.b)}<small>Ø ${sc(x.ab)}</small></div></div>`;
+}
+function qualFmt() { return { legs: Math.max(2, Math.round(6 * lengthFactor())), sets: 0 }; }
+function finishRest() {
+  let T = S.activeTour;
+  T = runTourToEnd(T);
+  finishTour(T, false);
+  lastTourResult = T;
+  save();
+  renderTourResult();
+}
+function renderTourResult() {
+  const T = lastTourResult; lastTourResult = null;
+  if (!T) return renderHub();
+  const ev = S.calendar[T.evIdx];
+  const mine = S.history.find(x => x.season === S.season && x.name === T.name);
+  const won = T.winner === 0;
+  const W = P(T.winner);
+  show(`<div class="result ${won ? 'won' : ''}">
+    <span class="kicker">${EV[T.type].tier} · KW ${ev.kw} · ${seasonYear()}</span>
+    <h1>${esc(T.name)}</h1>
+    <div class="result-av">${avatar(W, 120, 'ringgold')}</div>
+    <div class="winner-n">${won ? 'Du gewinnst das Turnier' : esc(W.name)}</div>
+    <p class="mut">${won ? '' : 'gewinnt das Turnier · '}Finale ${esc(ev.final || '')}</p>
+    ${T.type === 'qs' && !U().card ? `<p>Deine Q-School-Punkte: <b>${S.qsPts[0] || 0}</b><br><span class="mut small">Tagessieger bekommen sofort eine Tour Card, nach Tag 3 zusätzlich die besten 4 der Punkteliste.</span></p>` : ''}
+    ${mine ? `<div class="statline"><div><b>${esc(mine.res)}</b><span>Dein Ergebnis</span></div><div><b>${money(mine.prize)}</b><span>Preisgeld</span></div></div>` : ''}
+    <button class="btn primary block lg" onclick="TAB='home';renderHub()">Weiter</button></div>`);
+  if (won) { speak(`And the winner of the ${T.name.replace(/·/g, '')} is ${U().name}!`); confetti(); }
+  flushAchievements();
+}
+function confetti() {
+  const c = document.createElement('canvas');
+  c.style.cssText = 'position:fixed;inset:0;z-index:80;pointer-events:none';
+  c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
+  const x = c.getContext('2d');
+  const ps = Array.from({ length: 120 }, () => ({ x: Math.random() * c.width, y: -Math.random() * c.height, vx: (Math.random() - .5) * 2.5, vy: 2 + Math.random() * 3.5, r: Math.random() * 6.28, col: ['#e5332a', '#ece9e2', '#d9a93b', '#2f8a5b'][Math.floor(Math.random() * 4)] }));
+  let f = 0;
+  (function loop() {
+    x.clearRect(0, 0, c.width, c.height);
+    ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += 0.08; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.col; x.fillRect(-5, -1.5, 10, 3); x.restore(); });
+    if (++f < 220) requestAnimationFrame(loop); else c.remove();
+  })();
+}

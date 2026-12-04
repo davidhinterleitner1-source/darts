@@ -1,0 +1,69 @@
+# 🎯 Darts Career
+
+Eine Darts-App fürs echte Board: lokale Matches gegen Freunde oder Bots, Trainingsspiele und Statistiken. Dazu gibt es als Extra einen kompletten Karrieremodus.
+Technisch ist es eine **installierbare App (PWA)**: Sie bekommt ein eigenes Icon auf dem Home-Bildschirm, startet im Vollbild ohne Browserleiste und läuft auch offline.
+
+## Aufs iPhone bringen
+
+**Variante A – sofort testen (gleiches WLAN):**
+1. Am PC im Projektordner: `python -m http.server 8765`
+2. Am iPhone in **Safari**: `http://<IP-deines-PCs>:8765` öffnen (die IP findest du mit `ipconfig`).
+3. Teilen-Symbol → **„Zum Home-Bildschirm“**. Fertig, das Spiel liegt jetzt als App mit Icon auf dem iPhone.
+   *(Offline-Modus gibt es hier nicht, weil iOS dafür HTTPS verlangt.)*
+
+**Variante B – richtig installiert und offline (empfohlen):**
+Lade den Ordner bei einem kostenlosen HTTPS-Hoster hoch (z. B. GitHub Pages oder Netlify). Dann in Safari öffnen → „Zum Home-Bildschirm“.
+Danach läuft das Spiel komplett offline.
+⚠️ Den Ordner `rosters/private-*` **nicht** öffentlich hochladen (steht deshalb in `.gitignore`).
+
+**Variante C – App Store (für später):**
+Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS-App verpacken. Dafür brauchst du einen Mac mit Xcode und einen Apple-Developer-Account (99 $/Jahr).
+
+## Echte Spieler & Fotos
+- `rosters/private-echte-spieler.js` enthält eine **private** Kaderdatei mit echten Spielernamen. Laden kannst du sie beim Erstellen der Karriere („Spieler-Datenbank“) oder unter *Mehr → Echte Spieler laden*.
+  Averages und Alter darin sind grobe Schätzungen. Du kannst sie in der Datei oder direkt im Spiel anpassen.
+- **Spieler-Editor:** In der Rangliste auf einen Spieler tippen → *Bearbeiten*. Dort kannst du Name, Spitzname, Nation, Alter, Stärke und **Foto** ändern (Foto aus deiner Galerie, wird nur auf dem Gerät gespeichert). Dein eigenes Profil öffnest du über deinen Avatar oben links.
+- Eigene Kader: *Mehr → Kader als Vorlage exportieren*, die JSON-Datei bearbeiten und wieder importieren.
+
+**Wichtig vor einer Veröffentlichung:** Echte Spielernamen, Fotos, Spitznamen und Turnier- bzw. Verbandsmarken sind nicht lizenziert. Für eine öffentliche Version braucht es entsprechende Lizenzen (Spieler bzw. Management, Veranstalter). Ohne Lizenzen veröffentlichst du nur mit den fiktiven Standardspielern. Spieler können sich ihren eigenen Kader dann selbst importieren.
+
+## Features
+**Spielen**
+- X01 (301/501/701, Double Out) mit 2–4 Spielern: eigene Profile, Gäste und Bots (Stärke frei einstellbar) in beliebiger Mischung
+- „Gegen Bot“ mit einem Tipp; der Bot passt sich deinem Average an
+- Legs oder Sets, Checkout-Wege, Darts aufs Doppel, Rücknahme, Pause, Caller-Sprachausgabe
+- **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
+
+**Training**
+- Around the Clock (Singles/Doppel/Triple), Bob's 27, Checkout-Leiter (61/81/121), Scoring (10/20/33 Aufnahmen), Doppel-Training
+- Persönliche Rekorde pro Profil
+
+**Karriere (eigener Modus, 3 Speicherplätze)**
+- Karriere-Erstellung mit Geburtsdatum, Wurfarm, Nation (mit Flagge), Walk-on-Song als Audiodatei (MP3 u. a., inkl. Startzeit) und CPU-Schwierigkeit in Average-Stufen (Beginner 30–40 bis Weltklasse 90–100, Realistisch, Dynamisch)
+- Vor jedem Turnier: 301 oder 501, Matchlänge (Kurz / Normal wie in echt / Lang) und Legs bzw. Sets für jede Runde einzeln
+- Echte Spieler (private Datei) mit recherchierten Geburtsjahren, Titeln, Majors, WM-Titeln und echten Siegerlisten 2015–2026 der großen Turniere
+- Eigenes Menü mit eigener Navigation: Übersicht, Kalender, Tabellen, Statistik, Mehr
+- 80 Turniere pro Saison nach Kalenderwoche und echtem Datum: Q-School (KW 3), Masters, Elite League (16 Abende + Play-offs), Players Series, Euro Tour, Challenge Tour, Open Cup, Matchplay, Grand Prix (Sätze), Euro Championship, Grand Slam (Gruppenphase + K.-o.), Series Finals, Weltmeisterschaft (96 Spieler, Sätze)
+- Weltrangliste über 2 Jahre mit Auf-/Abstiegspfeilen, Players-Series-, Euro-Tour- und Challenge-Tour-Wertung, Elite-League-Tabelle
+- Spielerprofile mit Saison-Average, Bilanz, letzten Turnieren, Titelliste und Duell-Historie gegen dich
+- Rund 215 KI-Spieler, Sponsoren, Erfolge, Nachrichten; optional echte Spieler (private Kaderdatei) und Spieler-Editor mit Fotos
+- Saisonziele mit Prämie, Saison-Awards (Spieler des Jahres, Newcomer, bester Average, meiste 180er)
+- Bestenliste der Saison (Average, 180er, High Finish, Siege, Neun-Darter) und Ehrentafel mit Siegerlisten aller Majors
+- Weltranglisten-Verlauf als Diagramm, Turnierbaum, Austragungsorte
+- Finanzen: Preisgeld, Sponsor-Zahlungen, Reise- und Hotelkosten, Startgeld – mit Kontoauszug
+
+**Profil & Statistik**
+- Mehrere Spielerprofile mit Foto, X01-Statistiken, Average-Verlauf, Trainings-Rekorde
+- Komplette Sicherung (Profile, Statistiken, Karriere, Fotos) als Datei
+
+## Code
+- `js/core.js` – Checkouts, KI-Wurfmodell, Match-Logik
+- `js/career.js` – Spielstand, Kalender, Turnierbäume, Ranglisten, Saisons, Kader-Import, Erfolge
+- `js/app.js` – Profile, App-Einstellungen, Statistiken, Trainings-Rekorde
+- `js/home.js` – App-Navigation, Spielen, Match-Setup, Statistik, Profil, Onboarding
+- `js/training.js` – Trainingsspiele
+- `js/cricket.js` – Cricket (Regeln, Bots, Bildschirm)
+- `js/ui.js` – Karriere-Hub, Ranglisten, Spieler-Editor, Turnieransicht, Hilfsfunktionen
+- `js/match.js` – X01-Match-Bildschirm (2–4 Spieler), Bots, Caller
+- `sw.js` + `manifest.webmanifest` – Offline & App-Installation
+- `tools/make-icons.js` – erzeugt die App-Icons
