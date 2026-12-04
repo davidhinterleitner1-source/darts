@@ -531,3 +531,115 @@ h2 { font-size: 26px; margin-bottom: 6px; }
 .fmt-row .iconbtn:disabled { opacity: .3; }
 .song-pick { display: flex; align-items: center; gap: 10px; }
 .song-pick span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ============================================================
+   Design v4 – Hervorhebungen, Embleme, Postfach, Auslosung
+   ============================================================ */
+.sec { justify-content: flex-start; align-items: center; gap: 8px; }
+.sec::before { content: ''; width: 3px; height: 12px; border-radius: 2px; background: var(--accent); flex: none; }
+.sec span { margin-left: auto; color: var(--mut); }
+.emb { flex: none; display: block; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+.li .emb { margin: -2px 0; }
+
+/* Kopf der Karriere mit großer Ranglisten-Zahl */
+.chead { padding-bottom: 12px; }
+.mailbtn { position: relative; }
+.badge-n { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); }
+.rankcard { display: grid; grid-template-columns: 112px 1fr; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surf); }
+.rc-rank { position: relative; padding: 8px 12px 8px; background: linear-gradient(160deg, rgba(227,52,43,.22), rgba(227,52,43,.04)); border-right: 1px solid var(--line); }
+.rc-rank span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.rc-rank b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 58px; line-height: .9; margin-top: 4px; }
+.rc-rank i { position: absolute; right: 10px; bottom: 10px; font-style: normal; font-size: 11px; font-weight: 700; }
+.rc-stats { display: grid; grid-template-columns: 1fr 1fr; }
+.rc-stats div { padding: 8px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); min-width: 0; }
+.rc-stats div:nth-child(2n) { border-right: 0; }
+.rc-stats div:nth-child(n+3) { border-bottom: 0; }
+.rc-stats b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 20px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-stats span { font-size: 10.5px; color: var(--mut); }
+
+/* Postfach-Hinweis */
+.mailbanner { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 10px 0 2px; padding: 12px 14px; border-radius: 10px; background: var(--accent); color: #fff; }
+.mailbanner span { flex: 1; }
+.mailbanner b { display: block; font-size: 15px; }
+.mailbanner small { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
+
+/* Hero mit Emblem */
+.hero { --tc: var(--mut); overflow: hidden; border-top-width: 0; border-left: 4px solid var(--tc);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 16%, var(--surf)) 0%, var(--surf) 58%); padding: 16px 16px 16px; }
+.hero.t-qs { --tc: var(--blue); } .hero.t-ct { --tc: var(--purple); } .hero.t-tour { --tc: var(--green); } .hero.t-et { --tc: var(--teal); }
+.hero.t-pl { --tc: var(--pink); } .hero.t-major { --tc: var(--gold); } .hero.t-wm { --tc: var(--accent); } .hero.t-resume { --tc: var(--green); }
+.hero > * { position: relative; }
+.hero-wm { position: absolute !important; right: -46px; top: -30px; opacity: .08; pointer-events: none; }
+.hero-wm .emb { filter: none; }
+.hero-head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.hero-head .evname { margin: 2px 0 4px; font-size: 32px; }
+.hero-head .venue { margin: 0; font-size: 12.5px; color: var(--txt); opacity: .75; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.hero-head .kicker { margin-bottom: 2px; color: var(--tc); }
+.travel { display: flex; gap: 10px; align-items: flex-start; margin: -4px 0 14px; padding: 10px 12px; border-radius: 8px; background: rgba(0,0,0,.25); font-size: 13px; }
+.travel .ic { margin-top: 1px; color: var(--mut); }
+.travel b { font-family: var(--disp); font-size: 18px; }
+.travel small { display: block; color: var(--mut); font-size: 11.5px; margin-top: 2px; }
+
+/* Leerer Zustand */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 60px 20px; color: var(--mut); text-align: center; }
+.empty-state b { color: var(--txt); font-family: var(--disp); font-size: 22px; text-transform: uppercase; }
+
+/* Postfach */
+.mails .mail { display: flex; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.mails .mail:last-child { border-bottom: 0; }
+.mails .mail:active { background: var(--surf2); }
+.mails .mail.unread { background: #1b1817; box-shadow: inset 3px 0 0 var(--accent); }
+.mail-av { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; font-family: var(--disp); font-size: 17px; color: #f1ede4; flex: none; }
+.mail-top { display: flex; justify-content: space-between; gap: 8px; }
+.mail-top b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-top span { font-size: 11px; color: var(--mut); white-space: nowrap; }
+.mail-sub { font-size: 14px; margin: 2px 0; }
+.mails .mail.unread .mail-sub { font-weight: 700; }
+.mails .mail small { display: block; color: var(--mut); font-size: 12px; margin-bottom: 4px; }
+.mail-open .mail-from { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.mail-open .mail-from > div:nth-child(2) { flex: 1; }
+.mail-open .mail-from b { display: block; }
+.mail-open .mail-from span { font-size: 12px; color: var(--mut); }
+.mail-body { font-size: 14.5px; line-height: 1.55; color: #d9d6cf; margin: 10px 0 16px; }
+.offer { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+.offer-head { padding: 10px 12px; background: var(--surf2); }
+.offer-head b { font-family: var(--disp); font-size: 22px; text-transform: uppercase; }
+.offer-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.offer-grid div { padding: 10px 12px; border-top: 1px solid var(--line); border-right: 1px solid var(--line); }
+.offer-grid div:nth-child(2n) { border-right: 0; }
+.offer-grid b { display: block; font-family: var(--disp); font-size: 22px; color: var(--green); }
+.offer-grid span { font-size: 11px; color: var(--mut); }
+.offer .hint { margin: 8px 12px; }
+
+/* Auslosung */
+.draw-hero { display: flex; align-items: center; gap: 14px; margin: 6px 0 16px; }
+.draw-hero h1 { font-size: 40px; }
+.reel-wrap { text-align: center; padding: 18px 12px; border: 1px solid var(--line); border-radius: 12px; background: radial-gradient(ellipse at top, rgba(255,255,255,.06), transparent 70%), var(--surf); }
+.reel { min-height: 92px; display: grid; place-items: center; margin-top: 10px; }
+.reel-name { font-family: var(--disp); font-stretch: 85%; font-size: 34px; text-transform: uppercase; color: var(--mut); }
+.reel-name.spin { animation: blink .08s; }
+@keyframes blink { from { opacity: .3; transform: translateY(-6px); } }
+.reel-final { display: flex; align-items: center; gap: 14px; text-align: left; animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
+.reel-final b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 32px; text-transform: uppercase; line-height: 1; }
+.reel-final span { font-size: 12.5px; color: var(--mut); }
+.seedlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.seedlist span { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 6px; border-radius: 6px; background: var(--surf); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.seedlist i { font-style: normal; width: 20px; height: 20px; border-radius: 4px; background: var(--gold); color: #1a1406; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+.seedlist span.me { border-color: var(--accent); }
+.draw-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dg { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--surf); }
+.dg.me { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.dg > b { display: block; font-family: var(--disp); font-size: 20px; text-transform: uppercase; margin-bottom: 6px; }
+.dg-p { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: slidein .4s both; }
+.dg-p i { font-style: normal; width: 16px; height: 16px; border-radius: 3px; background: var(--surf3); display: grid; place-items: center; font-size: 10px; color: var(--mut); flex: none; }
+
+/* Hauptmenü: Karriere fortsetzen */
+.career-cont { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surf); padding: 0 14px 0 0; }
+.career-cont:active { background: var(--surf2); }
+.cc-rank { align-self: stretch; width: 76px; padding: 10px; background: linear-gradient(160deg, rgba(214,166,52,.25), rgba(214,166,52,.05)); border-right: 1px solid var(--line); }
+.cc-rank span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.cc-rank b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 40px; line-height: 1; margin-top: 4px; }
+.cc-text { flex: 1; min-width: 0; padding: 12px 0; }
+.cc-text b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 24px; text-transform: uppercase; line-height: 1.05; }
+.cc-text small { display: block; color: var(--mut); font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pagehead .emb { margin-right: -2px; }

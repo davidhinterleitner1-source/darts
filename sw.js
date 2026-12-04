@@ -1,5 +1,5 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v9';
+const VERSION = 'dc-v10';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/core.js', './js/career.js', './js/app.js', './js/ui.js', './js/match.js', './js/home.js', './js/training.js', './js/cricket.js',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];

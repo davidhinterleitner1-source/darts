@@ -35,7 +35,64 @@ const EV = {
   finals:    { label: 'Series Finals', tier: 'Major', fmt: [11, 10, 10, 10, 6, 6], prize: [120000, 60000, 30000, 20000, 10000, 7500, 5000], major: true },
   wc:        { label: 'Weltmeisterschaft', tier: 'WM', fmt: [7, 6, 5, 4, 4, 3, 3], sets: true, prize: [1000000, 400000, 200000, 100000, 60000, 35000, 25000, 15000], major: true },
 };
-const TRAVEL = { qs: 450, ct: 150, pc: 250, et: 650, open: 400, masters: 0, pl: 0, plo: 0, matchplay: 500, gp: 400, ec: 600, gs: 500, finals: 400, wc: 300 };
+// Koordinaten der Spielorte und möglichen Wohnorte [Breite, Länge, Land]
+const CITY = {
+  'Wigan': [53.545, -2.632, 'ENG'], 'Barnsley': [53.552, -1.479, 'ENG'], 'Leicester': [52.637, -1.135, 'ENG'], 'Milton Keynes': [52.04, -0.76, 'ENG'],
+  'Hildesheim': [52.15, 9.95, 'GER'], 'Minehead': [51.204, -3.479, 'ENG'], 'Blackpool': [53.817, -3.035, 'ENG'], 'Dortmund': [51.514, 7.468, 'GER'],
+  'Wolverhampton': [52.587, -2.129, 'ENG'], 'London': [51.507, -0.128, 'ENG'], 'Belfast': [54.597, -5.93, 'NIR'], 'Glasgow': [55.864, -4.252, 'SCO'],
+  'Cardiff': [51.48, -3.18, 'WAL'], 'Exeter': [50.718, -3.534, 'ENG'], 'Nottingham': [52.954, -1.158, 'ENG'], 'Brighton': [50.822, -0.137, 'ENG'],
+  'Dublin': [53.35, -6.26, 'IRL'], 'Liverpool': [53.408, -2.991, 'ENG'], 'Newcastle': [54.978, -1.617, 'ENG'], 'Leeds': [53.8, -1.549, 'ENG'],
+  'Berlin': [52.52, 13.405, 'GER'], 'Rotterdam': [51.924, 4.478, 'NED'], 'Manchester': [53.481, -2.243, 'ENG'], 'Aberdeen': [57.15, -2.094, 'SCO'],
+  'Sheffield': [53.381, -1.47, 'ENG'], 'Birmingham': [52.486, -1.89, 'ENG'], 'Düsseldorf': [51.227, 6.773, 'GER'], 'Rostock': [54.092, 12.099, 'GER'],
+  'Innsbruck': [47.269, 11.404, 'AUT'], 'Antwerpen': [51.219, 4.402, 'BEL'], 'Wien': [48.208, 16.373, 'AUT'], 'Prag': [50.075, 14.437, 'CZE'],
+  'Hamburg': [53.551, 9.993, 'GER'], 'Bremen': [53.079, 8.801, 'GER'], 'Essen': [51.455, 7.011, 'GER'], 'Graz': [47.07, 15.439, 'AUT'],
+  'Maastricht': [50.851, 5.69, 'NED'], 'Dresden': [51.05, 13.737, 'GER'],
+  'München': [48.137, 11.575, 'GER'], 'Frankfurt': [50.11, 8.682, 'GER'], 'Köln': [50.937, 6.96, 'GER'], 'Stuttgart': [48.775, 9.182, 'GER'],
+  'Leipzig': [51.34, 12.375, 'GER'], 'Hannover': [52.375, 9.732, 'GER'], 'Nürnberg': [49.452, 11.077, 'GER'], 'Salzburg': [47.809, 13.055, 'AUT'],
+  'Linz': [48.306, 14.286, 'AUT'], 'Klagenfurt': [46.624, 14.308, 'AUT'], 'St. Pölten': [48.204, 15.626, 'AUT'], 'Bregenz': [47.503, 9.747, 'AUT'],
+  'Zürich': [47.377, 8.541, 'SUI'], 'Bern': [46.948, 7.447, 'SUI'], 'Basel': [47.56, 7.59, 'SUI'], 'Amsterdam': [52.368, 4.904, 'NED'], 'Brüssel': [50.85, 4.352, 'BEL'],
+  'Warschau': [52.23, 21.012, 'POL'], 'Stockholm': [59.329, 18.069, 'SWE'], 'Riga': [56.949, 24.105, 'LAT'], 'Lissabon': [38.722, -9.139, 'POR'],
+  'Paris': [48.857, 2.352, 'FRA'], 'Budapest': [47.498, 19.04, 'HUN'], 'Edinburgh': [55.953, -3.188, 'SCO'], 'Swansea': [51.621, -3.944, 'WAL'],
+  'New York': [40.713, -74.006, 'USA'], 'Toronto': [43.653, -79.383, 'CAN'], 'Sydney': [-33.869, 151.209, 'AUS'], 'Auckland': [-36.848, 174.763, 'NZL'],
+  'Tokio': [35.68, 139.69, 'JPN'], 'Manila': [14.6, 120.98, 'PHI'],
+};
+const CAPITAL = { GER: 'Berlin', AUT: 'Wien', SUI: 'Zürich', ENG: 'London', SCO: 'Glasgow', WAL: 'Cardiff', NIR: 'Belfast', IRL: 'Dublin', NED: 'Amsterdam',
+  BEL: 'Brüssel', POL: 'Warschau', SWE: 'Stockholm', LAT: 'Riga', POR: 'Lissabon', CZE: 'Prag', FRA: 'Paris', HUN: 'Budapest', USA: 'New York', CAN: 'Toronto',
+  AUS: 'Sydney', NZL: 'Auckland', JPN: 'Tokio', PHI: 'Manila' };
+const UK_IE = ['ENG', 'SCO', 'WAL', 'NIR', 'IRL'];
+function distKm(a, b) {
+  const R_ = 6371, toR = x => x * Math.PI / 180;
+  const dLa = toR(b[0] - a[0]), dLo = toR(b[1] - a[1]);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(toR(a[0])) * Math.cos(toR(b[0])) * Math.sin(dLo / 2) ** 2;
+  return 2 * R_ * Math.asin(Math.sqrt(h));
+}
+function homeCity() {
+  const h = S && S.user && S.user.home;
+  if (h && CITY[h]) return h;
+  return CAPITAL[(S && S.players && S.players[0] && S.players[0].country) || (S && S.user && S.user.country) || 'GER'] || 'London';
+}
+function hotelPrice(city) { return city === 'London' ? 185 : CITY[city] && UK_IE.includes(CITY[city][2]) ? 95 : 110; }
+// Reiseplan für ein Turnier ab deinem Wohnort
+function travelPlan(ev) {
+  if (['pl', 'plo', 'masters'].includes(ev.type)) return { items: [], total: 0, note: 'Reise & Hotel zahlt der Veranstalter' };
+  const from = homeCity(), to = ev.city;
+  const items = [];
+  if (ev.type === 'qs') items.push(['Startgeld Q-School', 450]);
+  if (!CITY[from] || !CITY[to]) return { items, total: items.reduce((a, x) => a + x[1], 0) };
+  const d = distKm(CITY[from], CITY[to]);
+  const sameTrip = S.lastTrip && S.lastTrip.y === seasonYear() && S.lastTrip.city === to && S.lastTrip.idx === S.calendar.indexOf(ev) - 1;
+  if (d < 40) items.push(['Anfahrt (Heimspiel)', 20]);
+  else if (!sameTrip) {
+    if (d <= 450) items.push([`Auto/Bahn ${from} – ${to}`, Math.round(d * 2 * 0.3 / 5) * 5]);
+    else if (d <= 3500) items.push([`Flug ${from} – ${to}`, Math.round((110 + d * 0.12) / 5) * 5]);
+    else items.push([`Langstreckenflug ${from} – ${to}`, Math.round((450 + d * 0.075) / 10) * 10]);
+  }
+  if (d >= 40) {
+    const nights = Math.max(1, Math.min(ev.days || 1, EV[ev.type].major ? 4 : 3));
+    items.push([`Hotel ${to} (${nights} ${nights > 1 ? 'Nächte' : 'Nacht'})`, nights * hotelPrice(to)]);
+  }
+  return { items, total: items.reduce((a, x) => a + x[1], 0), from, to, km: Math.round(d), sameTrip };
+}
 const VENUES = { qs: 'Wigan', masters: 'Milton Keynes', pc: ['Wigan', 'Barnsley', 'Leicester', 'Milton Keynes', 'Hildesheim'], ct: ['Milton Keynes', 'Wigan', 'Hildesheim', 'Leicester'],
   open: 'Minehead', matchplay: 'Blackpool', gp: 'Leicester', ec: 'Dortmund', gs: 'Wolverhampton', finals: 'Minehead', wc: 'London', plo: 'London',
   pl: ['Belfast', 'Glasgow', 'Cardiff', 'Exeter', 'Nottingham', 'Brighton', 'Dublin', 'Liverpool', 'Newcastle', 'Leeds', 'Berlin', 'Rotterdam', 'Manchester', 'Aberdeen', 'Sheffield', 'Birmingham'],
@@ -77,7 +134,10 @@ function genCalendar() {
   const cnt = {};
   const add = (kw, wd, type, name, extra = {}, days = 1) => {
     const v = VENUES[type], i = cnt[type] = (cnt[type] ?? -1) + 1;
-    cal.push({ kw, wd, days, type, name, done: false, city: Array.isArray(v) ? v[i % v.length] : v, ...extra });
+    let city = Array.isArray(v) ? v[i % v.length] : v;
+    // Q-School: UK-Q-School in Wigan, Europa-Q-School in Hildesheim – je nachdem, wo du wohnst
+    if (type === 'qs' && S && S.user) { const hc = CITY[homeCity()]; city = hc && !UK_IE.includes(hc[2]) ? 'Hildesheim' : 'Wigan'; }
+    cal.push({ kw, wd, days, type, name, done: false, city, ...extra });
   };
   add(3, 5, 'qs', 'Q-School · Tag 1', { day: 1 });
   add(3, 6, 'qs', 'Q-School · Tag 2', { day: 2 });
@@ -202,7 +262,7 @@ function loadSlot(n) {
     const t = localStorage.getItem(SLOT_KEY(n));
     if (!t) return false;
     S = JSON.parse(t); SLOT = n;
-    upgradeSave(); upgradeV3();
+    upgradeSave(); upgradeV3(); upgradeV4();
     return true;
   } catch (e) { S = null; SLOT = null; return false; }
 }
@@ -223,7 +283,7 @@ function migrateOldSave() {
       localStorage.setItem(SLOT_KEY(1), old);
       for (const k of Object.keys(PHOTOS)) if (/^\d+$/.test(k)) { PHOTOS['c1_' + k] = PHOTOS[k]; delete PHOTOS[k]; }
       savePhotos();
-      SLOT = 1; S = JSON.parse(old); upgradeSave(); upgradeV3(); save(); unloadCareer();
+      SLOT = 1; S = JSON.parse(old); upgradeSave(); upgradeV3(); upgradeV4(); save(); unloadCareer();
     }
     localStorage.removeItem('dartsCareer_v1');
   } catch (e) { }
@@ -246,18 +306,28 @@ function upgradeV3() {
   for (const ev of S.calendar) if (!ev.city) { const v = VENUES[ev.type]; ev.city = Array.isArray(v) ? v[0] : v; }
   S.v = 3;
 }
+function upgradeV4() {
+  if (S.v >= 4) return;
+  S.inbox = S.inbox || [];
+  S.sponsors = S.sponsors || [];
+  if (S.sponsor) { S.sponsors.push({ cat: 'main', ...S.sponsor, since: seasonYear() }); S.sponsor = null; }
+  delete S.sponsorOffers;
+  if (S.pl && S.pl.season === S.season && !S.pl.fix) S.pl.fix = plFixtures(S.pl.players);
+  if (S.pl && !S.pl.top4) { S.pl.top4 = S.pl.players.slice(0, 4); S.pl.wild = S.pl.players.slice(4); }
+  S.v = 4;
+}
 
 /* ---------------- Neue Karriere ---------------- */
 function newCareer(o, slot) {
   SLOT = slot;
   for (const k of Object.keys(PHOTOS)) if (k.startsWith('c' + slot + '_')) delete PHOTOS[k];
   S = {
-    v: 3, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null,
-    user: { name: o.name, nick: o.nick, country: o.country, walkon: o.walkon, walkonStart: o.walkonStart || 0, birth: o.birth, arm: o.arm, estAvg: o.estAvg, startCard: o.startCard },
+    v: 4, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null,
+    user: { name: o.name, nick: o.nick, country: o.country, home: o.home, walkon: o.walkon, walkonStart: o.walkonStart || 0, birth: o.birth, arm: o.arm, estAvg: o.estAvg, startCard: o.startCard },
     settings: { diff: o.diff },
     players: [], calendar: [], evIdx: 0, news: [], qsPts: {}, pl: null, rankPrev: null,
     career: newCareerStats(), seasonStats: {}, titles: [], history: [], achievements: {}, h2h: {}, h2hLog: {},
-    recentAvgs: [], avgHistory: [], money: 0, earnings: 0, sponsor: null, sponsorOffers: null,
+    recentAvgs: [], avgHistory: [], money: 0, earnings: 0, sponsors: [], inbox: [], sponsorNames: (o.roster && o.roster.sponsors) || null,
     activeTour: null, activeMatch: null, flags: {}, seasonSummaries: [], ledger: [], honours: {}, awards: [], rankHist: [], goals: null
   };
   S.players.push({ id: 0, user: true, name: o.name, nick: o.nick, country: o.country, age: o.age || 25, arm: o.arm, born: o.birth ? +o.birth.slice(0, 4) : null, avg: o.estAvg, dbl: 0,
@@ -274,9 +344,11 @@ function newCareer(o, slot) {
   S.news = [];
   addNews(`Willkommen auf der Tour, ${o.name}! Die Saison ${seasonYear()} beginnt.`, 'big');
   if (!o.startCard) addNews('Ohne Tour Card führt dein Weg über die Q-School (KW 3) oder die Challenge Tour.', 'info');
-  S.sponsorOffers = makeSponsorOffers();
   S.ledger = [];
   S.goals = makeGoals();
+  announcePL();
+  addMail({ type: 'info', from: 'Tour-Büro', subject: `Willkommen zur Saison ${seasonYear()}`, body: `Hallo ${o.name.split(' ')[0]},\n\nwillkommen auf der Tour! Dein Wohnort ist ${homeCity()} – von dort aus planst du deine Reisen. Flüge, Fahrten und Hotels zahlst du selbst, die Kosten siehst du vor jedem Turnier.\n\n${o.startCard ? 'Deine Tour Card ist aktiv – los geht es mit der Players Series.' : 'Ohne Tour Card führt dein Weg über die Q-School in KW 3 oder die Challenge Tour.'}\n\nSponsoren melden sich bei dir, sobald du auf dich aufmerksam machst.\n\nViel Erfolg!\nDas Tour-Büro` });
+  maybeSponsorMail('start');
   save();
 }
 function newCareerStats() {
@@ -318,7 +390,7 @@ function fieldFor(ev, withUser) {
       f = top.concat(form);
       break;
     }
-    case 'wc': f = cards.slice(0, 32).concat(cards.slice(32, 72), non.slice(0, 24)).slice(0, 96); break;
+    case 'wc': f = cards.concat(non).slice(0, 128).sort(byOom); break;
     case 'et': {
       const seeds = cards.slice(0, 16);
       const quals = R.shuffle(cards.slice(16).filter(p => !p.user)).slice(0, 32);
@@ -341,13 +413,49 @@ function eligibility(ev) {
 }
 
 /* ---------------- Elite League ---------------- */
-function plPlayers() {
-  if (!S.pl || S.pl.season !== S.season) {
-    const top = activePlayers().filter(p => p.card).sort((a, b) => oom(b) - oom(a) || b.avg - a.avg).slice(0, 8).map(p => p.id);
-    S.pl = { season: S.season, players: top, pts: {}, wins: {}, legs: {} };
-    top.forEach(id => { S.pl.pts[id] = 0; S.pl.wins[id] = 0; S.pl.legs[id] = 0; });
+// Teilnehmer wie beim echten Vorbild: die Top 4 der Weltrangliste nach der WM sind gesetzt,
+// 4 weitere Plätze vergibt der Veranstalter (Form, Titel des Vorjahres, junge Spieler, Publikum)
+function selectPL() {
+  const cards = activePlayers().filter(p => p.card).sort((a, b) => oom(b) - oom(a) || b.avg - a.avg);
+  const top4 = cards.slice(0, 4);
+  const yPrev = seasonYear() - 1;
+  const score = p => p.prize[1] + (p.titleList || []).filter(t => t.y === yPrev && t.major).length * 150000
+    + (p.titleList || []).filter(t => t.y === yPrev).length * 20000 + (p.age <= 23 ? 60000 : 0) + Math.min(p.titles || 0, 20) * 3000 + R.int(0, 90000);
+  const wild = cards.slice(4, 30).map(p => [p, score(p)]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
+  const players = top4.concat(wild).map(p => p.id);
+  S.pl = { season: S.season, players, top4: top4.map(p => p.id), wild: wild.map(p => p.id), pts: {}, wins: {}, legs: {}, fix: plFixtures(players) };
+  players.forEach(id => { S.pl.pts[id] = 0; S.pl.wins[id] = 0; S.pl.legs[id] = 0; });
+}
+// Spielplan: 16 Abende mit je 4 Viertelfinals. Jeder trifft jeden zweimal (Abende 1–14), Abende 15 und 16 werden gelost.
+function plFixtures(ids) {
+  const arr = ids.slice(), rounds = [];
+  for (let r = 0; r < 7; r++) {
+    const pairs = [];
+    for (let i = 0; i < 4; i++) pairs.push([arr[i], arr[7 - i]]);
+    rounds.push(pairs);
+    arr.splice(1, 0, arr.pop());
   }
+  const nights = R.shuffle(rounds.map(r => R.shuffle(r.slice()))).concat(R.shuffle(rounds.map(r => R.shuffle(r.slice()))));
+  nights.push(R.shuffle(R.pick(rounds).slice()), R.shuffle(R.pick(rounds).slice()));
+  return nights.map(pairs => pairs.flat());
+}
+function plPlayers() {
+  if (!S.pl || S.pl.season !== S.season) selectPL();
+  if (!S.pl.fix) S.pl.fix = plFixtures(S.pl.players);
   return S.pl.players;
+}
+function announcePL() {
+  plPlayers();
+  const nm = id => P(id).user ? 'Du' : P(id).name;
+  const lg = evName('pl', 'Elite League');
+  addNews(`${lg} ${seasonYear()}: Gesetzt sind ${S.pl.top4.map(nm).join(', ')}. Nominiert: ${S.pl.wild.map(nm).join(', ')}.`, 'big');
+  if (S.pl.players.includes(0)) {
+    const how = S.pl.top4.includes(0) ? 'Als Top-4-Spieler der Weltrangliste bist du automatisch dabei.' : 'Du hast eine der vier Nominierungen des Veranstalters erhalten.';
+    addMail({ type: 'pl', from: lg, subject: `Einladung: ${lg} ${seasonYear()}`,
+      body: `Hallo ${U().name.split(' ')[0]},\n\n${how}\n\nDie Liga startet in KW 6 und läuft über 16 Abende, jeweils donnerstags in einer anderen Stadt. Jeder Abend: Viertelfinale, Halbfinale, Finale. Abendsieg 5 Punkte, Finale 3, Halbfinale 2. Die Top 4 spielen in KW 22 die Play-offs.\n\nReise und Hotel übernehmen wir.\n\nBis bald auf der Bühne!` });
+  } else if (oom(U()) > 0 && rankOf(0) <= 24) {
+    addMail({ type: 'pl', from: lg, subject: 'Keine Nominierung', body: `Hallo ${U().name.split(' ')[0]},\n\nleider hat es dieses Jahr nicht für eine Nominierung gereicht. Die Top 4 der Weltrangliste sind gesetzt, die übrigen vier Plätze vergeben wir nach Form, Titeln und Zuschauerinteresse.\n\nWir behalten dich im Auge!` });
+  }
 }
 function plTable() {
   if (!S.pl) return [];
@@ -411,13 +519,23 @@ function roundShort(rounds, r, won) {
   const left = Math.pow(2, rounds - r + 1);
   return left === 2 ? 'F' : left === 4 ? 'HF' : left === 8 ? 'VF' : 'L' + left;
 }
+// Wie viele Spieler sind gesetzt? Der Rest wird zugelost.
+const SEEDS = { qs: 0, ct: 0, pc: 32, et: 16, open: 0, masters: 16, matchplay: 16, gp: 8, ec: 8, finals: 64, wc: 32, plo: 4 };
+function drawSlots(type, field) {
+  const n = field.length; let size = 2; while (size < n) size *= 2;
+  const k = Math.min(SEEDS[type] ?? n, n);
+  const unseeded = R.shuffle(field.slice(k));
+  let u = 0;
+  return seedOrder(size).map(sd => sd <= k ? field[sd - 1] : sd <= n ? unseeded[u++] : null);
+}
 function createTour(evIdx, field, slots) {
   const ev = S.calendar[evIdx];
   const n = field.length;
   let size = 2; while (size < n) size *= 2;
   const T = { evIdx, type: ev.type, name: ev.name, size, rounds: Math.log2(size), round: 1, res: [], elim: {},
     pending: null, done: false, winner: null, userIn: field.includes(0), userOut: false, seeds: {} };
-  T.cur = slots || seedOrder(size).map(sd => sd <= n ? field[sd - 1] : null);
+  T.cur = slots || drawSlots(ev.type, field);
+  T.nseeds = slots ? 0 : Math.min(SEEDS[ev.type] ?? n, n);
   field.forEach((id, i) => T.seeds[id] = i + 1);
   playRound(T);
   return T;
@@ -461,7 +579,13 @@ function playRound(T) {
 function advanceTour(T) {
   const winners = T.res[T.round - 1].map(x => x.w);
   if (T.round >= T.rounds) { T.winner = winners[0]; T.done = true; return; }
-  T.cur = winners; T.round++;
+  if (T.type === 'open') {
+    // Offene Auslosung wie beim echten Vorbild: jede Runde wird neu gelost
+    const w = R.shuffle(winners.filter(x => x != null));
+    while (w.length < winners.length) w.push(null);
+    T.cur = w;
+  } else T.cur = winners;
+  T.round++;
   playRound(T);
 }
 // Freilose: solange du im Turnier bist, aber gerade kein Match hast, automatisch weiterspielen
@@ -507,7 +631,9 @@ function userOpponent(T) {
 const GROUP_PAIRS = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
 function createGroups(evIdx, field) {
   const ev = S.calendar[evIdx];
-  const groups = [0, 1, 2, 3].map(g => [field[g], field[7 - g], field[8 + g], field[15 - g]]);
+  // Auslosung aus 4 Töpfen: je ein Spieler aus Topf 1–4 pro Gruppe
+  const pots = [0, 1, 2, 3].map(i => R.shuffle(field.slice(i * 4, i * 4 + 4)));
+  const groups = [0, 1, 2, 3].map(g => pots.map(p => p[g]));
   const gm = [];
   groups.forEach((G, g) => GROUP_PAIRS.forEach(([i, j], k) => gm.push({ g, md: Math.floor(k / 2) + 1, a: G[i], b: G[j], w: null })));
   const T = { stage: 'groups', evIdx, type: ev.type, name: ev.name, groups, gm, md: 1, pending: null, userIn: field.includes(0), userOut: false, seeds: {} };
@@ -573,6 +699,11 @@ function groupAdvance(T) {
 function currentEvent() { return S.calendar[S.evIdx] || null; }
 function buildTour(idx, field) {
   const ev = S.calendar[idx];
+  if (ev.type === 'pl') {
+    plPlayers();
+    const slots = S.pl.fix[(ev.night || 1) - 1].map(id => field.includes(id) ? id : null);
+    return createTour(idx, slots.filter(x => x != null), slots);
+  }
   if (ev.type === 'gs') return createGroups(idx, field);
   if (ev.type === 'plo') return createTour(idx, field);
   return createTour(idx, field);
@@ -589,8 +720,9 @@ function simulateEvent(ev, withUser = false, silent = false) {
 function startUserEvent() {
   const ev = currentEvent();
   const el = eligibility(ev);
-  const cost = TRAVEL[ev.type] || 0;
-  if (cost) book(`${ev.type === 'qs' ? 'Startgeld' : 'Reise & Hotel'} ${ev.name}${ev.city ? ' (' + ev.city + ')' : ''}`, -cost);
+  const plan = travelPlan(ev);
+  plan.items.forEach(([what, amt]) => book(what, -amt));
+  S.lastTrip = { y: seasonYear(), kw: ev.kw, city: ev.city, idx: S.evIdx };
   if (el === 'qual') {
     const field = fieldFor(ev, false);
     const opp = R.pick(field.slice(16));
@@ -698,7 +830,7 @@ function finishTour(T, silent) {
       if (T.winner === 0 && T.type !== 'pl') {
         S.titles.unshift({ season: S.season, year: seasonYear(), name: T.name, type: T.type, major: !!e.major });
         addNews(`TITEL! Du gewinnst ${T.name}${amt ? ' (+' + money(amt) + ')' : ''}.`, 'big');
-        if (S.sponsor && S.sponsor.titleBonus) { book(`Titelprämie ${S.sponsor.name}`, S.sponsor.titleBonus); addNews(`${S.sponsor.name} zahlt dir ${money(S.sponsor.titleBonus)} Titelprämie.`, 'good'); }
+        (S.sponsors || []).forEach(c => { if (c.titleBonus) { book(`Titelprämie ${c.name}`, c.titleBonus); addNews(`${c.name} zahlt dir ${money(c.titleBonus)} Titelprämie.`, 'good'); } });
       } else if (T.type !== 'pl') {
         addNews(`${T.name}: Aus – ${res === 'Finalist' ? 'Finale' : res}. Sieger: ${W.name}.${amt ? ' Preisgeld: ' + money(amt) : ''}`, 'info');
       }
@@ -715,6 +847,12 @@ function finishTour(T, silent) {
     const r = oom(U()) > 0 ? rankOf(0) : null;
     if (r && !(last && last.y === seasonYear() && last.kw === ev.kw)) { S.rankHist.push({ y: seasonYear(), kw: ev.kw, r }); if (S.rankHist.length > 300) S.rankHist.shift(); }
   }
+  if (!silent) {
+    expireOffers();
+    const res = all.has(0) ? (T.winner === 0 ? 'title' : T.elim[0] === T.rounds ? 'final' : T.elim[0] >= T.rounds - 2 ? 'deep' : 'week') : null;
+    if (res && T.type !== 'pl') maybeSponsorMail(res);
+    else if (S.lastMailKw !== ev.kw) { S.lastMailKw = ev.kw; maybeSponsorMail('week'); }
+  }
   S.evIdx = S.calendar.indexOf(ev) + 1;
   if (S.activeTour === T || (S.activeTour && S.activeTour.evIdx === T.evIdx)) S.activeTour = null;
   if (!silent) checkAchievements();
@@ -723,7 +861,10 @@ function grantCard(p, silent, text) {
   if (p.card) return;
   p.card = true;
   p.cardUntil = S.season + 1;
-  if (p.user) S.flags.card = true;
+  if (p.user) {
+    S.flags.card = true;
+    if (!silent) addMail({ type: 'info', from: 'Tour-Büro', subject: 'Deine Tour Card', body: `Glückwunsch!\n\n${text}\n\nDeine Tour Card ist gültig bis Ende ${seasonYear(p.cardUntil)}. Damit bist du bei allen Players-Series-Turnieren startberechtigt und kannst dich für die Euro Tour qualifizieren.\n\nDas Tour-Büro` });
+  }
   if (!silent) addNews(text, p.user ? 'big' : 'info');
 }
 
@@ -826,17 +967,25 @@ function endSeason(silent = false) {
   S.qsPts = {};
   S.pl = null;
   S.rankPrev = null;
+  if (silent) plPlayers();
   if (!silent) {
     S.seasonSummaries.unshift(summary);
-    if (S.sponsor) {
-      S.sponsor.seasonsLeft--;
-      if (S.sponsor.seasonsLeft <= 0) { addNews(`Dein Vertrag mit ${S.sponsor.name} ist ausgelaufen.`, 'info'); S.sponsor = null; }
-      else { book(`Saisongage ${S.sponsor.name}`, S.sponsor.base); addNews(`${S.sponsor.name} zahlt dir ${money(S.sponsor.base)} Saisongage.`, 'good'); }
-    }
-    if (!S.sponsor) S.sponsorOffers = makeSponsorOffers();
+    (S.inbox || []).forEach(m => { if (m.status === 'open') m.status = 'expired'; });
+    S.sponsors = (S.sponsors || []).filter(c => {
+      c.seasonsLeft--;
+      if (c.seasonsLeft <= 0) {
+        addNews(`Dein Vertrag mit ${c.name} ist ausgelaufen.`, 'info');
+        if (R.chance(0.6)) sponsorMail(makeOffer(c.cat, c), true);
+        return false;
+      }
+      book(`Saisongage ${c.name}`, c.base);
+      return true;
+    });
+    maybeSponsorMail('start');
     const A = summary.awards;
     if (A.poy != null) addNews(`Spieler des Jahres ${A.y}: ${P(A.poy).user ? 'Du!' : P(A.poy).name}. Newcomer: ${A.newc != null ? P(A.newc).name : '–'}.`, 'big');
     S.goals = makeGoals();
+    announcePL();
     addNews(`Die Saison ${seasonYear()} beginnt. Dein Ranking: #${rankOf(0)}.`, 'big');
     checkAchievements();
     save();
@@ -844,32 +993,85 @@ function endSeason(silent = false) {
   return summary;
 }
 
-/* ---------------- Sponsoren ---------------- */
-const SPONSOR_NAMES = ['Arrowcraft', 'Treble Tech', 'FlightLine', 'OcheWear', 'Bullseye Energy', 'Doppel-Bräu', 'Steel Tip Pro',
-  'Checkout Bank', 'Tungsten Works', 'Kneipe zum Bullseye', 'Maximum Sports', 'Oche Kebab', 'Board Kings', 'SetPoint Wetter', 'Ton80 Drinks'];
-function makeSponsorOffers() {
-  const rk = rankOf(0);
-  const card = U().card;
+/* ---------------- Postfach ---------------- */
+function addMail(m) {
+  S.inbox = S.inbox || [];
+  S.mailId = (S.mailId || 0) + 1;
+  S.inbox.unshift({ id: S.mailId, y: seasonYear(), kw: curKw(), read: false, status: m.offer ? 'open' : null, ...m });
+  if (S.inbox.length > 100) S.inbox.length = 100;
+}
+function unreadMails() { return (S.inbox || []).filter(m => !m.read).length; }
+function expireOffers() {
+  const y = seasonYear(), kw = curKw();
+  (S.inbox || []).forEach(m => { if (m.status === 'open' && m.offer && (m.y < y || kw > m.offer.untilKw)) m.status = 'expired'; });
+}
+
+/* ---------------- Sponsoren (melden sich im Saisonverlauf per Mail) ---------------- */
+const SPONSOR_CATS = { darts: 'Ausrüster', main: 'Hauptsponsor', partner: 'Partner' };
+const FICT_SPONSORS = {
+  darts: ['Arrowcraft', 'Treble Tech', 'FlightLine', 'Tungsten Works', 'Steel Tip Pro', 'Board Kings'],
+  main: ['Autohaus Berger', 'Brauerei Hofmann', 'Elektro Stein', 'Checkout Bank', 'Maximum Sports', 'OcheWear'],
+  partner: ['Ton80 Drinks', 'Oche Kebab', 'Bullseye Energy', 'Sportbar Doppel 16', 'Fitness Nord', 'Optik Klar'],
+};
+function sponsorPool(cat) {
+  const priv = S.sponsorNames || (S.realNames && typeof window !== 'undefined' && window.PRIVATE_ROSTER && window.PRIVATE_ROSTER.sponsors) || null;
+  const list = priv && priv[cat];
+  return list && list.length ? list : FICT_SPONSORS[cat];
+}
+function sponsorBase() {
+  const rk = oom(U()) > 0 ? rankOf(0) : 999, card = U().card;
   const tier = !card ? 0 : rk <= 8 ? 5 : rk <= 16 ? 4 : rk <= 32 ? 3 : rk <= 64 ? 2 : 1;
-  const base = [800, 4000, 12000, 35000, 80000, 200000][tier];
-  return R.shuffle(SPONSOR_NAMES.slice()).slice(0, 3).map((name, i) => {
-    const f = 0.8 + Math.random() * 0.4;
-    return {
-      name, seasonsLeft: R.int(1, 2),
-      base: Math.round(base * f * (i === 0 ? 1.4 : 0.7) / 50) * 50,
-      winBonus: Math.round(base * f * (i === 1 ? 0.05 : 0.015) / 10) * 10,
-      titleBonus: Math.round(base * f * (i === 2 ? 0.6 : 0.15) / 50) * 50,
-    };
+  const form = S.titles.filter(t => t.season === S.season).length ? 1.3 : 1;
+  return [1200, 5000, 14000, 40000, 90000, 220000][tier] * form;
+}
+function activeSponsor(cat) { return (S.sponsors || []).find(c => c.cat === cat); }
+function makeOffer(cat, renew) {
+  const base = sponsorBase() * { darts: 0.6, main: 1, partner: 0.3 }[cat] * (0.85 + Math.random() * 0.35);
+  const taken = new Set((S.sponsors || []).map(c => c.name));
+  const pool = sponsorPool(cat).filter(n => !taken.has(n));
+  const name = renew ? renew.name : R.pick(pool.length ? pool : sponsorPool(cat));
+  return {
+    cat, name, renew: !!renew, seasons: R.int(1, cat === 'darts' ? 3 : 2),
+    base: Math.round(base / 50) * 50, winBonus: Math.round(base * 0.02 / 10) * 10, titleBonus: Math.round(base * 0.25 / 50) * 50,
+    untilKw: Math.min(52, curKw() + 4),
+  };
+}
+function sponsorMail(o, renew) {
+  const what = { darts: 'als Ausrüster mit Darts, Flights und Schäften ausstatten', main: 'als Hauptsponsor auf deinem Trikot begleiten', partner: 'als Partner unterstützen' }[o.cat];
+  addMail({
+    type: 'sponsor', from: o.name, subject: renew ? `Vertragsverlängerung – ${o.name}` : `Sponsoring-Angebot · ${SPONSOR_CATS[o.cat]}`,
+    body: `Hallo ${U().name.split(' ')[0]},\n\n${renew ? 'dein Vertrag mit uns läuft aus – wir würden gern weitermachen' : 'deine Auftritte auf der Tour sind uns aufgefallen. Wir würden dich gern ' + what}, ` +
+      `für ${o.seasons} Saison${o.seasons > 1 ? 's' : ''}.\n\nDas Angebot gilt bis KW ${o.untilKw}.\n\nSportliche Grüße\nDas Team von ${o.name}`,
+    offer: o,
   });
 }
-function chooseSponsor(i) {
-  const s = S.sponsorOffers[i];
-  S.sponsor = { ...s };
-  book(`Unterschrift ${s.name}`, s.base);
-  S.sponsorOffers = null;
-  addNews(`Neuer Sponsor: ${s.name} (${money(s.base)} Gage).`, 'good');
-  save();
+// trigger: 'title' | 'final' | 'deep' | 'week' | 'start'
+function maybeSponsorMail(trigger) {
+  const pTrig = { title: 0.75, final: 0.5, deep: 0.28, week: 0.04, start: 1 }[trigger] || 0;
+  const open = new Set((S.inbox || []).filter(m => m.status === 'open' && m.offer).map(m => m.offer.cat));
+  const cats = Object.keys(SPONSOR_CATS).filter(c => !activeSponsor(c) && !open.has(c));
+  if (!cats.length) return;
+  const cat = trigger === 'start' ? (cats.includes('main') ? 'main' : cats[0]) : R.pick(cats);
+  if (!R.chance(pTrig * (cat === 'partner' ? 1.2 : 1))) return;
+  sponsorMail(makeOffer(cat));
 }
+function answerOffer(mailId, accept) {
+  const m = (S.inbox || []).find(x => x.id === mailId);
+  if (!m || m.status !== 'open') return false;
+  if (!accept) { m.status = 'declined'; save(); return true; }
+  const o = m.offer;
+  S.sponsors = S.sponsors || [];
+  const cur = activeSponsor(o.cat);
+  if (cur) { S.sponsors = S.sponsors.filter(c => c !== cur); if (cur.name !== o.name) addNews(`Vertrag mit ${cur.name} aufgelöst.`, 'info'); }
+  S.sponsors.push({ cat: o.cat, name: o.name, base: o.base, winBonus: o.winBonus, titleBonus: o.titleBonus, seasonsLeft: o.seasons, since: seasonYear() });
+  book(`Saisongage ${o.name}`, o.base);
+  m.status = 'accepted';
+  addNews(`Neuer ${SPONSOR_CATS[o.cat]}: ${o.name} (${money(o.base)} pro Saison).`, 'good');
+  save();
+  return true;
+}
+function makeSponsorOffers() { return null; } // ersetzt durch Mails
+function chooseSponsor() { }
 
 /* ---------------- Match-Ergebnis des Spielers ---------------- */
 function recordUserMatch(M, kind, oppId) {
@@ -897,7 +1099,7 @@ function recordUserMatch(M, kind, oppId) {
     const T = S.activeTour;
     log.unshift({ y: seasonYear(), e: T ? T.name : '', s: scoreText(M), w: won, a: +avg.toFixed(1) });
     if (log.length > 10) log.length = 10;
-    if (won && S.sponsor && S.sponsor.winBonus) book(`Siegprämie ${S.sponsor.name}`, S.sponsor.winBonus);
+    if (won) (S.sponsors || []).forEach(c => c.winBonus && book(`Siegprämie ${c.name}`, c.winBonus));
   }
   if (st.s180 >= 3) addNews(`${st.s180} × 180 in einem Match.`, 'good');
   if (st.hiCo >= 150) addNews(`High Finish: ${st.hiCo} ausgecheckt.`, 'good');
@@ -994,7 +1196,7 @@ function rosterExport() {
   };
 }
 function parseRosterFull(d) {
-  return { list: parseRoster(d), history: d && d.history ? d.history : null, events: d && d.events ? d.events : null };
+  return { list: parseRoster(d), history: d && d.history ? d.history : null, events: d && d.events ? d.events : null, sponsors: d && d.sponsors ? d.sponsors : null };
 }
 function parseRoster(d) {
   const list = Array.isArray(d) ? d : d && Array.isArray(d.players) ? d.players : null;

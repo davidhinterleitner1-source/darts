@@ -68,6 +68,10 @@ function renderPlay() {
     const G = APP.activeCricket;
     h += `<div class="resume-bar" onclick="resumeCricket()"><div><span class="kicker">Pausiert · Cricket ${CR_VARIANTS[G.opts.variant]}</span><b>${esc(G.players.map(p => firstName(p.name)).join(' – '))} · ${G.legs.join('–')}</b></div>${ic('play', 20)}</div>`;
   }
+  const meta = readMeta(), li = meta.last && meta[meta.last] && hasSlot(meta.last) ? meta[meta.last] : null;
+  if (li) h += `<button class="career-cont" onclick="openSlot(${meta.last})">
+      <div class="cc-rank"><span>Welt</span><b>${li.rank || '–'}</b></div>
+      <div class="cc-text"><span class="kicker">Karriere fortsetzen · Saison ${li.year}</span><b>${esc(li.name)}</b><small>Als Nächstes: ${esc(li.next || '')}</small></div>${ic('play', 22)}</button>`;
   const avg = profileAvg(APP.main);
   h += `<button class="feature" onclick="quickBot()">
       <div class="f-text"><span class="kicker">Schnellstart</span><b>501 gegen Bot</b><small>Bot-Stärke nach deinem Average${avg ? ' (Ø ' + f1(avg) + ')' : ''}</small></div>

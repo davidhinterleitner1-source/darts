@@ -42,7 +42,7 @@ const ICONS = {
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7', grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
   train: 'M3 17l6-6 4 4 8-8M15 7h6v6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', check: 'M5 12l5 5L20 7', play: 'M7 4l13 8-13 8z',
   up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M18 13l-6 6-6-6', save: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3',
-  card: 'M3 6h18v12H3zM3 10h18', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  card: 'M3 6h18v12H3zM3 10h18', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', plane: 'M2 16l20-8-6 12-3-5-5-2zM13 15l-2 5', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
 };
 function ic(name, size = 20) {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -92,6 +92,138 @@ function boardSVG(size = 150) {
   return `<svg class="board" width="${size}" height="${size}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#0c0d0f"/>${out}<circle cx="50" cy="50" r="4.5" fill="#2f8a5b"/><circle cx="50" cy="50" r="2" fill="#c8322b"/></svg>`;
 }
 
+/* ================= Embleme (eigene, neutrale Turnier-Logos) ================= */
+const EMB_LABEL = { qs: 'QS', ct: 'CT', pc: 'PS', et: 'ET', open: 'OC', masters: 'M', pl: 'EL', plo: 'EL', matchplay: 'MP', gp: 'GP', ec: 'EC', gs: 'GS', finals: 'SF', wc: 'WM' };
+const EMB_COLOR = { qs: '#4b8fd6', ct: '#8a74d8', tour: '#2f9e63', et: '#2aa59b', pl: '#c4508a', major: '#d6a634', wm: '#e3342b' };
+function embLabel(type) {
+  if (type === 'wc') return 'WM';
+  const n = S && S.eventNames && S.eventNames[type === 'plo' ? 'pl' : type];
+  if (n) { const w = n.replace(/[^A-Za-zÄÖÜäöü ]/g, '').split(/\s+/).filter(x => x && x[0] === x[0].toUpperCase()); if (w.length) return w.map(x => x[0]).join('').slice(0, 3); }
+  return EMB_LABEL[type] || '';
+}
+function emblem(type, size = 48) {
+  const t = tierCls(type), col = EMB_COLOR[t] || '#8b8d93', lab = embLabel(type);
+  const shapes = {
+    wm: `<path d="M50 4 L90 18 V50 C90 74 72 90 50 97 C28 90 10 74 10 50 V18 Z" fill="${col}"/><path d="M30 22 L38 12 L50 20 L62 12 L70 22 Z" fill="#fff" opacity=".85"/>`,
+    major: `<path d="M50 4 L90 18 V50 C90 74 72 90 50 97 C28 90 10 74 10 50 V18 Z" fill="${col}"/>`,
+    pl: `<path d="M50 3 L91 26 V74 L50 97 L9 74 V26 Z" fill="${col}"/>`,
+    et: `<path d="M50 3 L97 50 L50 97 L3 50 Z" fill="${col}"/>`,
+    ct: `<rect x="8" y="8" width="84" height="84" rx="18" fill="${col}"/>`,
+    qs: `<circle cx="50" cy="50" r="44" fill="none" stroke="${col}" stroke-width="8"/>`,
+    tour: `<circle cx="50" cy="50" r="46" fill="${col}"/>`,
+  };
+  const fs = lab.length > 2 ? 30 : 38;
+  return `<svg class="emb" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">${shapes[t] || shapes.tour}
+    <text x="50" y="${t === 'wm' ? 66 : 62}" text-anchor="middle" font-family="DIN Condensed, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="${fs}" fill="${t === 'qs' ? col : '#fff'}" letter-spacing="1">${esc(lab)}</text></svg>`;
+}
+
+/* ================= Wohnort ================= */
+function homeOpts(sel) {
+  const by = {};
+  Object.entries(CITY).forEach(([c, v]) => (by[v[2]] = by[v[2]] || []).push(c));
+  return Object.keys(COUNTRIES).filter(k => by[k]).map(k => `<optgroup label="${COUNTRIES[k].flag} ${COUNTRIES[k].name}">${by[k].sort().map(c => `<option value="${c}" ${c === sel ? 'selected' : ''}>${c}</option>`).join('')}</optgroup>`).join('');
+}
+
+/* ================= Postfach ================= */
+function inboxBtn() {
+  const n = unreadMails();
+  return `<button class="iconbtn mailbtn" onclick="TAB='mail';renderHub()" title="Postfach">${ic('mail')}${n ? `<i class="badge-n">${n}</i>` : ''}</button>`;
+}
+function mailStatus(m) {
+  if (!m.offer) return '';
+  return { open: '<span class="tag t-next">Angebot offen</span>', accepted: '<span class="tag t-tour">Angenommen</span>', declined: '<span class="tag">Abgelehnt</span>', expired: '<span class="tag">Abgelaufen</span>' }[m.status] || '';
+}
+function hubInbox() {
+  expireOffers();
+  const L = S.inbox || [];
+  if (!L.length) return `<div class="empty-state">${ic('mail', 34)}<b>Keine Nachrichten</b><span>Sponsoren und Veranstalter melden sich hier.</span></div>`;
+  return `<div class="sec nomt">Postfach<span>${unreadMails()} ungelesen</span></div><div class="list mails">${L.map(m => `
+    <div class="mail ${m.read ? '' : 'unread'}" onclick="openMail(${m.id})">
+      <div class="mail-av" style="background:hsl(${hueOf(m.from)},26%,28%)">${esc(initials(m.from))}</div>
+      <div class="nmc"><div class="mail-top"><b>${esc(m.from)}</b><span>KW ${m.kw} · ${m.y}</span></div>
+        <div class="mail-sub">${esc(m.subject)}</div>
+        <small>${esc(m.body.replace(/\n+/g, ' ').slice(0, 80))}…</small>${mailStatus(m)}</div>
+    </div>`).join('')}</div>`;
+}
+function openMail(id) {
+  const m = (S.inbox || []).find(x => x.id === id);
+  if (!m) return;
+  m.read = true; save();
+  const o = m.offer;
+  const terms = o ? `<div class="offer">
+      <div class="offer-head"><span class="kicker">${SPONSOR_CATS[o.cat]}</span><b>${esc(o.name)}</b></div>
+      <div class="offer-grid">
+        <div><b>${money(o.base)}</b><span>Gage pro Saison</span></div>
+        <div><b>${money(o.winBonus)}</b><span>pro Matchsieg</span></div>
+        <div><b>${money(o.titleBonus)}</b><span>pro Titel</span></div>
+        <div><b>${o.seasons}</b><span>Saison${o.seasons > 1 ? 's' : ''}</span></div>
+      </div>
+      ${activeSponsor(o.cat) && activeSponsor(o.cat).name !== o.name ? `<p class="hint">Achtung: Dein aktueller ${SPONSOR_CATS[o.cat]} ${esc(activeSponsor(o.cat).name)} wird ersetzt.</p>` : ''}
+    </div>` : '';
+  const actions = o && m.status === 'open'
+    ? `<div class="row"><button class="btn" onclick="answerOffer(${m.id},false);closeModal();renderHub()">Ablehnen</button><button class="btn primary" onclick="answerOffer(${m.id},true);closeModal();toast('Vertrag unterschrieben');renderHub()">Unterschreiben</button></div>`
+    : `<button class="btn block" onclick="closeModal();renderHub()">Schließen</button>`;
+  modal(`<div class="mail-open"><div class="mail-from"><div class="mail-av" style="background:hsl(${hueOf(m.from)},26%,28%)">${esc(initials(m.from))}</div>
+      <div><b>${esc(m.from)}</b><span>KW ${m.kw} · ${m.y}</span></div>${mailStatus(m)}</div>
+    <h2>${esc(m.subject)}</h2>
+    <div class="mail-body">${esc(m.body).replace(/\n/g, '<br>')}</div>${terms}${actions}</div>`);
+}
+function sponsorsHTML() {
+  const L = S.sponsors || [];
+  return `<div class="sec">Deine Sponsoren</div>${L.length ? `<div class="list">${L.map(c => `<div class="li">
+      <div class="mail-av" style="background:hsl(${hueOf(c.name)},26%,28%)">${esc(initials(c.name))}</div>
+      <div class="nmc"><b>${esc(c.name)}</b><small>${SPONSOR_CATS[c.cat]} · ${money(c.winBonus)} pro Sieg · ${money(c.titleBonus)} pro Titel</small></div>
+      <div class="val">${shortMoney(c.base)}<small>noch ${c.seasonsLeft} Saison${c.seasonsLeft > 1 ? 's' : ''}</small></div></div>`).join('')}</div>`
+    : '<p class="hint">Noch keine Verträge. Angebote kommen im Laufe der Saison per Mail – vor allem nach guten Ergebnissen.</p>'}`;
+}
+
+/* ================= Auslosung ================= */
+function renderDraw(T) {
+  const ev = S.calendar[T.evIdx];
+  let body = '';
+  if (T.stage === 'groups') {
+    const mine = T.groups.findIndex(g => g.includes(0));
+    body = `<p class="hint center">Gelost aus vier Töpfen – aus jedem Topf landet ein Spieler in jeder Gruppe.</p>
+      <div class="draw-groups">${T.groups.map((g, gi) => `<div class="dg ${gi === mine ? 'me' : ''}"><b>Gruppe ${'ABCD'[gi]}</b>${g.map((id, k) => `<div class="dg-p" style="animation-delay:${(k * 4 + gi) * 0.12}s"><i>${k + 1}</i>${pname(id)}</div>`).join('')}</div>`).join('')}</div>`;
+  } else {
+    const opp = userOpponent(T);
+    const pairs = (T.res[0] || []).filter(x => x.a != null && x.b != null);
+    const byeR1 = T.round > 1 || (T.res[0] || []).some(x => x.bye && (x.a === 0 || x.b === 0));
+    body = `<div class="reel-wrap"><span class="kicker">${T.type === 'pl' ? 'Viertelfinale' : byeR1 ? 'Freilos in Runde 1 · dein Gegner in ' + roundName(T.rounds, T.round) : 'Dein Gegner in ' + roundName(T.rounds, T.round)}</span>
+        <div class="reel" id="reel"><div class="reel-name">…</div></div></div>`;
+    if (T.nseeds) {
+      const seeds = Object.entries(T.seeds).filter(([, s]) => s <= Math.min(8, T.nseeds)).sort((a, b) => a[1] - b[1]);
+      body += `<div class="sec">Gesetzt</div><div class="seedlist">${seeds.map(([id, s]) => `<span class="${+id === 0 ? 'me' : ''}"><i>${s}</i>${esc(P(+id).name)}</span>`).join('')}</div>`;
+    }
+    const featured = T.type === 'pl' ? pairs : pairs.filter(x => (T.seeds[x.a] || 99) <= 4 || (T.seeds[x.b] || 99) <= 4 || x.a === 0 || x.b === 0).slice(0, 5);
+    if (featured.length) body += `<div class="sec">${T.type === 'pl' ? 'Die Paarungen des Abends' : 'Ausgewählte Erstrundenspiele'}</div><div class="list">${featured.map(x => `<div class="match-row ${x.a === 0 || x.b === 0 ? 'me' : ''}"><div class="a">${pname(x.a)}</div><div class="sc bye">vs</div><div>${pname(x.b)}</div></div>`).join('')}</div>`;
+    setTimeout(() => spinReel(opp), 60);
+  }
+  show(tourHead(T) + `<main class="content draw">
+    <div class="draw-hero">${emblem(T.type, 64)}<div><span class="kicker">${esc(ev.city || '')} · ${fmtRange(ev)}</span><h1>Auslosung</h1></div></div>
+    ${body}
+    <button class="btn primary block lg" style="margin-top:16px" onclick="S.activeTour.drawn=true;save();renderTour();tourSetup(true)">Weiter</button></main>`);
+}
+function spinReel(opp) {
+  const el = $('#reel'); if (!el) return;
+  const names = activePlayers().filter(p => !p.user).map(p => p.name);
+  let i = 0, delay = 40;
+  const tick = () => {
+    if (!$('#reel')) return;
+    if (i++ < 18) {
+      el.innerHTML = `<div class="reel-name spin">${esc(R.pick(names))}</div>`;
+      delay *= 1.1; sfx('tick');
+      setTimeout(tick, delay);
+    } else {
+      el.innerHTML = opp != null
+        ? `<div class="reel-final">${avatar(P(opp), 64)}<div><b>${esc(P(opp).name)}</b><span><span class="fl">${flagOf(P(opp).country)}</span> Weltrangliste #${rankOf(opp)}${P(opp).nick ? ' · „' + esc(P(opp).nick) + '“' : ''}</span></div></div>`
+        : `<div class="reel-final"><div><b>Wird noch ermittelt</b><span>Dein Gegner steht nach der ersten Runde fest.</span></div></div>`;
+      sfx('win');
+    }
+  };
+  tick();
+}
+
 /* ================= Start ================= */
 function boot() {
   loadPhotos();
@@ -136,8 +268,8 @@ function renderCareerMenu() {
     <div class="facts">
       <div><b>80</b><span>Turniere pro Saison, nach Kalenderwoche</span></div>
       <div><b>215</b><span>Spieler mit Entwicklung und Karriereende</span></div>
-      <div><b>16</b><span>Abende Elite League für die Top 8</span></div>
-      <div><b>96</b><span>Spieler bei der Weltmeisterschaft</span></div>
+      <div><b>16</b><span>Liga-Abende: Top 4 + 4 Nominierte</span></div>
+      <div><b>128</b><span>Spieler bei der Weltmeisterschaft</span></div>
     </div>
   </div>`);
 }
@@ -193,7 +325,9 @@ function renderCreate(slot) {
       <input id="c_photo" type="file" accept="image/*" class="hidden" onchange="pickCreatePhoto(this.files[0])">
       <label>Name</label><input id="c_name" maxlength="24" placeholder="Vor- und Nachname" oninput="updCreateAv()">
       <label>Spitzname</label><input id="c_nick" maxlength="24" placeholder="optional">
-      <label>Nation</label><select id="c_country">${countryOpts('GER')}</select>
+      <div class="row2"><div><label>Nation</label><select id="c_country" onchange="$('#c_home').value=CAPITAL[this.value]||$('#c_home').value">${countryOpts('GER')}</select></div>
+      <div><label>Wohnort</label><select id="c_home">${homeOpts('Berlin')}</select></div></div>
+      <p class="hint">Vom Wohnort aus zahlst du Flüge, Fahrten und Hotels zu den Turnieren.</p>
       <div class="row2"><div><label>Geburtsdatum</label><input id="c_birth" type="date" value="2000-01-01" min="1940-01-01" max="2014-12-31"></div>
       <div><label>Wurfarm</label><select id="c_arm"><option value="R">Rechts</option><option value="L">Links</option></select></div></div>
     </div>
@@ -222,6 +356,7 @@ function renderCreate(slot) {
 function prefillCreate() {
   const m = mainProfile(); if (!m || !$('#c_name')) return;
   $('#c_name').value = m.name; $('#c_nick').value = m.nick || ''; $('#c_country').value = m.country || 'GER';
+  if (CAPITAL[m.country]) $('#c_home').value = CAPITAL[m.country];
   if (PHOTOS[m.photoKey]) { createPhoto = PHOTOS[m.photoKey]; $('#c_av').innerHTML = `<img class="av" src="${createPhoto}" style="width:84px;height:84px">`; }
   else updCreateAv();
 }
@@ -250,7 +385,7 @@ async function doCreate() {
   const by = +birth.slice(0, 4), now = new Date().getFullYear();
   const d = diffInfo($('#c_diff').value);
   const o = {
-    name, nick: $('#c_nick').value.trim(), country: $('#c_country').value, walkon: $('#c_songname').value.trim(),
+    name, nick: $('#c_nick').value.trim(), country: $('#c_country').value, home: $('#c_home').value, walkon: $('#c_songname').value.trim(),
     walkonStart: +$('#c_song_start').value || 0, birth, arm: $('#c_arm').value,
     age: now - by, estAvg: d && d[2] != null ? (d[2] + d[3]) / 2 : 50, diff: $('#c_diff').value,
     startCard: $('#c_start').value === 'card', roster
@@ -281,21 +416,24 @@ function renderHub() {
     <div class="chead-row">
       <button class="iconbtn" onclick="careerMenu()" title="Menü">${ic('menu')}</button>
       <div class="chead-who" onclick="editPlayer(0)">${avatar(u, 40)}
-        <div><b>${esc(u.name)}</b><span>${u.card ? 'Tour Card bis ' + seasonYear(u.cardUntil) : 'Ohne Tour Card'}</span></div></div>
-      <div class="chead-date"><b>${ev ? 'KW ' + ev.kw : 'Ende'}</b><span>${seasonYear()}</span></div>
+        <div><b>${esc(u.name)}</b><span>${u.card ? 'Tour Card bis ' + seasonYear(u.cardUntil) : 'Ohne Tour Card'} · ${esc(homeCity())}</span></div></div>
+      ${inboxBtn()}
     </div>
-    <div class="kpis">
-      <div><b>${oom(u) > 0 ? '#' + rk : '–'}${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</i>` : ''}</b><span>Weltrangliste</span></div>
-      <div><b>${shortMoney(oom(u))}</b><span>Ranglisten-Geld</span></div>
-      <div><b>${f1(userRating())}</b><span>Form-Ø</span></div>
-      <div><b>${u.sw}–${u.sl}</b><span>Bilanz ${seasonYear()}</span></div>
-    </div></header>`;
+    <div class="rankcard">
+      <div class="rc-rank"><span>Welt­rang</span><b>${oom(u) > 0 ? rk : '–'}</b>${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'} ${Math.abs(mv)}</i>` : '<i class="mut">–</i>'}</div>
+      <div class="rc-stats">
+        <div><b>${shortMoney(oom(u))}</b><span>Ranglisten-€</span></div>
+        <div><b>${f1(userRating())}</b><span>Form-Ø</span></div>
+        <div><b>${u.sw}–${u.sl}</b><span>Bilanz</span></div>
+        <div><b>${ev ? 'KW ' + ev.kw : 'Ende'}</b><span>${seasonYear()}</span></div>
+      </div></div></header>`;
   let body = '';
   if (TAB === 'home') body = hubHome();
   else if (TAB === 'cal') body = hubCalendar();
   else if (TAB === 'rank') body = hubRankings();
   else if (TAB === 'stats') body = hubStats();
   else if (TAB === 'more') body = hubMore();
+  else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
   flushAchievements();
 }
@@ -314,13 +452,10 @@ function goalsHTML() {
   }).join('')}</div>`;
 }
 function hubHome() {
-  let h = nextEventCard() + goalsHTML();
-  if (S.sponsorOffers) {
-    h += `<div class="sec">Sponsorenangebote</div><div class="list">${S.sponsorOffers.map((o, i) => `<div class="li">
-        <div class="logo-s" style="background:hsl(${hueOf(o.name)},25%,28%)">${esc(o.name.slice(0, 2).toUpperCase())}</div>
-        <div class="nmc"><b>${esc(o.name)}</b><small>${money(o.base)} Gage · ${money(o.winBonus)} pro Sieg · ${money(o.titleBonus)} pro Titel · ${o.seasonsLeft} Saison${o.seasonsLeft > 1 ? 's' : ''}</small></div>
-        <button class="btn sm primary" onclick="chooseSponsor(${i});renderHub()">Annehmen</button></div>`).join('')}</div>`;
-  }
+  const nUnread = unreadMails();
+  const offers = (S.inbox || []).filter(m => m.status === 'open').length;
+  let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
+  h += nextEventCard() + goalsHTML();
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
   const lastM = S.avgHistory.slice(-10);
   const u = U();
@@ -330,9 +465,11 @@ function hubHome() {
     <div><b>${S.titles.filter(t => t.season === S.season).length}</b><span>Titel</span></div>
     <div><b>${shortMoney(S.money)}</b><span>Kontostand</span></div></div>
     <div class="formrow"><span>Form</span><div class="form-dots">${lastM.length ? lastM.map(x => `<i class="${x.w ? 'w' : 'l'}" title="Ø ${x.a}">${x.w ? 'S' : 'N'}</i>`).join('') : '<em>noch keine Matches</em>'}</div></div>`;
-  if (S.sponsor) h += `<p class="hint">Sponsor: ${esc(S.sponsor.name)} · ${money(S.sponsor.winBonus)} pro Sieg · noch ${S.sponsor.seasonsLeft} Saison${S.sponsor.seasonsLeft > 1 ? 's' : ''}</p>`;
+  h += sponsorsHTML();
+  const cur = currentEvent();
   const upcoming = S.calendar.slice(S.evIdx + 1).filter(ev => ['open', 'masters', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc', 'plo'].includes(ev.type)).slice(0, 3);
-  if (upcoming.length) h += `<div class="sec">Nächste Highlights</div><div class="list">${upcoming.map(ev => `<div class="li"><div class="kw">KW<b>${ev.kw}</b></div><div class="nmc"><b>${esc(ev.name)}</b><small>${fmtRange(ev)} · ${EV[ev.type].tier}</small></div>${tierDot(ev.type)}</div>`).join('')}</div>`;
+  if (upcoming.length) h += `<div class="sec">Nächste Highlights</div><div class="list">${upcoming.map(ev => { const w = cur ? ev.kw - cur.kw : 0;
+    return `<div class="li">${emblem(ev.type, 34)}<div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw} · ${fmtRange(ev)} · ${esc(ev.city || '')}</small></div><div class="val small">${w <= 0 ? 'diese Woche' : 'in ' + w + ' Wo.'}</div></div>`; }).join('')}</div>`;
   h += `<div class="sec">Nachrichten</div><div class="list news">${newsList(8)}</div>`;
   return h;
 }
@@ -373,18 +510,23 @@ function nextEventCard() {
   else action = `<p class="meta">${notEligibleText(ev)}</p>
       <div class="row"><button class="btn" onclick="skipCurrent()">Simulieren</button><button class="btn primary" onclick="simUntilMine()">Zum nächsten Turnier</button></div>`;
   const prize = ev.type === 'pl' ? ['5 Pkt.', 'Abendsieg'] : e.prize[0] ? [shortMoney(e.prize[0]), 'Siegprämie'] : ['Tour Card', 'für den Sieger'];
+  const tp = el !== 'no' ? travelPlan(ev) : null;
+  const travel = tp ? `<div class="travel">${ic('plane', 18)}<span>${tp.note ? esc(tp.note) : tp.total ? `Anreise ab ${esc(homeCity())}: <b>${money(tp.total)}</b><small>${tp.items.map(x => esc(x[0].replace(/ \(.*\)/, ''))).join(' · ')}</small>` : 'Keine Reisekosten'}</span></div>` : '';
   return `<div class="hero t-${tierCls(ev.type)}">
-    <div class="hero-top">${tierBadge(ev.type)}<span>KW ${ev.kw} · ${fmtRange(ev)}</span></div>
-    ${ev.city ? `<div class="venue">${esc(ev.city)}</div>` : ''}
-    <div class="evname">${esc(ev.name)}</div>
+    <div class="hero-wm">${emblem(ev.type, 180)}</div>
+    <div class="hero-head">${emblem(ev.type, 56)}<div>
+      <span class="kicker">${EV[ev.type].tier} · KW ${ev.kw}</span>
+      <div class="evname">${esc(ev.name)}</div>
+      <div class="venue">${ev.city ? esc(ev.city) + ' · ' : ''}${fmtRange(ev)}</div></div></div>
     <div class="facts3"><div><b>${n}</b><span>Spieler</span></div><div><b>${first}</b><span>${first === fin ? 'Format' : 'Finale ' + fin}</span></div><div><b>${prize[0]}</b><span>${prize[1]}</span></div></div>
+    ${travel}
     ${action}</div>`;
 }
 function notEligibleText(ev) {
   const t = ev.type;
   if (t === 'qs') return 'Du hast bereits eine Tour Card.';
   if (t === 'ct') return 'Die Challenge Tour ist nur für Spieler ohne Tour Card.';
-  if (t === 'pl' || t === 'plo') return 'Die Elite League spielen nur die Top 8 der Weltrangliste.';
+  if (t === 'pl' || t === 'plo') return 'In der Liga spielen die Top 4 der Weltrangliste und 4 vom Veranstalter nominierte Spieler.';
   if (!U().card) return 'Für dieses Turnier brauchst du eine Tour Card.';
   if (t === 'masters') return 'Nur die Top 16 der Weltrangliste sind eingeladen.';
   if (t === 'matchplay' || t === 'gp') return 'Nur die Top 32 der Weltrangliste sind dabei.';
@@ -414,7 +556,7 @@ function enterEvent() {
   T.ucfg = T.ucfg || defaultUcfg(T, S.lastLen || 'normal', S.lastStart || 501);
   save();
   tourViewRound = null; renderTour();
-  tourSetup(true);
+  if (T.stage === 'qual') tourSetup(true);
 }
 // Format-Dialog: 301/501, Länge und Legs/Sets pro Runde
 let TS_FIRST = false;
@@ -489,7 +631,7 @@ function hubCalendar() {
       let right = '';
       if (ev.done) right = `<div class="val small">${ev.winner === 0 ? '<b class="gold">Du</b>' : esc(P(ev.winner).name.split(' ').slice(-1)[0])}<small>Sieger</small></div>`;
       else if (cur) right = `<span class="tag t-next">Als Nächstes</span>`;
-      h += `<div class="li ${ev.done ? 'done' : ''} ${cur ? 'cur' : ''}"><div class="date">${fmtD(evDate(ev)).replace(' ', '<br>')}</div><i class="bar t-${tierCls(ev.type)}"></i>
+      h += `<div class="li ${ev.done ? 'done' : ''} ${cur ? 'cur' : ''}"><div class="date">${fmtD(evDate(ev)).replace(' ', '<br>')}</div>${emblem(ev.type, 30)}
         <div class="nmc"><b>${esc(ev.name)}</b><small>${ev.city ? esc(ev.city) + ' · ' : ''}${EV[ev.type].tier}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}${mine ? ' · Du: ' + esc(mine.res) : ''}</small></div>${right}</div>`;
     }
     h += '</div>';
@@ -562,9 +704,9 @@ function plTableHTML(compact) {
   const nights = S.calendar.filter(e => e.type === 'pl' && e.done).length;
   return `<div class="list table pl">${!compact ? `<div class="li thead2"><div class="rk">#</div><div class="nmc">Spieler · ${nights}/16 Abende</div><div class="avgc">Siege</div><div class="avgc">Legs</div><div class="val">Pkt</div></div>` : ''}
     ${rows.map((r, i) => `<div class="li click ${r.id === 0 ? 'me' : ''} ${i === 3 ? 'cut' : ''}" onclick="showProfile(${r.id})"><div class="rk">${i + 1}</div>
-      <div class="nmc"><b><span class="fl">${flagOf(P(r.id).country)}</span> ${esc(P(r.id).name)}</b></div>
+      <div class="nmc"><b><span class="fl">${flagOf(P(r.id).country)}</span> ${esc(P(r.id).name)}</b><small>${S.pl.wild && S.pl.wild.includes(r.id) ? 'nominiert' : 'gesetzt (Top 4)'}</small></div>
       <div class="avgc">${r.wins}</div><div class="avgc">${r.legs > 0 ? '+' : ''}${r.legs}</div><div class="val">${r.pts}</div></div>`).join('')}</div>
-    ${!compact ? '<p class="hint">Abendsieg 5 Punkte, Finale 3, Halbfinale 2. Die Top 4 spielen die Play-offs in KW 22.</p>' : ''}`;
+    ${!compact ? '<p class="hint">Top 4 der Weltrangliste gesetzt, 4 Spieler vom Veranstalter nominiert. Jeder Abend: Viertelfinale, Halbfinale, Finale – Abendsieg 5 Punkte, Finale 3, Halbfinale 2. Jeder trifft jeden zweimal im Viertelfinale. Bei Punktgleichheit zählen Abendsiege, dann die Leg-Differenz. Die Top 4 spielen die Play-offs in KW 22.</p>' : ''}`;
 }
 function showProfile(id) {
   const p = P(id);
@@ -725,7 +867,8 @@ function financeHTML() {
     <div class="statline"><div><b>${shortMoney(S.money)}</b><span>Kontostand</span></div><div><b class="green">${shortMoney(cur.inc)}</b><span>Einnahmen ${y}</span></div>
       <div><b class="redt">${shortMoney(-cur.out)}</b><span>Ausgaben ${y}</span></div><div><b>${shortMoney(S.earnings)}</b><span>Preisgeld gesamt</span></div></div>
     <div class="list">${L.length ? L.map(x => `<div class="li"><div class="kw">KW<b>${x.kw}</b></div><div class="nmc"><b>${esc(x.what)}</b><small>${x.y}</small></div><div class="val ${x.amt > 0 ? 'green' : 'redt'}">${x.amt > 0 ? '+' : '−'}${money(Math.abs(x.amt))}</div></div>`).join('') : '<div class="li mut small">Noch keine Buchungen.</div>'}</div>
-    <p class="hint">Bei jedem Turnier fallen Reise- und Hotelkosten an, bei der Q-School das Startgeld. Elite League und Masters zahlt der Veranstalter.</p>`;
+    <label>Wohnort (Startpunkt deiner Reisen)</label><select onchange="S.user.home=this.value;save();renderHub()">${homeOpts(homeCity())}</select>
+    <p class="hint">Flüge bzw. Fahrten und Hotels richten sich nach der Entfernung von deinem Wohnort. Zwei Turniere hintereinander am selben Ort zählen als eine Reise. Liga und Masters zahlt der Veranstalter.</p>`;
 }
 function downloadJSON(obj, name) {
   const blob = new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' });
@@ -744,7 +887,7 @@ function importSave(file) {
       const d = JSON.parse(t);
       if (!d.players || !d.calendar) throw new Error();
       const ph = d._photos; delete d._photos;
-      S = d; upgradeSave(); upgradeV3();
+      S = d; upgradeSave(); upgradeV3(); upgradeV4();
       if (ph) { for (const [k, v] of Object.entries(ph)) PHOTOS[ck(k)] = v; savePhotos(); }
       save(); toast('Spielstand geladen'); TAB = 'home'; renderHub();
     } catch (e) { toast('Ungültige Datei'); }
@@ -763,14 +906,14 @@ function importPrivateRoster() {
 }
 function importRosterFile(f) {
   if (!f) return;
-  f.text().then(t => { try { const r = parseRosterFull(JSON.parse(t)); if (r.events) S.eventNames = r.events; confirmRoster(r.list, r.history); } catch (e) { toast('Ungültige Kaderdatei'); } });
+  f.text().then(t => { try { const r = parseRosterFull(JSON.parse(t)); if (r.events) S.eventNames = r.events; if (r.sponsors) S.sponsorNames = r.sponsors; confirmRoster(r.list, r.history); } catch (e) { toast('Ungültige Kaderdatei'); } });
 }
 
 /* ================= Turnier-Bildschirm ================= */
 let tourViewRound = null;
 function tourHead(T) {
   const ev = S.calendar[T.evIdx];
-  return `<header class="pagehead sticky"><button class="iconbtn" onclick="renderHub()">${ic('back')}</button>
+  return `<header class="pagehead sticky"><button class="iconbtn" onclick="renderHub()">${ic('back')}</button>${emblem(T.type, 36)}
     <div class="t"><span class="kicker">${EV[T.type].tier} · KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''}</span><b>${esc(T.name)}</b></div>
     <button class="iconbtn" onclick="tourSetup(false)" title="Format">${ic('edit', 18)}</button></header>`;
 }
@@ -785,6 +928,7 @@ function renderTour() {
       <p class="hint center">Mit einem Sieg bist du im Hauptfeld.</p></main>`);
     return;
   }
+  if (!T.drawn && !T.done) return renderDraw(T);
   if (T.stage === 'groups') return renderGroups(T);
   autoAdvance(T);
   if (T.done) { finishTour(T, false); lastTourResult = T; save(); return renderTourResult(); }
@@ -850,7 +994,7 @@ function bracketHTML(T) {
 function vsCard(a, b, T) {
   const pa = P(a), pb = P(b);
   const h = S.h2h[b];
-  const seed = id => T && !['qs', 'ct', 'pl'].includes(T.type) && T.seeds && T.seeds[id] && T.seeds[id] <= 32 && (T.size || 16) > 8 ? ` <span class="seed">${T.seeds[id]}</span>` : '';
+  const seed = id => T && T.seeds && T.seeds[id] && T.seeds[id] <= (T.nseeds || 0) ? ` <span class="seed">${T.seeds[id]}</span>` : '';
   const sa = seasonAvg(pb);
   return `<div class="vs-card"><div>${avatar(pa, 72)}<div class="n">${esc(pa.name)}${seed(a)}</div><div class="k"><span class="fl">${flagOf(pa.country)}</span> Form-Ø ${f1(displayAvg(pa))}</div></div>
     <div class="vs">vs</div>

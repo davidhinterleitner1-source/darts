@@ -40,6 +40,10 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 
 **Karriere (eigener Modus, 3 Speicherplätze)**
 - Karriere-Erstellung mit Geburtsdatum, Wurfarm, Nation (mit Flagge), Walk-on-Song als Audiodatei (MP3 u. a., inkl. Startzeit) und CPU-Schwierigkeit in Average-Stufen (Beginner 30–40 bis Weltklasse 90–100, Realistisch, Dynamisch)
+- Postfach: Sponsoren melden sich im Saisonverlauf per Mail (Ausrüster, Hauptsponsor, Partner) – nach guten Ergebnissen öfter; Angebote laufen nach 4 Wochen ab
+- Wohnort: Flüge/Fahrten und Hotels werden nach Entfernung zum Turnierort berechnet; Q-School je nach Wohnort in England oder Deutschland
+- Elite League nach echten Regeln: Top 4 der Weltrangliste gesetzt + 4 Nominierte, 16 Abende (jeder trifft jeden zweimal), Play-offs der Top 4
+- Auslosungen wie in echt: Setzliste je Turnier, Rest wird zugelost; Open Cup mit offener Auslosung jeder Runde; Grand Slam mit Töpfen; WM mit 128 Spielern (32 gesetzt)
 - Vor jedem Turnier: 301 oder 501, Matchlänge (Kurz / Normal wie in echt / Lang) und Legs bzw. Sets für jede Runde einzeln
 - Echte Spieler (private Datei) mit recherchierten Geburtsjahren, Titeln, Majors, WM-Titeln und echten Siegerlisten 2015–2026 der großen Turniere
 - Eigenes Menü mit eigener Navigation: Übersicht, Kalender, Tabellen, Statistik, Mehr
