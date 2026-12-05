@@ -1,0 +1,135 @@
+/* ============================================================
+   Karriere-Selbsttest (ohne Browser)
+   Spielt mehrere Saisons automatisch durch und prüft dabei
+   Marke, Extras, Speicher-Verkleinerung und Notfall-Speichern.
+
+   Aufruf im Projektordner:
+     node tools/test-career.js            (3 Saisons, Average 48)
+     node tools/test-career.js 6 75       (6 Saisons, Average 75)
+   Endet mit Exit-Code 1, wenn ein Fehler auftritt.
+   ============================================================ */
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
+const ROOT = path.join(__dirname, '..');
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'storage'];
+
+// Browser-Speicher nachbauen, mit einstellbarer Grenze
+const store = {}; let quota = Infinity;
+const used = () => Object.entries(store).reduce((a, [k, v]) => a + k.length + v.length, 0);
+const localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { v = String(v); if (used() - (store[k] || '').length + v.length > quota) throw new Error('QuotaExceededError'); store[k] = v; },
+  removeItem: k => { delete store[k]; },
+  key: i => Object.keys(store)[i] ?? null,
+  get length() { return Object.keys(store).length; },
+};
+const toasts = [];
+const ctx = { localStorage, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Error, setTimeout: f => { try { f(); } catch (e) { } return 0; } };
+vm.createContext(ctx);
+
+// UI-Helfer, die im Test nichts anzeigen müssen
+const STUBS = `
+var APP = { main: 1, records: { 1: {} }, hof: [] }; function saveApp() {}
+function ymd(d = new Date()) { return d.toISOString().slice(0, 10); }
+var TRAININGS = { scoring: { name: 'Scoring', better: 'high' } }; var PLAN_TARGETS = { scoring: [30, 42, 55, 68, 82] }; function planLevel() { return 3; }
+function f1(x) { return (x || 0).toFixed(1); } function setting() { return true; }
+function isCareerCtx(c) { return c && ['tour', 'qual', 'wcup'].includes(c.kind); } var AM = null;
+function esc(s) { return String(s); } var LASTMODAL = ''; function modal(h) { LASTMODAL = h; } function closeModal() {}
+function shortMoney(n) { return Math.round(n / 1000) + 'k'; } function ic() { return '<i>'; } function avatar() { return '<a>'; }
+function emblem() { return '<e>'; } function tierCls(t) { return t; } function renderHub() {} var TAB = 'home';
+function fmtKB(n) { return Math.round(n / 1024) + ' KB'; }
+function confetti() {} function hueOf() { return 1; } function $() { return null; } function initials(n) { return n[0]; }
+`;
+const src = FILES.map(f => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8')).join('\n');
+vm.runInContext(src + STUBS + 'this.__get = () => ({ S, SLOT });', ctx);
+ctx.toast = m => toasts.push(m);
+
+const errors = [], fails = [];
+const check = (ok, msg) => { if (!ok) fails.push(msg); };
+const run = code => vm.runInContext(code, ctx);
+
+// ---------- Saisons durchspielen ----------
+run(`newCareer({ name: 'Test Spieler', nick: '', country: 'GER', home: 'Berlin', walkon: '', estAvg: ${AVG}, diff: 'standard', startCard: true, birth: '2000-05-17', arm: 'R', age: 26, mode: 'card' }, 1);`);
+ctx.__errs = errors;
+const playSeason = `(() => {
+  const errs = __errs;
+  function playUser(T, oppId, fmt) { const o = P(oppId); const M = simMatch(makeSkill(${AVG}, 0.3), makeSkill(o.avg, o.dbl), fmt); recordUserMatch(M, 'tour', oppId); return M; }
+  let n = 0;
+  while (!seasonOver() && n++ < 400) {
+    try { hubBrand(); brandHomeHTML(); brandRowHTML(); storageHTML(); } catch (e) { errs.push('UI: ' + e.stack.slice(0, 300)); }
+    const B = brand();
+    if (!B.mgr && popOf() >= 20) hireMgr('sport');
+    if (B.merch < 3 && S.money > MERCH[B.merch].cost * 3 && popOf() >= MERCH[B.merch].need) buyMerch();
+    if (!B.sig && popOf() >= 25 && S.money > 60000) startSig();
+    if ((!B.acad || B.acad.lvl < 3) && S.money > ACAD[B.acad ? B.acad.lvl : 0].cost * 2 && popOf() >= 30) buildAcad();
+    if (B.shows.length && pro().fresh > 55) showDo(B.shows[0].id, false);
+    const e = currentEvent(), el = eligibility(e);
+    if (e.type === 'wcup' && el === 'yes') {
+      try { wcupPartnerHTML(); const c = wcupCandidates(); if (c.length > 2) wcupSetPartner(c[2].id); } catch (x) { errs.push('Nations Cup: ' + x.stack.slice(0, 300)); }
+    }
+    ritual().sel = ['warm', 'song', 'focus', 'none'][n % 4];
+    if (el === 'no') { skipEvent(); continue; }
+    let T = startUserEvent(); if (T.stage === 'qual') T = qualifierDone(true);
+    T = S.activeTour; if (T && !T.stage) autoAdvance(T);
+    let g = 0;
+    while (S.activeTour && g++ < 80) {
+      T = S.activeTour;
+      if (T.stage === 'wcup') { T = runTourToEnd(T); finishTour(T, false); break; }
+      if (T.stage === 'groups') { if (T.pending != null) { const M = playUser(T, userOpponent(T), groupFmt(true)); groupSetUserResult(T, M); } groupAdvance(T); continue; }
+      if (T.pending != null) { const M = playUser(T, userOpponent(T), userRoundFmt(T, T.round)); setUserResult(T, M); if (T.userOut) { T = runTourToEnd(T); finishTour(T, false); break; } }
+      advanceTour(T); autoAdvance(T); if (T.done) finishTour(T, false);
+    }
+  }
+  const line = 'Saison ' + seasonYear() + ': Rang ' + (rankOf(0) || '–') + ', Titel ' + S.titles.filter(t => t.season === S.season).length + ', Spielstand ' + Math.round(JSON.stringify(S).length / 1024) + ' KB';
+  endSeason();
+  try { talentsHTML(); const t = talentList(1)[0]; if (t) talentHistHTML(t); } catch (x) { errs.push('Talente: ' + x.stack.slice(0, 300)); }
+  return line;
+})()`;
+for (let s = 0; s < SEASONS; s++) {
+  try { console.log(run(playSeason)); } catch (e) { errors.push('Saison ' + (s + 1) + ': ' + e.stack.slice(0, 400)); break; }
+}
+
+// ---------- Verkleinern darf nichts Wichtiges ändern ----------
+try {
+  const snap = () => run(`JSON.stringify({ rank: ranking().slice(0, 50).map(p => p.id + ':' + Math.round(p.oomC || 0)), titles: S.titles.length, money: Math.round(S.money), season: S.season, players: S.players.length, user: JSON.stringify(U().titleList || []).length })`);
+  const before = snap(), size0 = run('JSON.stringify(S).length');
+  const saved = run('compactSave(true)');
+  const after = snap(), size1 = run('JSON.stringify(S).length');
+  check(before === after, 'Verkleinern hat Rangliste, Titel oder Geld verändert');
+  check(saved > 0 && size1 < size0, 'Verkleinern hat nichts gespart');
+  console.log(`Verkleinern: ${Math.round(size0 / 1024)} KB → ${Math.round(size1 / 1024)} KB`);
+  // zweites Verkleinern bringt nichts mehr Nennenswertes
+  check(run('compactSave(true)') < 2000, 'Verkleinern ist nicht stabil');
+  // Profile und Ranglisten lassen sich weiter erzeugen
+  run(`for (const p of S.players.slice(0, 120)) { talentHistHTML(p); } talentsHTML();`);
+} catch (e) { errors.push('Verkleinern: ' + e.stack.slice(0, 400)); }
+
+// ---------- Notfall-Speichern bei vollem Speicher ----------
+try {
+  run('save = function () { try { localStorage.setItem(SLOT_KEY(SLOT), JSON.stringify(S)); } catch (e) { if (!storeSlot(SLOT_KEY(SLOT), S)) return false; } return true; };');
+  for (const k of Object.keys(store)) delete store[k];
+  // Spielstand aufblähen; Platz reicht nur für die tief verkleinerte Fassung
+  run(`S.mlog = (S.mlog || []).concat(Array.from({ length: 400 }, (_, i) => ({ t: 'x' + i, pad: 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy' })));`);
+  const big = run('JSON.stringify(S).length');
+  const small = run('(() => { const c = JSON.parse(JSON.stringify(S)); compactState(c, true); return JSON.stringify(c).length; })()');
+  check(small < big, 'Tiefes Verkleinern spart beim aufgeblähten Spielstand nichts');
+  quota = small + 200;
+  run('STORE_ALARMED = false;');
+  const ok = run('save()');
+  check(ok === true, 'Notfall-Speichern hat nicht geklappt');
+  check(toasts.some(t => /verkleinert/.test(t)), 'Kein Hinweis nach dem Notfall-Verkleinern');
+  // viel zu wenig Platz: Warnung statt Absturz
+  quota = 1000; run('STORE_ALARMED = false;'); const LM0 = run('LASTMODAL');
+  const ok2 = run('save()');
+  check(ok2 === false, 'Speichern meldet Erfolg trotz vollem Speicher');
+  check(run('LASTMODAL') !== LM0 && /Speicher voll/.test(run('LASTMODAL')), 'Keine Warnung bei vollem Speicher');
+  quota = Infinity;
+  // Speicheranzeige
+  run('STORE_ALARMED = false; save();');
+  const u = run('storageUsage()');
+  check(u.total > 0 && u.parts.slots['1'] > 0, 'Speicheranzeige erkennt den Spielstand nicht');
+} catch (e) { errors.push('Notfall-Speichern: ' + e.stack.slice(0, 400)); }
+
+const all = errors.concat(fails);
+console.log(all.length ? '\nFEHLER:\n- ' + all.join('\n- ') : '\nAlles in Ordnung.');
+process.exit(all.length ? 1 : 0);

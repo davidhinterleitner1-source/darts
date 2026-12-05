@@ -282,7 +282,8 @@ function hasSlot(n) { try { return !!localStorage.getItem(SLOT_KEY(n)); } catch 
 function anySlot() { for (let i = 1; i <= SLOT_COUNT; i++) if (hasSlot(i)) return true; return false; }
 function save() {
   if (!S || !SLOT) return;
-  try { localStorage.setItem(SLOT_KEY(SLOT), JSON.stringify(S)); } catch (e) { console.warn('Speichern fehlgeschlagen', e); return; }
+  try { localStorage.setItem(SLOT_KEY(SLOT), JSON.stringify(S)); }
+  catch (e) { if (typeof storeSlot !== 'function' || !storeSlot(SLOT_KEY(SLOT), S)) { console.warn('Speichern fehlgeschlagen', e); return; } }
   const m = readMeta();
   const u = U();
   m[SLOT] = { name: u.name, nick: u.nick, country: u.country, season: S.season, year: seasonYear(), rank: oom(u) > 0 ? rankOf(0) : null,
@@ -408,6 +409,7 @@ function newCareer(o, slot) {
   announcePL();
   addMail({ type: 'info', from: 'Tour-Büro', subject: `Willkommen zur Saison ${seasonYear()}`, body: `Hallo ${o.name.split(' ')[0]},\n\nwillkommen auf der Tour! Dein Wohnort ist ${homeCity()} – von dort aus planst du deine Reisen. Flüge, Fahrten und Hotels zahlst du selbst, die Kosten siehst du vor jedem Turnier.\n\n${o.startCard ? 'Deine Tour Card ist aktiv – los geht es mit der Players Series.' : 'Ohne Tour Card führt dein Weg über die Q-School in KW 3 oder die Challenge Tour.'}\n\nSponsoren melden sich bei dir, sobald du auf dich aufmerksam machst.\n\nViel Erfolg!\nDas Tour-Büro` });
   maybeSponsorMail('start');
+  if (typeof compactSave === 'function') compactSave(false);
   save();
 }
 function newCareerStats() {
@@ -1115,6 +1117,7 @@ function endSeason(silent = false) {
     if (A.poy != null) addNews(`Spieler des Jahres ${A.y}: ${P(A.poy).user ? 'Du!' : P(A.poy).name}. Newcomer: ${A.newc != null ? P(A.newc).name : '–'}.`, 'big');
     S.goals = makeGoals();
     announcePL();
+    if (typeof compactSave === 'function') compactSave(false);
     addNews(S.post ? `Die Saison ${seasonYear()} beginnt.` : S.amateur && !S.amateur.ended ? `Die Saison ${seasonYear()} beginnt – wieder in der Kneipenliga.` : `Die Saison ${seasonYear()} beginnt. Dein Ranking: #${rankOf(0)}.`, 'big');
     checkAchievements();
     save();

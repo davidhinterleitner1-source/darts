@@ -430,6 +430,7 @@ function renderHub() {
   NAV = 'career';
   if (typeof proOnHub === 'function') proOnHub();
   if (typeof paperOnHub === 'function') paperOnHub();
+  if (typeof storageCheckHint === 'function') storageCheckHint();
   const u = U();
   const rk = rankOf(0), mv = rankMove(0);
   const ev = currentEvent();

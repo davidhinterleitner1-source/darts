@@ -461,7 +461,7 @@ async function syncDisconnect() {
 function syncStatus(t) { SYNC.status = t; const el = document.getElementById('sy_status'); if (el) el.textContent = t; }
 function dataSectionHTML() {
   const on = syncOn();
-  return `<div class="sec">Datensicherung</div><div class="card">
+  return `${typeof storageHTML === 'function' ? storageHTML() : ''}<div class="sec">Datensicherung</div><div class="card">
       <div class="dstat"><span>Automatische Sicherung</span><b id="bk_last">${agoText(SYNCM.lastBackupAt)}</b></div>
       <div class="dstat"><span>Sicherungsdatei</span><b>${agoText(SYNCM.lastExportAt)}</b></div>
       <div class="dstat"><span>Speicher geschützt</span><b id="bk_persist">…</b></div>

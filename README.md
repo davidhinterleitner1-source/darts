@@ -92,6 +92,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Mehrere Spielerprofile mit Foto, X01-Statistiken, Average-Verlauf, Trainings-Rekorde
 - Komplette Sicherung (Profile, Statistiken, Karriere, Fotos) als Datei – auf dem iPhone über „Teilen → In Dateien sichern“
 - **Automatische Sicherungen** im Gerätespeicher mit Wiederherstellen
+- **Speicherplatz im Blick**: Anzeige unter Profil → Daten, automatisches Aufräumen am Saisonende, Notfall-Verkleinern und Warnung, bevor der Speicher voll ist
 - **Online-Abgleich Handy ↔ PC**: verschlüsselt (PBKDF2 + AES-GCM) in einem geheimen Gist deines GitHub-Kontos
 
 ## Online-Abgleich einrichten
@@ -123,6 +124,8 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/paths.js` – Karriere-Wege: Amateur-Start, Szenarien, Hardcore-Modus, TV-Experte und Trainer nach dem Karriereende
 - `js/brand.js` – Eigene Marke: Manager, Showkämpfe, Merch, Signature-Darts, Akademie
 - `js/extras.js` – Nations-Cup-Partner, Talente-Radar mit Werdegang und Wunderkindern, Rituale vor dem Match
+- `js/storage.js` – Spielstände klein halten, Speicheranzeige, Notfall-Speichern
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons
+- `tools/test-career.js` – Selbsttest ohne Browser: spielt Saisons durch und prüft Marke, Extras und Speicher (`node tools/test-career.js 3`)

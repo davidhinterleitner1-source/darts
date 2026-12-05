@@ -1162,3 +1162,7 @@ small.inl { display: inline !important; color: var(--mut); font-weight: 400; }
 .bo-win { font-family: var(--disp); font-size: 26px; text-transform: uppercase; }
 .bo-win.me { color: var(--gold); }
 .bo-note { display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- Speicherplatz ---------- */
+.store-bar { height: 6px; border-radius: 3px; background: var(--surf3); overflow: hidden; margin: 4px 0 10px; }
+.store-bar i { display: block; height: 100%; background: var(--green); }
