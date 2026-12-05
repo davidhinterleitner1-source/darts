@@ -759,24 +759,70 @@ function simBegin(players, fmt, ctx) {
   const starter = R.int(0, players.length - 1);
   const M = newMatch(players, fmt, starter, ctx.start || 501);
   const sk = players.map(sideSkill), cl = players.map(p => p.bot ? (p.clutch || 0) : (p.team ? 0 : U().clutch || 0));
+  const E = []; let ls = starter, legNo = 0;
+  const scoreNow = () => M.fmt.sets ? `${M.sets[0]}–${M.sets[1]}${M.legs[0] + M.legs[1] ? ` (${M.legs[0]}–${M.legs[1]})` : ''}` : `${M.legs[0]}–${M.legs[1]}`;
   let g = 0;
   while (!M.done && g++ < 20000) {
     const i = M.turn;
+    if (M.legVisits.every(v => v === 0)) { ls = i; legNo++; }
     const s = ctx.pressure != null && cl[i] ? pressSkill(sk[i], cl[i], pressureAt(M, i, ctx.pressure)) : sk[i];
-    applyVisit(M, i, aiVisit(s, M.rem[i], M.fmt.din && !M.inOk[i]));
+    const rem = M.rem[i], md = onMatchDart(M, i) && rem <= 170 && canFinish(rem);
+    const v = aiVisit(s, rem, M.fmt.din && !M.inOk[i]);
+    const ev = applyVisit(M, i, v);
+    if (v.score === 180 && !v.bust) E.push({ k: '180', i });
+    if (ev.leg) E.push({ k: 'leg', i, n: legNo, co: v.score, d: ev.legDarts, br: ls !== i, sc: scoreNow(), set: !!ev.set, nine: !!ev.nine });
+    else if (md && v.dblAtt > 0) E.push({ k: 'md', i, rem, n: v.dblAtt });
   }
   M.sim = true;
   AM = { M, ctx, undo: [], dIn: [], sim: true };
   const single = SIM_MODE === 1;
   finishMatch(); // sofort werten und speichern – kein Neu-Würfeln durch Schließen der App
   if (!single) return;
+  simTicker(M, players, ctx, E);
+}
+/* Live-Ticker: das bereits gewertete Match Leg für Leg nacherzählen */
+let TICK = null;
+function simTicker(M, players, ctx, E) {
+  clearTimeout(TICK);
+  const nm = i => players[i].bot || players[i].team ? esc(String(players[i].name).split(' ').slice(-1)[0]) : 'Du';
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const line = e => {
+    const n = nm(e.i), me = !players[e.i].bot;
+    if (e.k === '180') return `<p class="tk-180 ${me ? 'me' : ''}"><b>180!</b> ${pick([`${n} trifft das Maximum.`, `${n} – drei Darts in die Triple 20.`, `Das Publikum tobt: 180 für ${n}!`])}</p>`;
+    if (e.k === 'md') return `<p class="tk-md ${me ? 'me' : ''}">${me ? 'Du vergibst' : n + ' vergibt'} ${e.n > 1 ? e.n + ' Matchdarts' : 'einen Matchdart'} bei ${e.rem} Rest${me ? '' : ' – die Tür ist offen!'}</p>`;
+    const tags = (e.br ? '<i class="tg br">Break</i>' : '') + (e.nine ? '<i class="tg hi">Neun-Darter!</i>' : e.co >= 100 ? `<i class="tg hi">${e.co >= 160 ? 'Big Fish' : 'High Finish'}</i>` : '');
+    return `<p class="tk-leg ${me ? 'me' : ''}"><span class="tk-n">Leg ${e.n}</span><span class="tk-t">${me ? 'Du checkst' : n + ' checkt'} <b>${e.co}</b> · ${e.d} Darts ${tags}${e.set ? ` <i class="tg set">${me ? 'Satz für dich' : 'Satz ' + n}</i>` : ''}</span><b class="tk-sc">${e.sc}</b></p>`;
+  };
   const won = M.winner === 0;
-  modal(`<div class="center"><span class="kicker">${esc(ctx.title)} · simuliert</span>
-    <h2>${won ? 'Gewonnen' : 'Verloren'}</h2>
-    <div class="bigscore ${won ? 'won' : ''}">${scoreText(M)}</div>
-    <div class="small mut">${players.map(p => esc(p.name)).join(' vs ')}</div>
-    <div class="small mut" style="margin-top:6px">Ø ${f1(statAvg(M.stats[0]))} : ${f1(statAvg(M.stats[1]))} · zählt nicht für deine Wurfstatistik</div></div>
-    <button class="btn primary block" style="margin-top:16px" onclick="closeModal()">Weiter</button>`);
+  modal(`<div class="tk"><span class="kicker center-b">${esc(ctx.title)} · Live-Ticker</span>
+    <div class="tk-head"><div>${sideBadge(players[0], 40)}<b>${esc(sideLabel(players[0]))}</b></div><div class="tk-score" id="tks">${M.fmt.sets ? '0–0' : '0–0'}</div><div>${sideBadge(players[1], 40)}<b>${esc(sideLabel(players[1]))}</b></div></div>
+    <div class="tk-feed" id="tkf"></div>
+    <div id="tkend" class="tk-end hidden"><h2>${won ? 'Gewonnen' : 'Verloren'}</h2><div class="bigscore ${won ? 'won' : ''}">${scoreText(M)}</div>
+      <div class="small mut">Ø ${f1(statAvg(M.stats[0]))} : ${f1(statAvg(M.stats[1]))} · zählt nicht für deine Wurfstatistik</div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="tkskip" onclick="simTickerSkip()">Überspringen</button><button class="btn primary" onclick="clearTimeout(TICK);closeModal()">Weiter</button></div></div>`);
+  const feed = $('#tkf'), score = $('#tks');
+  let k = 0;
+  const step = Math.max(220, Math.min(900, 13000 / Math.max(1, E.length)));
+  const next = () => {
+    if (!feed.isConnected) return;
+    if (k >= E.length) return simTickerSkip();
+    const e = E[k++];
+    feed.insertAdjacentHTML('beforeend', line(e));
+    if (e.k === 'leg') { score.textContent = e.sc; score.classList.remove('pop'); void score.offsetWidth; score.classList.add('pop'); if (typeof sfx === 'function' && e.co >= 100) sfx('dart'); }
+    feed.scrollTop = feed.scrollHeight;
+    TICK = setTimeout(next, e.k === 'leg' ? step : step * 0.6);
+  };
+  simTicker.rest = () => { while (k < E.length) feed.insertAdjacentHTML('beforeend', line(E[k++])); };
+  TICK = setTimeout(next, 400);
+}
+function simTickerSkip() {
+  clearTimeout(TICK);
+  if (simTicker.rest) simTicker.rest();
+  const f = $('#tkf'), s = $('#tks'), e = $('#tkend'), b = $('#tkskip');
+  if (f) f.scrollTop = f.scrollHeight;
+  if (e) e.classList.remove("hidden");
+  if (b) b.remove();
+  const sc = document.querySelectorAll('#tkf .tk-sc'); if (s && sc.length) s.textContent = sc[sc.length - 1].textContent;
 }
 function simMyMatch() {
   if (S.activeMatch) return resumeMatch('career');
@@ -813,5 +859,5 @@ function simMyTournament() {
   if (n) toast(`${n} Match${n === 1 ? '' : 'es'} simuliert · ${w} Sieg${w === 1 ? '' : 'e'}`);
 }
 function simButtonsHTML(wcup) {
-  return `<div class="row sim-row"><button class="btn sm" onclick="simMyMatch()">${ic('play', 16)} Match simulieren</button><button class="btn sm" onclick="simMyTournament()">${ic('expand', 16)} Turnier simulieren</button></div>`;
+  return `${!wcup && typeof oppAnalysis === 'function' ? `<button class="btn sm block an-btn" onclick="oppAnalysis()">${ic('chart', 16)} Gegner-Analyse & Siegchance</button>` : ''}<div class="row sim-row"><button class="btn sm" onclick="simMyMatch()">${ic('play', 16)} Match simulieren</button><button class="btn sm" onclick="simMyTournament()">${ic('expand', 16)} Turnier simulieren</button></div>`;
 }

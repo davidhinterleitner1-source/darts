@@ -475,10 +475,10 @@ function careerMenu() {
 
 function goalsHTML() {
   if (!S.goals || S.goals.season !== S.season) return '';
-  return `<div class="sec">Saisonziele ${seasonYear()}<span>Prämie bei Erfolg</span></div><div class="list">${S.goals.list.map(g => {
+  return `<div class="sec">Saisonziele ${seasonYear()}<span>Prämie zum Saisonende</span></div><div class="list">${S.goals.list.map(g => {
     const st = goalStatus(g);
-    return `<div class="li"><i class="ach-mark ${st.done ? 'ok' : ''}">${st.done ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(g.t)}</b><small>${esc(st.prog)}</small></div><div class="val">${shortMoney(g.reward)}</div></div>`;
-  }).join('')}</div>`;
+    return `<div class="li goal"><i class="ach-mark ${st.done ? 'ok' : ''}">${st.done ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(g.t)}</b><small>${goalBy(g) ? `<em class="g-by">${esc(goalBy(g))}</em> · ` : ''}${esc(st.prog)}</small>${st.bar != null && !st.done ? `<i class="fbar sm"><em style="width:${Math.round(clamp(st.bar, 0, 1) * 100)}%"></em></i>` : ''}</div><div class="val">${shortMoney(g.reward)}</div></div>`;
+  }).join('')}</div>${S.goals.list.some(g => g.by === 'sp' && activeSponsor('main')) ? '<p class="hint">Verfehlte Ziele deines Hauptsponsors drücken seine Laune – zu oft, und er steigt aus.</p>' : ''}`;
 }
 function hubHome() {
   const nUnread = unreadMails();
@@ -553,6 +553,7 @@ function nextEventCard() {
       <div class="venue">${ev.city ? esc(ev.city) + ' · ' : ''}${fmtRange(ev)}</div></div></div>
     <div class="facts3"><div><b>${n}</b><span>${isW ? 'Nationen' : 'Spieler'}</span></div><div><b>${first}</b><span>${first === fin ? 'Format' : 'Finale ' + fin}</span></div><div><b>${prize[0]}</b><span>${prize[1]}</span></div></div>
     ${travel}
+    ${el !== 'no' && typeof freshNoteHTML === 'function' ? freshNoteHTML(false) : ''}
     ${action}</div>`;
 }
 function notEligibleText(ev) {
@@ -657,7 +658,7 @@ function doEndSeason() {
   show(`<div class="page review"><div class="pagehead"><div class="t"><span class="kicker">Saisonrückblick</span><h1>${sum.year}</h1></div></div>
     ${reviewHTML(sum.review, sum)}
     ${sum.events.length ? `<div class="sec">Tour Card</div>${sum.events.map(e => `<p class="hint">${esc(e)}</p>`).join('')}` : ''}
-    ${sum.goals ? `<div class="sec">Saisonziele</div><div class="list">${sum.goals.map(g => `<div class="li"><i class="ach-mark ${g.done ? 'ok' : ''}">${g.done ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(g.t)}</b></div><div class="val ${g.done ? 'green' : 'mut'}">${g.done ? '+' + shortMoney(g.reward) : '–'}</div></div>`).join('')}</div>` : ''}
+    ${sum.goals ? `<div class="sec">Saisonziele</div><div class="list">${sum.goals.map(g => `<div class="li"><i class="ach-mark ${g.done ? 'ok' : ''}">${g.done ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(g.t)}</b>${g.by ? `<small>${esc(g.by)}</small>` : ''}</div><div class="val ${g.done ? 'green' : 'mut'}">${g.done ? '+' + shortMoney(g.reward) : '–'}</div></div>`).join('')}</div>` : ''}
     ${sum.awards ? `<div class="sec">Auszeichnungen ${sum.year}</div><div class="list">
       <div class="li"><div class="nmc"><b>Spieler des Jahres</b></div><div class="val">${P(sum.awards.poy).user ? 'Du' : esc(P(sum.awards.poy).name)}</div></div>
       ${sum.awards.newc != null ? `<div class="li"><div class="nmc"><b>Newcomer des Jahres</b></div><div class="val">${P(sum.awards.newc).user ? 'Du' : esc(P(sum.awards.newc).name)}</div></div>` : ''}
@@ -749,7 +750,7 @@ function rankRow(p, r, valFn, showMove, share = 0, hidden = false) {
   const sa = seasonAvg(p);
   return `<div class="li click rkrow ${p.user ? 'me' : ''} ${hidden ? 'xh' : ''}" data-n="${esc(p.name.toLowerCase())}" onclick="showProfile(${p.id})">
     <div class="rk">${r}</div>${avatar(p, 34)}
-    <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${mv ? `<em class="mv ${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</em>` : ''}${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${sa ? 'Ø ' + f1(p.user ? sa : sa * diffFactor()) : 'noch ohne Match'}</small></div>
+    <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> <span class="nmt">${esc(p.name)}</span>${typeof ovrPill === 'function' ? ovrPill(p) : ''}</b><small>${mv ? `<em class="mv ${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</em>` : ''}${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${sa ? 'Ø ' + f1(p.user ? sa : sa * diffFactor()) : 'noch ohne Match'}</small></div>
     <div class="val">${valFn(p)}<i class="vbar"><i style="width:${Math.max(2, Math.round(share * 100))}%"></i></i></div></div>`;
 }
 // Bestenliste: je Kategorie ein Spitzenreiter groß, dahinter die Verfolger
@@ -830,7 +831,7 @@ function plTableHTML(compact) {
   const lead = rows[0] && rows[1] ? rows[0].pts - rows[1].pts : 0;
   const body = rows.map((r, i) => { const p = P(r.id);
     return `<div class="li click rkrow plrow ${p.user ? 'me' : ''} ${i < 4 ? 'po' : ''}" onclick="showProfile(${r.id})"><div class="rk">${i + 1}</div>${avatar(p, compact ? 28 : 34)}
-      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${r.wins} ${r.wins === 1 ? 'Sieg' : 'Siege'} · Legs ${r.legs > 0 ? '+' : ''}${r.legs}</small></div>
+      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> <span class="nmt">${esc(p.name)}</span>${typeof ovrPill === 'function' ? ovrPill(p) : ''}</b><small>${r.wins} ${r.wins === 1 ? 'Sieg' : 'Siege'} · Legs ${r.legs > 0 ? '+' : ''}${r.legs}</small></div>
       <div class="val">${r.pts}<i class="vbar"><i style="width:${Math.max(3, Math.round(r.pts / mx * 100))}%"></i></i></div></div>`
       + (i === 3 && rows.length > 4 ? '<div class="rk-cut"><span>Play-offs</span></div>' : ''); }).join('');
   if (compact) return `<div class="list table rklist pltab compact">${body}</div>`;
@@ -1103,7 +1104,7 @@ function renderTour() {
     const fmt = userRoundFmt(T, T.round);
     top = `<div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">${roundName(T.rounds, T.round)}</span><span>${(T.ucfg && T.ucfg.start) || 501} · ${fmtText(fmt)}${fmt.sets ? ' · Set = FT 3 Legs' : ''}</span></div>
       ${vsCard(0, opp, T)}
-      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML() : ''}</div>`;
+      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML() : ''}${typeof freshNoteHTML === 'function' ? freshNoteHTML(false) : ''}</div>`;
   } else if (T.userOut || !T.userIn) {
     top = `<div class="card"><b>${T.userIn ? (T.userGroupOut ? 'In der Gruppenphase ausgeschieden.' : 'Ausgeschieden – ' + roundName(T.rounds, T.elim[0])) : 'Du nimmst nicht teil.'}</b>
       <button class="btn primary block" style="margin-top:12px" onclick="finishRest()">Turnier zu Ende simulieren</button></div>`;

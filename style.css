@@ -1690,3 +1690,68 @@ html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 
 .sim-row { margin-top: 8px; gap: 8px; }
 .sim-row .btn { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; font-size: 13px; padding: 0 8px; }
 @media (max-width: 360px) { .sim-row .btn { font-size: 12px; gap: 4px; } .sim-row .btn svg { display: none; } }
+
+/* Frische auf Turnierkarten */
+.freshnote { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding: 8px 10px; border-radius: var(--rs); background: var(--surf2); font-size: 12px; color: var(--mut); }
+.freshnote .fbar { flex: none; width: 46px; }
+.freshnote b { color: var(--txt); }
+.freshnote.warn em { background: linear-gradient(90deg, #c99a2e, #e8c25a); }
+.freshnote.bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.freshnote.bad em { background: var(--accent); }
+.freshnote .fbar { margin-top: 0; }
+
+/* Live-Ticker (simuliertes Match) */
+.tk .center-b { display: block; text-align: center; }
+.tk-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 8px 0 12px; }
+.tk-head > div:not(.tk-score) { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.tk-head > div b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-score { font-family: var(--disp); font-size: 34px; font-weight: 800; letter-spacing: .02em; padding: 4px 14px; border-radius: 12px; background: var(--surf2); box-shadow: var(--hl); }
+.tk-score.pop { animation: tkpop .35s ease; }
+@keyframes tkpop { 40% { transform: scale(1.15); color: var(--gold); } }
+.tk-feed { max-height: 44vh; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 2px; scroll-behavior: smooth; }
+.tk-feed p { margin: 0; padding: 7px 10px; border-radius: 10px; background: var(--surf2); font-size: 13px; line-height: 1.35; animation: tkin .3s ease both; }
+@keyframes tkin { from { opacity: 0; transform: translateY(6px); } }
+.tk-feed p.me { box-shadow: inset 3px 0 0 var(--accent); }
+.tk-leg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.tk-n { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.tk-sc { font-family: var(--disp); font-size: 15px; white-space: nowrap; }
+.tk-180 { background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 22%, var(--surf2)), var(--surf2)) !important; }
+.tk-180 b { color: var(--gold); margin-right: 4px; }
+.tk-md { color: var(--mut); font-style: italic; }
+.tk .tg { font-style: normal; display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; margin-left: 3px; vertical-align: 1px; }
+.tk .tg.br { background: rgba(239,59,45,.16); color: var(--accent); }
+.tk .tg.hi { background: rgba(214,166,52,.18); color: var(--gold); }
+.tk .tg.set { background: rgba(47,158,99,.16); color: var(--green); }
+.tk-end { text-align: center; margin-top: 12px; animation: tkin .4s ease both; }
+.tk-end h2 { margin: 0; }
+@media (max-height: 700px) { .tk-feed { max-height: 36vh; } .tk-score { font-size: 28px; } }
+
+/* Gesamtwert & Form in Listen */
+.ovr { font-style: normal; display: inline-grid; place-items: center; min-width: 21px; height: 17px; padding: 0 4px; margin-left: 6px; border-radius: 6px; font-size: 10.5px; font-weight: 800; vertical-align: 2px; background: var(--surf3); color: var(--mut); font-family: var(--body, inherit); letter-spacing: 0; }
+.ovr.a-top { background: var(--gold-grad); color: #1a1406; }
+.ovr.a-good { background: rgba(47,158,99,.18); color: var(--green); }
+.ovr.a-mid { background: rgba(214,166,52,.14); color: #d9b04a; }
+.ovr.a-low { background: rgba(239,59,45,.14); color: var(--accent); }
+.flame { display: inline-block; margin-left: 4px; vertical-align: -1px; fill: #ff7a2f; filter: drop-shadow(0 0 4px rgba(255,122,47,.55)); }
+.rkrow .nmc b, .talrow .nmc b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-d { font-style: normal; font-size: 9.5px; font-weight: 800; margin-left: 3px; vertical-align: 2px; font-family: var(--body, inherit); }
+.at-d.up { color: var(--green); } .at-d.dn { color: var(--accent); }
+.at-ovr .at-d { display: block; margin: 1px 0 0; text-align: center; }
+/* Gegner-Analyse */
+.an-btn { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.an-head { display: flex; gap: 14px; align-items: center; }
+.an-head h2 { margin: 2px 0; }
+.an-chance { display: flex; align-items: center; gap: 14px; margin: 14px 0 4px; padding: 12px 14px; border-radius: var(--r); background: var(--surf2); box-shadow: var(--hl); }
+.an-chance > div:last-child { display: flex; flex-direction: column; min-width: 0; }
+.an-chance small { color: var(--mut); font-size: 12px; }
+.an-ring { --p: 50; flex: none; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--green) calc(var(--p) * 1%), var(--surf3) 0); position: relative; }
+.an-ring::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--surf2); }
+.an-ring b { position: relative; font-family: var(--disp); font-size: 21px; }
+.an-ring b small { font-size: 11px; color: var(--mut); }
+.an-tips p { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 7px; font-size: 13px; line-height: 1.4; }
+.an-tips svg { flex: none; margin-top: 2px; color: var(--accent); }
+.g-by { font-style: normal; font-weight: 700; color: var(--gold); }
+.rkrow .nmc b, .talrow .nmc b { display: flex; align-items: center; gap: 0; white-space: nowrap; }
+.rkrow .nmc b .fl, .talrow .nmc b .fl { flex: none; margin-right: 4px; }
+.nmt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rkrow .nmc b .ovr, .rkrow .nmc b .flame, .talrow .nmc b .ovr, .talrow .nmc b .flame { flex: none; }

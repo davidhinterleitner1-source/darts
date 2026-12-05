@@ -94,6 +94,15 @@ try {
   run(`for (const p of S.players.slice(0, 300)) { const a = playerAttrs(p); for (const k of ['sc', 'dbl', 'men', 'kon', 'exp', 'ovr']) if (a[k] != null && !(a[k] >= 1 && a[k] <= 20)) throw new Error(p.name + ' ' + k + '=' + a[k]); attrsHTML(p); }
     const q = S.players.find(p => !p.user); setAttrs(q, { doppel: 17, mentalitaet: 15, konstanz: 12 });
     const b = playerAttrs(q); if (b.dbl !== 17 || b.men !== 15 || b.kon !== 12) throw new Error('Werte setzen/lesen passt nicht: ' + JSON.stringify(b));`);
+  // Entwicklung, Form, Saisonziele, Siegchance
+  const dev = run(`(() => { const L = S.players.filter(p => !p.user && !p.retired); const n = L.filter(p => p.atD).length; const hot = L.filter(hotForm).length;
+    for (const p of L.slice(0, 50)) ovrPill(p);
+    const g = makeGoals(); goalsCheck(); g.list.forEach(goalStatus);
+    const opp = L.find(p => p.card); const ch = winChance(opp.id, { legs: 3 }, 40);
+    if (!(ch >= 0 && ch <= 1)) throw new Error('Siegchance ' + ch);
+    return n + ' Spieler mit Werte-Veränderung, ' + hot + ' in Form, ' + g.list.length + ' Saisonziele, Siegchance ' + Math.round(ch * 100) + ' %'; })()`);
+  console.log('Spielerwerte: ' + dev);
+  if (SEASONS >= 1 && !/^[1-9]/.test(dev)) fails.push('Keine Werte-Entwicklung nach Saisonende');
 } catch (e) { errors.push('Spielerwerte: ' + e.message); }
 
 // ---------- Verkleinern darf nichts Wichtiges ändern ----------

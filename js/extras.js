@@ -136,7 +136,7 @@ function talentsHTML() {
         <span class="tal-tags">${talTags(best)}</span></div></button>`;
   const rows = L.slice(1).map((p, i) => `<div class="li click talrow" onclick="showProfile(${p.id})">
       <div class="rk">${i + 2}</div><div class="ta-av">${avatar(p, 40)}<i class="th-age">${p.age}</i></div>
-      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${rkTxt(p)} · Ø ${f1(displayAvg(p))}</small><span class="tal-tags">${talTags(p)}</span></div>
+      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> <span class="nmt">${esc(p.name)}</span>${typeof ovrPill === 'function' ? ovrPill(p) : ''}</b><small>${rkTxt(p)} · Ø ${f1(displayAvg(p))}</small><span class="tal-tags">${talTags(p)}</span></div>
       <div class="ta-r">${talStars(p)}${rankSpark(p)}</div></div>`).join('');
   return `${hero}<div class="list table rklist tallist">${rows}</div>
     <p class="hint">Die größten Talente der Tour (bis 23 Jahre). Sterne = Potenzial, Kurve = Weg durch die Weltrangliste (oben = besser). Wer an dir vorbeizieht oder dich schlägt, wird schnell zum Rivalen.</p>`;

@@ -1003,13 +1003,24 @@ function ledgerSum(year) {
 /* ---------------- Saisonziele ---------------- */
 function makeGoals() {
   const u = U(), rk = oom(u) > 0 ? rankOf(0) : 999, g = [];
-  if (!u.card) g.push({ id: 'card', t: 'Hole dir eine Tour Card', reward: 2000 });
+  const main = activeSponsor('main'), mg = typeof mgrOf === 'function' ? mgrOf() : null;
+  const sp = 'sp', mgr = 'mgr';
+  if (!u.card) g.push({ id: 'card', t: 'Hole dir eine Tour Card', reward: 2000, by: mgr });
   const target = rk <= 8 ? 4 : rk <= 16 ? 8 : rk <= 32 ? 16 : rk <= 64 ? 32 : u.card ? 64 : null;
-  if (target) g.push({ id: 'rank', n: target, t: `Beende die Saison in den Top ${target}`, reward: target <= 16 ? 50000 : target <= 32 ? 20000 : 8000 });
-  g.push(rk <= 32 ? { id: 'majorsf', t: 'Erreiche ein Major-Halbfinale', reward: 30000 }
-    : u.card ? { id: 'majorqf', t: 'Erreiche ein Major-Viertelfinale', reward: 10000 } : { id: 'wins', n: 20, t: 'Gewinne 20 Matches', reward: 1500 });
-  g.push(rk <= 64 ? { id: 'title', t: 'Gewinne ein Turnier', reward: rk <= 16 ? 40000 : 15000 } : { id: 'wc', t: 'Spiele bei der Weltmeisterschaft', reward: 5000 });
+  if (target) g.push({ id: 'rank', n: target, t: `Beende die Saison in den Top ${target}`, reward: target <= 16 ? 50000 : target <= 32 ? 20000 : 8000, by: mgr });
+  g.push(rk <= 32 ? { id: 'majorsf', t: 'Erreiche ein Major-Halbfinale', reward: 30000, by: sp }
+    : u.card ? { id: 'majorqf', t: 'Erreiche ein Major-Viertelfinale', reward: 10000, by: sp } : { id: 'wins', n: 20, t: 'Gewinne 20 Matches', reward: 1500, by: mgr });
+  g.push(rk <= 64 ? { id: 'title', t: 'Gewinne ein Turnier', reward: rk <= 16 ? 40000 : 15000, by: sp } : { id: 'wc', t: 'Spiele bei der Weltmeisterschaft', reward: 5000, by: sp });
+  // Hauptsponsor will dich im Fernsehen sehen
+  if (main && u.card) { const n = rk <= 32 ? 6 : 3; g.push({ id: 'tv', n, t: `Spiele ${n} TV-Turniere`, reward: Math.max(2000, Math.round(main.base * 0.1 / 500) * 500), by: sp }); }
   return { season: S.season, list: g };
+}
+// Auftraggeber eines Ziels: Hauptsponsor oder Manager (wer gerade unter Vertrag ist)
+function goalBy(g) {
+  if (!g || !g.by) return null;
+  if (g.by === 'sp') { const m = activeSponsor('main'); return m ? m.name : null; }
+  if (g.by === 'mgr') { const m = typeof mgrOf === 'function' ? mgrOf() : null; return m ? m.n : null; }
+  return g.by;
 }
 function goalStatus(g) {
   const u = U(), hs = S.history.filter(h => h.season === S.season);
@@ -1017,14 +1028,44 @@ function goalStatus(g) {
   const reached = list => maj.some(h => list.includes(h.res));
   switch (g.id) {
     case 'card': return { done: u.card, prog: u.card ? 'erreicht' : 'offen' };
-    case 'rank': { const r = oom(u) > 0 ? rankOf(0) : null; return { done: r != null && r <= g.n, prog: r ? 'aktuell #' + r : 'noch ohne Ranking' }; }
+    case 'rank': { const r = oom(u) > 0 ? rankOf(0) : null; return { done: r != null && r <= g.n, prog: r ? 'aktuell #' + r : 'noch ohne Ranking', bar: r ? clamp(g.n / r, 0, 1) : 0, end: true }; }
     case 'majorqf': return { done: reached(['Viertelfinale', 'Halbfinale', 'Finalist', 'Sieger']), prog: maj.length ? 'bestes: ' + (maj.map(h => h.res).sort()[0]) : 'noch kein Major' };
     case 'majorsf': return { done: reached(['Halbfinale', 'Finalist', 'Sieger']), prog: maj.length ? maj.length + ' Majors gespielt' : 'noch kein Major' };
-    case 'wins': return { done: u.sw >= g.n, prog: `${u.sw}/${g.n}` };
+    case 'wins': return { done: u.sw >= g.n, prog: `${u.sw}/${g.n}`, bar: u.sw / g.n };
     case 'title': { const n = S.titles.filter(t => t.season === S.season).length; return { done: n > 0, prog: n ? n + ' Titel' : 'noch kein Titel' }; }
     case 'wc': return { done: hs.some(h => h.type === 'wc'), prog: hs.some(h => h.type === 'wc') ? 'dabei' : 'offen' };
+    case 'tv': { const n = hs.filter(h => isTv(h.type)).length; return { done: n >= g.n, prog: `${Math.min(n, g.n)}/${g.n}`, bar: n / g.n }; }
   }
   return { done: false, prog: '' };
+}
+// Zwischendurch: erreichte Ziele melden (Prämie gibt es zum Saisonende)
+function goalsCheck() {
+  if (!S.goals || S.goals.season !== S.season) return;
+  for (const g of S.goals.list) {
+    if (g.hit) continue;
+    const st = goalStatus(g); if (st.end || !st.done) continue;
+    g.hit = true;
+    const by = goalBy(g);
+    addNews(`Saisonziel erreicht: ${g.t}${by ? ' – ' + by + ' ist zufrieden' : ''}. Prämie ${money(g.reward)} zum Saisonende.`, 'good');
+  }
+}
+// Saisonende: Prämien, Folgen bei verfehlten Zielen, Brief vom Sponsor
+function goalsSeasonEnd(summary) {
+  const list = summary.goals || []; if (!list.length) return;
+  const sp = activeSponsor('main');
+  for (const g of list) {
+    if (g.done) { book(`Saisonziel: ${g.t}`, g.reward); if (sp && g.sp) S.sponsorMood = (S.sponsorMood || 0) + 1; }
+    else if (sp && g.sp) { S.sponsorMood = (S.sponsorMood || 0) - 2; if (typeof popAdd === 'function') popAdd(-0.8); }
+  }
+  const mine = sp ? list.filter(g => g.sp) : [];
+  if (mine.length) {
+    const ok = mine.filter(g => g.done).length, first = U().name.split(' ')[0];
+    const body = ok === mine.length ? `Hallo ${first},\n\nalle unsere Ziele für die Saison sind erreicht – großartig! Die Prämien sind überwiesen.\n\nWir freuen uns auf das nächste Jahr.\n${sp.name}`
+      : ok ? `Hallo ${first},\n\n${ok} von ${mine.length} unserer Saisonziele hast du erreicht. Die Prämien dafür sind überwiesen – beim Rest erwarten wir nächstes Jahr mehr.\n\n${sp.name}`
+      : `Hallo ${first},\n\nehrlich gesagt sind wir enttäuscht: Keines unserer Saisonziele wurde erreicht. Wir halten an der Partnerschaft fest, aber das muss sich ändern.\n\n${sp.name}`;
+    addMail({ type: 'info', from: sp.name, subject: `Saisonbilanz ${summary.year}`, body });
+    if (typeof sponsorMoodCheck === 'function') sponsorMoodCheck(null);
+  }
 }
 
 /* ---------------- Saisonende ---------------- */
@@ -1050,8 +1091,8 @@ function endSeason(silent = false) {
   if (review) { review.awards = S.awards[0]; summary.review = review; }
   // Saisonziele auswerten
   if (!silent && S.goals && S.goals.season === S.season) {
-    summary.goals = S.goals.list.map(g => ({ ...g, done: goalStatus(g).done }));
-    summary.goals.filter(g => g.done).forEach(g => book(`Saisonziel: ${g.t}`, g.reward));
+    summary.goals = S.goals.list.map(g => ({ ...g, by: goalBy(g), sp: g.by === 'sp', done: goalStatus(g).done }));
+    goalsSeasonEnd(summary);
   }
   const top64 = new Set(ranking().filter(p => p.card || p.user).slice(0, 64).map(p => p.id));
   for (const p of activePlayers()) {
@@ -1074,6 +1115,7 @@ function endSeason(silent = false) {
   if (!silent && typeof talentSeasonEnd === 'function') talentSeasonEnd(summary);
   for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.dt = 0; p.ws = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
   for (const p of activePlayers()) {
+    const atB = !p.user && typeof playerAttrs === 'function' ? playerAttrs(p) : null;
     p.age++;
     if (p.user) continue;
     let d;
@@ -1083,6 +1125,7 @@ function endSeason(silent = false) {
     else if (p.age < 40) d = R.normal(-0.7, 1.1);
     else d = R.normal(-1.4, 1.2);
     p.avg = +clamp(p.avg + d, 50, 106).toFixed(1);
+    if (typeof attrsDevelop === 'function') attrsDevelop(p, atB);
     const retireChance = p.age >= 38 ? (p.age - 37) * 0.06 * (p.avg >= 88 ? 0.3 : 1) : (!p.card && p.age > 30 && p.avg < 70 ? 0.12 : 0);
     if (R.chance(retireChance)) {
       p.retired = true; p.card = false;
@@ -1300,6 +1343,7 @@ const ACHIEVEMENTS = [
 ];
 let newAchievements = [];
 function checkAchievements() {
+  if (typeof goalsCheck === 'function') try { goalsCheck(); } catch (e) { }
   for (const a of ACHIEVEMENTS) {
     if (S.achievements[a.id]) continue;
     try {

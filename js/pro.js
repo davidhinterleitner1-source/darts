@@ -28,6 +28,14 @@ function formLabel(f = pro().form) {
   if (P.crisis) return 'Formkrise';
   return f >= 6 ? 'Topform' : f >= 2.5 ? 'Gute Form' : f > -2.5 ? 'Normale Form' : f > -6 ? 'Formtief' : 'Absolutes Formtief';
 }
+function freshMalus(x) { return Math.max(0, 55 - x) / 55 * 0.035; }
+// Kurzinfo für Turnierkarten: Frische und was sie kostet
+function freshNoteHTML(play) {
+  const P = S && S.pro; if (!P || S.ended) return '';
+  const m = freshMalus(P.fresh), lo = P.fresh < 35;
+  if (!m && !play) return '';
+  return `<div class="freshnote ${lo ? 'bad' : m ? 'warn' : ''}"><i class="fbar sm"><em style="width:${P.fresh}%"></em></i><span><b>Frische ${Math.round(P.fresh)} %</b> · ${m ? `${freshLabel(P.fresh)}: Gegner ca. ${f1(m * 100).replace('.', ',')} % stärker${lo ? ', erhöhtes Verletzungsrisiko' : ''}` : freshLabel(P.fresh)}</span></div>`;
+}
 function freshLabel(x) { return x >= 75 ? 'Ausgeruht' : x >= 50 ? 'Frisch' : x >= 30 ? 'Müde' : 'Erschöpft'; }
 
 /* ---------------- Ausrüstung ---------------- */
@@ -180,7 +188,7 @@ function proEdge() {
   const P = S && S.pro; if (!P || S.ended) return 1;
   let f = 1 - P.form * 0.005 - eq('edge', 0);
   if (P.inj && wkNow() < (P.inj.hurt || 0)) f += 0.025;
-  if (P.fresh < 25) f += 0.015;
+  f += freshMalus(P.fresh); // müde: Gegner spielen gegen dich stärker (ab unter 55 % spürbar)
   return +clamp(f, 0.9, 1.1).toFixed(4);
 }
 function edgeText() {
