@@ -1129,6 +1129,8 @@ function endSeason(silent = false) {
     else if (p.age < 34) d = R.normal(0, 1.1);
     else if (p.age < 40) d = R.normal(-0.7, 1.1);
     else d = R.normal(-1.4, 1.2);
+    // Weltklasse wird nicht endlos besser: Zuwachs flacht oberhalb von Ø 88 ab, ab Ø 103 ist Schluss
+    if (d > 0 && p.avg > 88) d *= clamp((103 - p.avg) / 15, 0, 1);
     p.avg = +clamp(p.avg + d, 50, 106).toFixed(1);
     if (typeof attrsDevelop === 'function') attrsDevelop(p, atB);
     const retireChance = p.age >= 38 ? (p.age - 37) * 0.06 * (p.avg >= 88 ? 0.3 : 1) : (!p.card && p.age > 30 && p.avg < 70 ? 0.12 : 0);

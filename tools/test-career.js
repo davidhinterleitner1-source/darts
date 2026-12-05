@@ -80,7 +80,7 @@ const playSeason = `(() => {
       advanceTour(T); autoAdvance(T); if (T.done) finishTour(T, false);
     }
   }
-  const line = 'Saison ' + seasonYear() + ': Rang ' + (rankOf(0) || '–') + ', Titel ' + S.titles.filter(t => t.season === S.season).length + ', Spielstand ' + Math.round(JSON.stringify(S).length / 1024) + ' KB';
+  const line = 'Saison ' + seasonYear() + ': Rang ' + (rankOf(0) || '–') + ', Titel ' + S.titles.filter(t => t.season === S.season).length + ', Top-10 Ø ' + (ranking().filter(p => !p.user).slice(0, 10).reduce((a, p) => a + p.avg, 0) / 10).toFixed(1) + ', bester Ø ' + Math.max(...S.players.filter(p => !p.retired && !p.user).map(p => p.avg)).toFixed(1) + ', Spielstand ' + Math.round(JSON.stringify(S).length / 1024) + ' KB';
   endSeason();
   try { talentsHTML(); const t = talentList(1)[0]; if (t) talentHistHTML(t); } catch (x) { errs.push('Talente: ' + x.stack.slice(0, 300)); }
   return line;
@@ -88,6 +88,12 @@ const playSeason = `(() => {
 for (let s = 0; s < SEASONS; s++) {
   try { console.log(run(playSeason)); } catch (e) { errors.push('Saison ' + (s + 1) + ': ' + e.stack.slice(0, 400)); break; }
 }
+
+// ---------- Keine Average-Inflation ----------
+try {
+  const top = run(`ranking().filter(p => !p.user).slice(0, 10).reduce((a, p) => a + p.avg, 0) / 10`);
+  check(top < 100.5, 'Gegner werden zu stark: Top-10-Average ' + top.toFixed(1));
+} catch (e) { errors.push('Inflation: ' + e.message); }
 
 // ---------- Spielerwerte (1–20) ----------
 try {
