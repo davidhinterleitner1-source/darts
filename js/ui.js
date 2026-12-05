@@ -533,7 +533,7 @@ function nextEventCard() {
   const fin = fmtText(roundFmt(ev.type, rounds, rounds, true)).replace('First to ', 'FT ');
   let action;
   if (el !== 'no' && typeof proRest === 'function' && proRest(ev)) action = `<p class="meta">Hier hast du eine Pause eingeplant.</p><div class="row"><button class="btn primary lg" onclick="simUntilMine()">Pause einlegen</button><button class="btn" style="flex:.6" onclick="enterEvent()">Doch antreten</button></div>`;
-  else if (el === 'yes') action = `<div class="row"><button class="btn primary lg" onclick="enterEvent()">Antreten</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
+  else if (el === 'yes') action = (isW && typeof wcupPartnerHTML === 'function' ? wcupPartnerHTML() : '') + `<div class="row"><button class="btn primary lg" onclick="enterEvent()">Antreten</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
   else if (el === 'qual') action = `<p class="meta">Nicht gesetzt – du musst durch die Qualifikation (1 Match).</p>
       <div class="row"><button class="btn primary lg" onclick="enterEvent()">Qualifikation</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
   else action = `<p class="meta">${notEligibleText(ev)}</p>
@@ -678,9 +678,10 @@ function hubCalendar() {
 /* ================= Tabellen ================= */
 function hubRankings() {
   const sub = SUBTAB.rank;
-  const tabs = [['oom', 'Welt'], ['pl', 'Liga'], ['best', 'Bestenliste'], ['hof', 'Ehrentafel'], ['pc', 'Players'], ['et', 'Euro Tour'], ['ws', 'Global S.'], ['dt', 'Development'], ['ct', 'Challenge']];
+  const tabs = [['oom', 'Welt'], ['tal', 'Talente'], ['pl', 'Liga'], ['best', 'Bestenliste'], ['hof', 'Ehrentafel'], ['pc', 'Players'], ['et', 'Euro Tour'], ['ws', 'Global S.'], ['dt', 'Development'], ['ct', 'Challenge']];
   const seg = tabs.map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.rank='${k}';renderHub()">${t}</button>`).join('');
   if (sub === 'best') return `<div class="seg">${seg}</div>${leadersHTML()}`;
+  if (sub === 'tal') return `<div class="seg">${seg}</div>${typeof talentsHTML === 'function' ? talentsHTML() : ''}`;
   if (sub === 'hof') return `<div class="seg">${seg}</div>${honoursHTML()}`;
   if (sub === 'pl') return `<div class="seg">${seg}</div>${S.pl && S.pl.season === S.season ? plTableHTML(false) : '<p class="hint">Die Elite League startet in KW 6. Dabei sind die Top 8 der Weltrangliste.</p>'}`;
   let list, valFn, note;
@@ -770,6 +771,7 @@ function showProfile(id) {
     ${!p.user ? `<p class="hint">Nervenstärke: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
+    ${typeof talentHistHTML === 'function' ? talentHistHTML(p) : ''}
     ${p.titleList && p.titleList.length ? `<div class="sec">Titel</div><div class="list">${p.titleList.slice(0, 8).map(t => `<div class="li"><div class="kw">${t.y}</div><div class="nmc"><b>${esc(t.n)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>` : ''}
     ${!p.user ? `<div class="sec">Duelle mit dir · ${h ? h.w + ':' + h.l : '0:0'}</div>${log.length ? `<div class="list">${log.map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${esc(x.e)}</b><small>Dein Ø ${f1(x.a)}</small></div><div class="val ${x.w ? 'green' : 'redt'}">${esc(x.s)}</div></div>`).join('')}</div>` : '<p class="hint">Noch kein Duell.</p>'}` : ''}
     <div class="row" style="margin-top:14px"><button class="btn" onclick="editPlayer(${id})">${ic('edit', 18)} Bearbeiten</button><button class="btn" onclick="closeModal()">Schließen</button></div>`);

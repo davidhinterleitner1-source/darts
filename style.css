@@ -1139,3 +1139,14 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .brandbtn { margin-top: 12px; }
 .brandbtn.hl { border-color: var(--gold); }
 .show-li .row .btn { flex: none; }
+
+/* ---------- Kleinere Extras ---------- */
+.wc-partner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+.wc-partner span { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--mut); width: 100%; }
+.wc-partner small { color: var(--mut); flex: 1; }
+.tal-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.tal-tags .tag { font-size: 9px; padding: 2px 5px; }
+small.inl { display: inline !important; color: var(--mut); font-weight: 400; }
+.ritual { width: 100%; margin-bottom: 10px; text-align: left; }
+.ritual .chips { margin: 6px 0; flex-wrap: wrap; overflow: visible; }
+.ritual small { display: block; color: var(--mut); font-size: 12px; line-height: 1.35; }

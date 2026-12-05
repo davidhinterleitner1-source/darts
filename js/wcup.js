@@ -15,6 +15,7 @@ function wcupTeams(withUser) {
     arr.sort((a, b) => oom(b) - oom(a) || b.avg - a.avg);
     teams.push({ c, p: [arr[0].id, arr[1].id] });
   }
+  if (withUser && typeof wcupPartnerOverride === 'function') wcupPartnerOverride(teams);
   const str = t => oom(P(t.p[0])) + oom(P(t.p[1])) + (P(t.p[0]).avg + P(t.p[1]).avg) * 10;
   return teams.sort((a, b) => str(b) - str(a)).slice(0, 32);
 }
@@ -187,6 +188,7 @@ function startWcupMatch() {
   let players;
   if (kind === 'd') {
     const partner = botOf(mine.find(id => id !== 0));
+    if (typeof wcupChemistry === 'function') partner.avg = +(partner.avg * wcupChemistry(partner.id)).toFixed(1);
     players = [
       { name: teamName(T, myTeam), country: T.teams[myTeam].c, team: [me, partner], walkonKey: me.walkonKey, walkonStart: me.walkonStart },
       { name: teamName(T, oppTeam), country: T.teams[oppTeam].c, team: theirs.map(botOf), bot: true },

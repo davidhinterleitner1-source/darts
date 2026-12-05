@@ -53,7 +53,7 @@ function storyAfterMatch(M, kind, oppId) {
   const lastRes = S.mlog.slice(-12).reverse();
   let streak = 0; for (const x of lastRes) { if (x.w) streak++; else break; }
   if (won && (streak === 5 || streak === 10)) addNews(`Serie: ${streak} Siege in Folge – die Darts-Welt schaut auf dich.`, 'good');
-  if (oppId != null && !(M.p[0] && M.p[0].team)) rivalUpdate(M, oppId, won, entry);
+  if (oppId != null && !(M.p[0] && M.p[0].team)) { rivalUpdate(M, oppId, won, entry); if (typeof talentRival === 'function') talentRival(oppId, won); }
   // Motivation aus Interviews ist verbraucht
   if (S.motive) { delete S.motive.next; if (S.motive[oppId] && S.motive[oppId].once) delete S.motive[oppId]; }
 }

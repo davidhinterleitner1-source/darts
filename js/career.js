@@ -1068,6 +1068,7 @@ function endSeason(silent = false) {
   }
   if (!silent && typeof pathSummaryEvents === 'function') pathSummaryEvents(summary);
   if (!silent && typeof brandSeasonEnd === 'function') brandSeasonEnd(summary);
+  if (!silent && typeof talentSeasonEnd === 'function') talentSeasonEnd(summary);
   for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.dt = 0; p.ws = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
   for (const p of activePlayers()) {
     p.age++;

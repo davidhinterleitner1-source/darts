@@ -89,6 +89,7 @@ function beginMatch(players, fmt, ctx) {
   if (activeMatchAny()) { toast('Es läuft bereits ein Match'); return resumeMatch(APP.activeMatch ? 'app' : 'career'); }
   if (typeof tvWalkon === 'function') tvWalkon(players, ctx);
   showWalkon(players, ctx, starter => {
+    if (typeof ritualApply === 'function') ritualApply(players, ctx);
     const M = newMatch(players, fmt, starter, ctx.start || 501);
     AM = { M, ctx, undo: [], dIn: [] };
     persist();
@@ -126,6 +127,7 @@ function showWalkon(players, ctx, cb) {
     ${ctx.story ? `<div class="wo-story">${esc(ctx.story)}</div>` : ''}
     ${stage}
     <div class="actions">
+      ${typeof ritualHTML === 'function' ? ritualHTML(ctx) : ''}
       <div class="small mut">${players.length === 2 ? 'Ausbullen – wer beginnt das erste Leg?' : 'Wer beginnt?'}</div>
       <div class="${players.length === 2 ? 'row' : players.length > 4 ? 'col many' : 'col'}">${btns}</div>
       <button class="btn" data-s="r">Zufall</button>

@@ -60,6 +60,9 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 **Karriere (eigener Modus, 3 Speicherplätze)**
 - **Karriere-Wege**: ganz unten in der Kneipenliga mit Amateur Opens starten (Top 2 der Amateur-Rangliste oder ein Open-Sieg führen zur Q-School), klassisch über die Q-School oder direkt mit Tour Card
 - **Szenarien** mit fester Startlage und Ziel: Tourkarte retten (Herbst, knapp außerhalb der Top 64), Comeback mit 40, Titelverteidiger als Weltmeister, Wunderkind mit 17
+- **Nations Cup**: Partner aus den besten Spielern deines Landes selbst wählen (ein Rivale an deiner Seite drückt auf den Teamgeist)
+- **Talente-Radar** (Tabellen → Talente): die größten Talente mit ihrem Weg durch die Weltrangliste, jedes Jahr ein neues Wunderkind, Senkrechtstarter in den News, Werdegang im Spielerprofil – junge Spieler, die dich schlagen oder überholen, werden schnell zu Rivalen
+- **Rituale vor dem Match** beim Walk-on: Einwerfen, Walk-on feiern oder Fokus-Routine – mit kleinem Einfluss auf Gegner und Nerven, Gewohnheit verstärkt die Wirkung
 - **Hardcore-Modus**: nur eine Korrektur pro Leg, kein Laden alter Spielstände, Aufgeben zählt als Niederlage
 - **Nach dem Karriereende** weiter als TV-Experte (Sieger tippen, Gagen, Ansehen) oder als Trainer eines Talents (Trainingsschwerpunkt, Trainingsmatches, 10 % vom Preisgeld, Meilensteine bis zum WM-Titel)
 - Karriere-Erstellung mit Geburtsdatum, Wurfarm, Nation (mit Flagge), Walk-on-Song als Audiodatei (MP3 u. a., inkl. Startzeit) und CPU-Schwierigkeit in Average-Stufen (Beginner 30–40 bis Weltklasse 90–100, Realistisch, Dynamisch)
@@ -118,6 +121,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/tv.js` – TV-Feeling: Kommentator, Publikum, andere Boards, Darts-Kurier, Rekordbuch
 - `js/paths.js` – Karriere-Wege: Amateur-Start, Szenarien, Hardcore-Modus, TV-Experte und Trainer nach dem Karriereende
 - `js/brand.js` – Eigene Marke: Manager, Showkämpfe, Merch, Signature-Darts, Akademie
+- `js/extras.js` – Nations-Cup-Partner, Talente-Radar mit Werdegang und Wunderkindern, Rituale vor dem Match
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons
