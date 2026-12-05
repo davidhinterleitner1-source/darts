@@ -1755,3 +1755,40 @@ html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 
 .rkrow .nmc b .fl, .talrow .nmc b .fl { flex: none; margin-right: 4px; }
 .nmt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rkrow .nmc b .ovr, .rkrow .nmc b .flame, .talrow .nmc b .ovr, .talrow .nmc b .flame { flex: none; }
+
+/* ---------- Welt: Ranglisten-Verlauf, Gala, Hall of Fame, Herausforderungen ---------- */
+.rcard { padding: 10px 10px 8px; }
+.rchart { display: block; width: 100%; height: auto; }
+.rc-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.rc-y, .rc-x { fill: var(--mut); font-size: 9px; font-family: inherit; }
+.rc-y { text-anchor: end; } .rc-x { text-anchor: middle; }
+.rc-line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.rc-area { fill: var(--accent); opacity: .12; }
+.rc-best { fill: var(--gold); stroke: var(--bg); stroke-width: 2; }
+.rc-now { fill: #fff; stroke: var(--accent); stroke-width: 2; }
+.rc-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--mut); margin-top: 6px; }
+.rc-legend b { color: var(--txt); }
+.rc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.rc-dot.best { background: var(--gold); } .rc-dot.now { background: #fff; box-shadow: 0 0 0 2px var(--accent) inset; }
+.gala { min-height: 100%; display: flex; flex-direction: column; padding: 22px 16px calc(22px + env(safe-area-inset-bottom)); background: radial-gradient(ellipse at 50% 0, rgba(214,166,52,.22), transparent 60%); }
+.gala-top { display: flex; justify-content: space-between; align-items: center; }
+.gala-top .kicker { color: var(--gold); margin: 0; }
+.gala-n { font-size: 12px; color: var(--mut); font-weight: 700; }
+.gala-cat { font-size: 26px; margin: 18px 0 4px; line-height: 1.15; }
+.gala-sub { color: var(--mut); margin: 0 0 16px; }
+.gnoms { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+.gnom { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 14px 8px 12px; border-radius: 10px; background: var(--surf2); border: 1px solid var(--line); transition: opacity .4s, transform .4s, border-color .4s; }
+.gnom b { font-size: 13px; line-height: 1.2; word-break: break-word; }
+.gnom small { font-size: 11px; color: var(--mut); }
+.gnom.me { border-color: var(--accent); }
+.gnom.win { border-color: var(--gold); background: linear-gradient(180deg, rgba(214,166,52,.2), var(--surf2)); transform: scale(1.04); animation: gwin .6s ease-out; }
+.gnom.lose { opacity: .4; }
+.gnom.drum { animation: gdrum .35s ease-in-out infinite alternate; }
+.gtro { position: absolute; top: -10px; right: -6px; }
+@keyframes gdrum { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes gwin { 0% { transform: scale(.9); } 60% { transform: scale(1.1); } 100% { transform: scale(1.04); } }
+.gala-act { margin-top: auto; padding-top: 22px; display: grid; gap: 8px; }
+.hofl .val small.hof-u { display: block; font-size: 10px; color: var(--mut); font-weight: 600; }
+.chal .nmc { flex: 1; min-width: 0; }
+.chal .nmc b { display: block; font-size: 14px; white-space: normal; overflow: visible; line-height: 1.25; }
+.chal .nmc small { color: var(--mut); font-size: 12px; }

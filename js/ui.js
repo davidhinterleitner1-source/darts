@@ -484,7 +484,7 @@ function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
   let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h += nextEventCard() + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML());
+  h += nextEventCard() + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML()) + (typeof chalHTML === 'function' && !S.post ? chalHTML() : '');
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
   const lastM = S.avgHistory.slice(-10);
   const u = U();
@@ -655,6 +655,10 @@ function fmtStep(k, d) {
 }
 function doEndSeason() {
   const sum = endSeason(false);
+  if (typeof galaStart === 'function' && galaStart(sum)) return;
+  showSeasonReview(sum);
+}
+function showSeasonReview(sum) {
   show(`<div class="page review"><div class="pagehead"><div class="t"><span class="kicker">Saisonrückblick</span><h1>${sum.year}</h1></div></div>
     ${reviewHTML(sum.review, sum)}
     ${sum.events.length ? `<div class="sec">Tour Card</div>${sum.events.map(e => `<p class="hint">${esc(e)}</p>`).join('')}` : ''}
@@ -821,6 +825,7 @@ function honoursHTML() {
       <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${p.titles} Titel${p.retired ? ' · zurückgetreten' : ''}</small></div>
       <div class="val">${p.majors}<i class="vbar"><i style="width:${Math.max(3, Math.round(p.majors / mx * 100))}%"></i></i></div></div>`).join('')}</div>`;
   }
+  if (typeof hallOfFameHTML === 'function') h += hallOfFameHTML();
   return h || '<p class="hint">Die Ehrentafel füllt sich mit den ersten großen Turnieren.</p>';
 }
 // Elite League: Tabelle mit Abend-Fortschritt, Play-off-Linie und Punktebalken
@@ -862,12 +867,14 @@ function showProfile(id) {
       <div><b>${p.s180 || 0}</b><span>180er ${seasonYear()}</span></div><div><b>${p.s180c || 0}</b><span>180er gesamt</span></div>
       <div><b>${p.hiCo || '–'}</b><span>High Finish</span></div><div><b>${p.nineC || 0}</b><span>Neun-Darter</span></div></div>
     ${typeof attrsHTML === 'function' ? attrsHTML(p) : ''}
-    ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
+    ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${typeof freshOfBot === 'function' && !p.retired ? ' · Frische ' + freshOfBot(p) + ' %' : ''}${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
+    ${typeof rankHistoryHTML === 'function' ? rankHistoryHTML(p) : ''}
     ${typeof talentHistHTML === 'function' ? talentHistHTML(p) : ''}
     ${p.titleList && p.titleList.length ? `<div class="sec">Titel</div><div class="list">${p.titleList.slice(0, 8).map(t => `<div class="li"><div class="kw">${t.y}</div><div class="nmc"><b>${esc(t.n)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>` : ''}
     ${!p.user ? `<div class="sec">Duelle mit dir · ${h ? h.w + ':' + h.l : '0:0'}</div>${log.length ? `<div class="list">${log.map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${esc(x.e)}</b><small>${x.sim ? 'simuliert' : 'Dein Ø ' + f1(x.a)}</small></div><div class="val ${x.w ? 'green' : 'redt'}">${esc(x.s)}</div></div>`).join('')}</div>` : '<p class="hint">Noch kein Duell.</p>'}` : ''}
+    ${!p.user && !p.retired && typeof friendlyDialog === 'function' && !S.ended ? `<button class="btn block" style="margin-top:14px" onclick="closeModal();friendlyDialog(${id})">${ic('play', 16)} Freundschaftsspiel gegen ${esc(p.name.split(' ').slice(-1)[0])}${S.friendly && S.friendly[id] ? ` · ${S.friendly[id].w}:${S.friendly[id].l}` : ''}</button>` : ''}
     <div class="row" style="margin-top:14px"><button class="btn" onclick="editPlayer(${id})">${ic('edit', 18)} Bearbeiten</button><button class="btn" onclick="closeModal()">Schließen</button></div>`);
 }
 

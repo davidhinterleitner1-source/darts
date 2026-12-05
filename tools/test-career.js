@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'storage'];
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'world', 'storage'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -104,6 +104,18 @@ try {
   console.log('Spielerwerte: ' + dev);
   if (SEASONS >= 1 && !/^[1-9]/.test(dev)) fails.push('Keine Werte-Entwicklung nach Saisonende');
 } catch (e) { errors.push('Spielerwerte: ' + e.message); }
+
+// ---------- Welt: Verlauf, Gala, Müdigkeit, Hall of Fame, Herausforderungen ----------
+try {
+  const w = run(`(() => { const L = S.players.filter(p => !p.user && !p.retired);
+    const withHist = L.filter(p => (p.hist || []).length).length; rankHistoryHTML(U()); for (const p of L.slice(0, 40)) rankHistoryHTML(p);
+    const nom = S.awards[0] && S.awards[0].nom; if (!nom) throw new Error('Keine Gala-Nominierten');
+    const tired = L.filter(p => fatOf(p) > 0).length; for (const p of L.slice(0, 40)) { const f = fatFactor(p); if (!(f > 0.85 && f <= 1)) throw new Error('fatFactor ' + f); freshOfBot(p); }
+    const hof = (S.hof || []).length; hallOfFameHTML();
+    const C = chalWeek(); chalHTML(); if (!C || !C.list.length) throw new Error('Keine Herausforderungen');
+    return withHist + ' Spieler mit Verlauf, ' + Object.keys(nom).length + ' Gala-Kategorien, ' + tired + ' müde, ' + hof + ' in der Hall of Fame (' + S.players.filter(p => p.retired && !p.user).length + ' zurückgetreten, ' + S.players.filter(p => p.retired && hofWorthy(p)).length + ' würdig), ' + C.list.length + ' Herausforderungen'; })()`);
+  console.log('Welt: ' + w);
+} catch (e) { errors.push('Welt: ' + e.message); }
 
 // ---------- Verkleinern darf nichts Wichtiges ändern ----------
 try {

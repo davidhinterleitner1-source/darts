@@ -40,6 +40,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Spielerwerte (1–20)**: Scoring, Doppel, Mentalität, Konstanz und Erfahrung plus Gesamtwert im Spielerprofil und als Werte-Duell beim Walk-on vor jedem Karriere-Match – sie steuern direkt die Simulation (Average, Doppelquote, Nerven unter Druck, Formschwankung). Im Spieler-Editor einstellbar; eine private Kaderdatei kann sie mit `werte: {doppel, mentalitaet, konstanz}` vorgeben
 - **Matches simulieren**: eigene Karriere-Matches einzeln oder das ganze Turnier simulieren – mit deinem echten Form-Average und deiner Doppelquote gegen die Werte des Gegners. Ergebnis, Preisgeld und Rangliste zählen normal, deine Wurfstatistik (Average, Checkout, 180er) bleibt unberührt
 - **Lebendige Spielerwelt**: Werte entwickeln sich jede Saison (Junge werden konstanter, Titelgewinner nervenstärker, Ältere verlieren an den Doppeln; ▲▼ im Profil), Gesamtwert und Form-Flamme in allen Ranglisten, Gegner-Analyse mit Siegchance und Tipps vor jedem Match, Live-Ticker beim Simulieren, Saisonziele von Sponsor und Manager mit Fortschritt und Folgen, Müdigkeit wirkt schrittweise und wird am Turnier angezeigt
+- **Mehr Welt drumherum**: Freundschaftsspiel gegen jeden Profi (zählt nicht für die Karriere, eigene Bilanz im Profil), Ranglisten-Verlauf als Kurve im Profil, Darts-Gala am Saisonende mit Nominierten und Umschlag, Top-Spieler lassen kleine Turniere aus und werden müde, Hall of Fame für zurückgetretene Legenden, wöchentliche Herausforderungen mit Prämie
 - **Match-Komfort**: frühere Aufnahme antippen und korrigieren (spätere Aufnahmen werden wieder eingetragen), Schnellwahl lernt deine häufigsten Scores, Hinweis ohne Finish („119 werfen, 40 Rest“), Leg-Übersicht und **Revanche** am Matchende, Tastatur: Esc = Menü, Z = Zurück
 - **Design „Arena“**: dunkles Bühnenlicht, schwebende Navigation, große Tasten; passt auch auf kleine Handys (iPhone SE) ohne Verrutschen oder Scrollen im Match
 - **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil
@@ -133,6 +134,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/brand.js` – Eigene Marke: Manager, Showkämpfe, Merch, Signature-Darts, Akademie
 - `js/extras.js` – Nations-Cup-Partner, Talente-Radar mit Werdegang und Wunderkindern, Rituale vor dem Match
 - `js/attrs.js` – Spielerwerte (Scoring, Doppel, Mentalität, Konstanz, Erfahrung), Anzeige im Profil und Editor
+- `js/world.js` – Freundschaftsspiel, Ranglisten-Verlauf, Gala, Turnierplanung der Gegner, Hall of Fame, Herausforderungen
 - `js/board.js` – Dartboard-Anzeige: zeigt, wo die Pfeile stecken (bei Score-Eingabe geschätzt)
 - `js/storage.js` – Spielstände klein halten, Speicheranzeige, Notfall-Speichern
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich

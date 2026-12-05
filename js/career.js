@@ -441,7 +441,7 @@ function fieldFor(ev, withUser) {
       break;
     }
     case 'ct': f = non.slice(0, 64); break;
-    case 'pc': f = cards.slice(0, 128); break;
+    case 'pc': f = (typeof restFilter === 'function' ? restFilter(cards, ev) : cards).slice(0, 128); break;
     case 'dt': f = ps.filter(p => p.age <= 23).sort((a, b) => (b.dt || 0) - (a.dt || 0) || byOom(a, b)).slice(0, 64); break;
     case 'ws': {
       const stars = [...new Set(cards.slice(0, 6).concat(plPlayers().map(P).filter(p => withUser || !p.user)))].slice(0, 8);
@@ -475,8 +475,9 @@ function fieldFor(ev, withUser) {
       break;
     }
     case 'et': {
-      const seeds = cards.slice(0, 16);
-      const quals = R.shuffle(cards.slice(16).filter(p => !p.user)).slice(0, 32);
+      const avail = typeof restFilter === 'function' ? restFilter(cards, ev) : cards;
+      const seeds = avail.slice(0, 16);
+      const quals = R.shuffle(avail.slice(16).filter(p => !p.user)).slice(0, 32);
       f = seeds.concat(quals);
       break;
     }
@@ -628,7 +629,7 @@ function createTour(evIdx, field, slots) {
   playRound(T);
   return T;
 }
-function aiSkill(p) { return makeSkill(p.avg * (1 + R.normal(0, typeof konSd === 'function' ? konSd(p) : 0.03)), p.dbl); }
+function aiSkill(p) { return makeSkill(p.avg * (typeof fatFactor === 'function' ? fatFactor(p) : 1) * (1 + R.normal(0, typeof konSd === 'function' ? konSd(p) : 0.03)), p.dbl); }
 // Nervenstärke: Mentalität + Erfahrung (Majors, Titel, Jahre auf der Tour)
 function clutchOf(p) { return p ? clamp((p.clutch || 0) + (typeof expOf === 'function' ? expOf(p) : Math.min(0.3, (p.majors || 0) * 0.06)), -1, 1) : 0; }
 // Grund-Druck eines Matches: große Bühne + späte Runde
@@ -881,7 +882,9 @@ function finishTour(T, silent) {
     const r = id === T.winner ? null : T.elim[id];
     p.recent.unshift({ e: ev.name, r: roundShort(T.rounds, r, id === T.winner), t: T.type });
     if (p.recent.length > 8) p.recent.length = 8;
+    if (typeof fatAdd === 'function') fatAdd(p, ev, T.type);
   }
+  if (!silent && typeof restNews === 'function') restNews(T, all);
   const W = P(T.winner);
   if (T.type !== 'pl') {
     W.titles++;
@@ -1087,6 +1090,7 @@ function endSeason(silent = false) {
   S.awards = S.awards || [];
   S.awards.unshift({ y: seasonYear(), poy: poy?.id, newc: newc?.id, avg: bavg?.id, avgV: bavg ? +proAvg(bavg).toFixed(2) : 0, m180: m180?.id, n180: m180?.s180 || 0 });
   if (S.awards.length > 30) S.awards.length = 30;
+  if (typeof galaNominees === 'function') S.awards[0].nom = galaNominees();
   summary.awards = S.awards[0];
   if (review) { review.awards = S.awards[0]; summary.review = review; }
   // Saisonziele auswerten
@@ -1113,6 +1117,7 @@ function endSeason(silent = false) {
   if (!silent && typeof pathSummaryEvents === 'function') pathSummaryEvents(summary);
   if (!silent && typeof brandSeasonEnd === 'function') brandSeasonEnd(summary);
   if (!silent && typeof talentSeasonEnd === 'function') talentSeasonEnd(summary);
+  if (typeof histSeasonEnd === 'function') histSeasonEnd();
   for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.dt = 0; p.ws = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
   for (const p of activePlayers()) {
     const atB = !p.user && typeof playerAttrs === 'function' ? playerAttrs(p) : null;
@@ -1128,7 +1133,8 @@ function endSeason(silent = false) {
     if (typeof attrsDevelop === 'function') attrsDevelop(p, atB);
     const retireChance = p.age >= 38 ? (p.age - 37) * 0.06 * (p.avg >= 88 ? 0.3 : 1) : (!p.card && p.age > 30 && p.avg < 70 ? 0.12 : 0);
     if (R.chance(retireChance)) {
-      p.retired = true; p.card = false;
+      p.retired = true; p.card = false; p.fat = 0;
+      if (typeof hofInduct === 'function') hofInduct(p, silent);
       if (typeof proRetireAI === 'function') proRetireAI(p);
       if (!silent && p.titles > 2) addNews(`${p.name} beendet mit ${p.age} Jahren seine Karriere (${p.titles} Titel).`, 'info');
     }
@@ -1300,6 +1306,7 @@ function recordUserMatch(M, kind, oppId) {
     if (log.length > 10) log.length = 10;
     if (won) (S.sponsors || []).forEach(c => c.winBonus && book(`Siegprämie ${c.name}`, c.winBonus));
   }
+  if (typeof chalAfterMatch === 'function') chalAfterMatch(M);
   if (typeof storyAfterMatch === 'function') storyAfterMatch(M, kind, oppId);
   if (typeof proAfterMatch === 'function') proAfterMatch(M, kind, oppId);
   // Karriere-Matches zählen auch für den Trainingsplan des eigenen Profils
