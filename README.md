@@ -41,6 +41,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Matches simulieren**: eigene Karriere-Matches einzeln oder das ganze Turnier simulieren – mit deinem echten Form-Average und deiner Doppelquote gegen die Werte des Gegners. Ergebnis, Preisgeld und Rangliste zählen normal, deine Wurfstatistik (Average, Checkout, 180er) bleibt unberührt
 - **Lebendige Spielerwelt**: Werte entwickeln sich jede Saison (Junge werden konstanter, Titelgewinner nervenstärker, Ältere verlieren an den Doppeln; ▲▼ im Profil), Gesamtwert und Form-Flamme in allen Ranglisten, Gegner-Analyse mit Siegchance und Tipps vor jedem Match, Live-Ticker beim Simulieren, Saisonziele von Sponsor und Manager mit Fortschritt und Folgen, Müdigkeit wirkt schrittweise und wird am Turnier angezeigt
 - **Mehr Welt drumherum**: Freundschaftsspiel gegen jeden Profi (zählt nicht für die Karriere, eigene Bilanz im Profil), Ranglisten-Verlauf als Kurve im Profil, Darts-Gala am Saisonende mit Nominierten und Umschlag, Top-Spieler lassen kleine Turniere aus und werden müde, Hall of Fame für zurückgetretene Legenden, wöchentliche Herausforderungen mit Prämie
+- **Studio-Caller**: fertig aufgenommene Ansagen (alle Scores 0–180, Restpunkte, Game shot, Game on …) statt der Gerätestimme – Englisch und Deutsch, offline speicherbar. Namen sagt weiterhin die Gerätestimme. Erzeugt mit `tools/make-calls.js` (siehe unten)
 - **Match-Komfort**: frühere Aufnahme antippen und korrigieren (spätere Aufnahmen werden wieder eingetragen), Schnellwahl lernt deine häufigsten Scores, Hinweis ohne Finish („119 werfen, 40 Rest“), Leg-Übersicht und **Revanche** am Matchende, Tastatur: Esc = Menü, Z = Zurück
 - **Design „Arena“**: dunkles Bühnenlicht, schwebende Navigation, große Tasten; passt auch auf kleine Handys (iPhone SE) ohne Verrutschen oder Scrollen im Match
 - **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil
@@ -135,9 +136,24 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/extras.js` – Nations-Cup-Partner, Talente-Radar mit Werdegang und Wunderkindern, Rituale vor dem Match
 - `js/attrs.js` – Spielerwerte (Scoring, Doppel, Mentalität, Konstanz, Erfahrung), Anzeige im Profil und Editor
 - `js/world.js` – Freundschaftsspiel, Ranglisten-Verlauf, Gala, Turnierplanung der Gegner, Hall of Fame, Herausforderungen
+- `js/calls.js` – Studio-Caller: Ansage-Liste und Abspielen der Aufnahmen
 - `js/board.js` – Dartboard-Anzeige: zeigt, wo die Pfeile stecken (bei Score-Eingabe geschätzt)
 - `js/storage.js` – Spielstände klein halten, Speicheranzeige, Notfall-Speichern
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons
 - `tools/test-career.js` – Selbsttest ohne Browser: spielt Saisons durch und prüft Marke, Extras und Speicher (`node tools/test-career.js 3`)
+
+
+## Studio-Caller erzeugen
+
+Die Ansagen entstehen einmalig mit ElevenLabs (KI-Stimme). Den API-Schlüssel trägst du nur in deinem Terminal ein, er wird nirgends gespeichert:
+
+```powershell
+$env:ELEVENLABS_API_KEY = "dein-schlüssel"
+node tools/make-calls.js en --voices          # verfügbare Stimmen anzeigen
+node tools/make-calls.js en --test            # 6 Proben zum Anhören
+node tools/make-calls.js all                  # alle Ansagen, Englisch und Deutsch
+```
+
+Pro Sprache sind es rund 360 Ansagen und etwa 8.000 Zeichen. Ein abgebrochener Lauf setzt beim nächsten Start fort. Bitte keine Stimme verwenden, die einen echten Caller nachahmt.

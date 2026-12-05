@@ -24,6 +24,11 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 function speak(t) {
   if (!setting('caller')) return;
   if (typeof callerClip === 'function' && callerClip(t)) return; // eigene Aufnahme
+  if (typeof studioCall === 'function' && studioCall(t)) return; // Studio-Caller (fertige Aufnahmen)
+  speakDevice(t);
+}
+// Gerätestimme (Text-zu-Sprache des Browsers)
+function speakDevice(t) {
   if (!('speechSynthesis' in window)) return;
   if (typeof callerText === 'function') t = callerText(t);
   const cv = typeof chooseVoice === 'function' ? chooseVoice() : null;

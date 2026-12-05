@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'world', 'storage'];
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'world', 'calls', 'storage'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -88,6 +88,15 @@ const playSeason = `(() => {
 for (let s = 0; s < SEASONS; s++) {
   try { console.log(run(playSeason)); } catch (e) { errors.push('Saison ' + (s + 1) + ': ' + e.stack.slice(0, 400)); break; }
 }
+
+// ---------- Studio-Caller: jede feste Ansage hat einen Clip ----------
+try {
+  const miss = run(`['Game on!', 'No score', 'One hundred and eighty!', 'Game shot, and the leg!', 'Game shot, and the set!', 'Game shot, and the match!', 'Game shot!',
+    'Both in the bull! Throw again.', 'You have won the bull.', 'Time!', 'Game over', 'Shanghai!', 'Halved', 'Killer!', '1 mark', '3 marks', '26', '140', 'Max, you require 32', 'Max, you require 170']
+    .filter(t => !callKey(t) || !CALL_SET[callKey(t)])`);
+  check(!miss.length, 'Ansagen ohne Clip: ' + miss.join(', '));
+  check(run(`callKey('Max, you require 169') === null && Object.keys(CALL_SET).length > 350`), 'Studio-Caller-Liste unvollständig');
+} catch (e) { errors.push('Studio-Caller: ' + e.message); }
 
 // ---------- Keine Average-Inflation ----------
 try {

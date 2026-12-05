@@ -4,3 +4,6 @@ rosters/private-*
 
 # Dateien nur für dein Handy (echte Namen) – nicht veröffentlichen
 Fuers-Handy/
+
+# Probe-Ansagen beim Erzeugen des Studio-Callers
+audio/calls/*/_probe/
