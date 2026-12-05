@@ -95,10 +95,18 @@ function beginMatch(players, fmt, ctx) {
     enterMatch();
   });
 }
+// Anzeige einer Seite: Länderteam = Flagge, lokales Team = zwei Avatare, sonst Avatar
+function sideBadge(p, size, cls = '') {
+  if (!p.team) return avatar(p, size, cls);
+  if (p.country) return `<span class="fl ${size >= 60 ? 'wo-flag' : size >= 30 ? 'big' : ''}">${flagOf(p.country)}</span>`;
+  const s = Math.round(size * 0.72);
+  return `<span class="duo" style="width:${Math.round(s * 1.7)}px;height:${size}px">${p.team.slice(0, 2).map(t => avatar(t, s, cls)).join('')}</span>`;
+}
+function sideLabel(p) { return p.team ? p.name : firstName(p.name); }
 function sideNames(p) { return p.team ? p.team.map(t => firstName(t.name)).join(' & ') : ''; }
 function showWalkon(players, ctx, cb) {
   const big = ctx.type && EV[ctx.type] && EV[ctx.type].major;
-  const card = (p, cls) => `<div class="wo-player ${cls}">${p.team ? `<div class="wo-flag fl">${flagOf(p.country)}</div>` : avatar(p, 92, 'ring' + (p.bot ? ' red' : ''))}
+  const card = (p, cls) => `<div class="wo-player ${cls}">${p.team && p.country ? `<div class="wo-flag fl">${flagOf(p.country)}</div>` : sideBadge(p, 92, 'ring' + (p.bot ? ' red' : ''))}
       <div><div class="big">${esc(p.name)}</div>${p.team ? `<div class="nick">${esc(p.team.map(t => t.name).join(' & '))}</div>` : p.nick ? `<div class="nick">„${esc(p.nick)}“</div>` : ''}
       ${p.walkon ? `<div class="song">Walk-on: ${esc(p.walkon)}</div>` : `<div class="small mut">${!p.team && p.country ? `<span class="fl">${flagOf(p.country)}</span> ` : ''}${p.bot && !p.team ? 'Ø ' + f1(p.avg) : ''}</div>`}</div></div>`;
   let stage;
@@ -108,9 +116,9 @@ function showWalkon(players, ctx, cb) {
   } else {
     stage = `<div class="wo-list ${players.length > 4 ? 'many' : ''}">${players.map(p => `<div class="wo-row">${avatar(p, players.length > 4 ? 34 : 48, 'ring' + (p.bot ? ' red' : ''))}<b>${esc(p.name)}</b><span class="mut small">${p.bot ? 'Ø ' + f1(p.avg) : ''}</span></div>`).join('')}</div>`;
   }
-  const fn = players.map(p => firstName(p.name)), label = i => fn.filter(x => x === fn[i]).length > 1 ? players[i].name : fn[i];
+  const fn = players.map(sideLabel), label = i => fn.filter(x => x === fn[i]).length > 1 ? players[i].name : fn[i];
   const btns = players.map((p, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-s="${i}">${isCareerCtx(ctx) ? (i === 0 ? (p.team ? 'Wir beginnen' : 'Ich beginne') : 'Gegner beginnt') : esc(label(i)) + ' beginnt'}</button>`).join('');
-  const back = isCareerCtx(ctx) ? 'renderTour()' : 'go(\'play\')';
+  const back = isCareerCtx(ctx) ? 'renderTour()' : ctx.cup ? 'renderCup()' : 'go(\'play\')';
   show(`<div class="walkon ${big ? 'major' : ''}">
     <div class="intro">${esc(ctx.title)}${ctx.venue ? ' · ' + esc(ctx.venue) : ''}</div>
     <div class="intro sub">${esc(ctx.sub)}</div>
@@ -184,7 +192,7 @@ function renderMatch() {
     const last = [...M.log].reverse().find(x => x.i === i);
     return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}">
       <div class="last">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
-      <div class="pn">${side.team ? `<span class="fl">${flagOf(side.country)}</span>` : avatar(side, 26)}<span class="nmx">${esc(side.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
+      <div class="pn">${sideBadge(side, 26)}<span class="nmx">${esc(side.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
       ${side.team ? `<div class="thrower">Am Wurf: <b>${esc(firstName(th.name))}</b></div>` : ''}
       <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}${!M.done && onMatchDart(M, i) ? '<span class="mdart">Matchdarts</span>' : ''}</div>
       <div class="rem">${rem}</div>
@@ -193,7 +201,7 @@ function renderMatch() {
     </div>`;
   };
   const vlog = M.log.slice().reverse().slice(0, 16).map(x =>
-    `<span class="${M.p[x.i].bot ? 'op' : 'me'} ${x.score >= 100 ? 'hi' : ''}">${esc(firstName(M.p[x.i].name))} ${x.bust ? 'Bust' : x.score}${x.fin ? ' ✓' : ''}</span>`).join('');
+    `<span class="${M.p[x.i].bot ? 'op' : 'me'} ${x.score >= 100 ? 'hi' : ''}">${esc(x.th || sideLabel(M.p[x.i]))} ${x.bust ? 'Bust' : x.score}${x.fin ? ' ✓' : ''}</span>`).join('');
   const legInfo = M.fmt.sets ? `Set ${M.sets.reduce((a, b) => a + b, 0) + 1} · Leg ${M.legs.reduce((a, b) => a + b, 0) + 1}` : `Leg ${M.legNo}`;
   let input;
   if (isHumanTurn()) input = setting('dartInput') ? dartPadHTML() : visitPadHTML();
@@ -387,7 +395,7 @@ function afterVisit(ev, i) {
   if (ev.score === 180) banner('180', 'max', 1200);
   if (ev.nine) banner('NEUN-DARTER', 'max', 2500);
   const p = M.p[i], cls = p.bot ? 'opp' : '';
-  const who = isCareerCtx(AM.ctx) && i === 0 ? (p.team ? esc(p.name) : 'Du') : esc(firstName(p.name));
+  const who = isCareerCtx(AM.ctx) && i === 0 ? (p.team ? esc(p.name) : 'Du') : esc(sideLabel(p));
   if (ev.match) {
     const txt = isCareerCtx(AM.ctx) ? (i === 0 ? 'SIEG' : 'NIEDERLAGE') : `${who} gewinnt`;
     banner(`${txt}<small>${scoreText(M)}</small>`, cls, 1800);
@@ -519,7 +527,7 @@ function matchEnd() {
     ['Bestes Leg', s => s.bestLeg ? s.bestLeg + ' D' : '–', s => s.bestLeg ? -s.bestLeg : -999],
   ];
   if (M.stats.some(s => s.sc && s.sc[0])) rows.push(['Triple-Quote', s => s.sc && s.sc[0] ? pct(s.sc[1], s.sc[0]) : '–', s => s.sc && s.sc[0] ? s.sc[1] / s.sc[0] : -1]);
-  const table = `<table class="sum-table n${n}"><tr><td></td>${M.p.map((p, i) => `<th>${p.team ? `<span class="fl big">${flagOf(p.country)}</span>` : avatar(p, 30)}<div>${esc(firstName(p.name))}</div>${M.winner === i ? '<span class="wtag">Sieger</span>' : ''}</th>`).join('')}</tr>
+  const table = `<table class="sum-table n${n}"><tr><td></td>${M.p.map((p, i) => `<th>${sideBadge(p, 30)}<div>${esc(sideLabel(p))}</div>${M.winner === i ? '<span class="wtag">Sieger</span>' : ''}</th>`).join('')}</tr>
     ${rows.map(([lab, f, val]) => {
       const vals = M.stats.map(val), mx = Math.max(...vals);
       return `<tr><td class="lab">${lab}</td>${M.stats.map((s, i) => `<td class="${vals[i] === mx && vals.filter(v => v === mx).length === 1 ? 'better' : ''}">${f(s)}</td>`).join('')}</tr>`;
@@ -539,7 +547,11 @@ function finishMatch() {
   document.removeEventListener('keydown', onKey);
   const A = AM; AM = null; busy = false;
   clearActive(A.ctx);
-  if (!isCareerCtx(A.ctx)) { recordLocalMatch(A.M); return go('play'); }
+  if (!isCareerCtx(A.ctx)) {
+    recordLocalMatch(A.M);
+    if (A.ctx.cup && typeof cupMatchDone === 'function') return cupMatchDone(A.ctx.cup, A.M);
+    return go('play');
+  }
   if (A.ctx.kind === 'wcup') {
     if (!A.M.p[0].team) recordUserMatch(A.M, 'wcup', A.ctx.oppId);
     wcupUserResult(S.activeTour, A.M);

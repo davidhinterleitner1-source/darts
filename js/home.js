@@ -85,9 +85,10 @@ function renderPlay() {
     <div class="modes">
       <button onclick="openSetup(false,'x01')"><b>X01</b><small>301 · 501 · 701<br>2–4 Spieler</small>${ic('users', 22)}</button>
       <button onclick="openSetup(false,'cricket')"><b>Cricket</b><small>15–20 & Bull<br>3 Varianten</small>${ic('grid', 22)}</button>
-      <button onclick="go('train')"><b>Training</b><small>5 Übungen<br>mit Rekorden</small>${ic('train', 22)}</button>
+      <button onclick="go('train')"><b>Training</b><small>${Object.keys(TRAININGS).length} Übungen<br>mit Rekorden</small>${ic('train', 22)}</button>
       <button onclick="renderCareerMenu()"><b>Karriere</b><small>Q-School bis WM<br>3 Spielstände</small>${ic('trophy', 22)}</button>
     </div>
+    ${typeof cupPlayRowHTML === 'function' ? cupPlayRowHTML() : ''}
     ${planMiniHTML(APP.main)}
     <div class="sec">Partyspiele <span>bis 8 Spieler</span></div>
     <div class="partygrid">${Object.entries(PARTY).map(([k, t]) => `<button onclick="openSetup(false,'party','${k}')"><b>${t.name}</b><small>${t.short}</small></button>`).join('')}</div>`;
@@ -102,7 +103,7 @@ function histRow(x) {
     <div class="nmc"><b>${x.players.map(p => `<span class="${p.won ? 'wname' : ''}">${esc(firstName(p.name))}</span>`).join(' – ')}</b><small>${esc(x.start)} · ${esc(x.fmt)}</small></div>
     <div class="val">${esc(x.score)}</div></div>`;
   return `<div class="li"><div class="kw">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.</div>
-    <div class="nmc"><b>${x.players.map(p => `<span class="${p.won ? 'wname' : ''}">${esc(firstName(p.name))}</span>`).join(' – ')}</b><small>${x.start} · ${esc(x.fmt)} · ${x.players.filter(p => !p.bot).map(p => esc(firstName(p.name)) + (x.kind === 'cricket' ? ' MPR ' + (+p.a).toFixed(2) : ' Ø ' + f1(p.a))).join(', ')}</small></div>
+    <div class="nmc"><b>${x.players.map(p => `<span class="${p.won ? 'wname' : ''}">${esc(p.team ? p.name : firstName(p.name))}</span>`).join(' – ')}</b><small>${x.start} · ${x.teams ? '2 gegen 2 · ' : ''}${esc(x.fmt)} · ${x.players.filter(p => !p.bot).map(p => esc(p.team ? p.name : firstName(p.name)) + (x.kind === 'cricket' ? ' MPR ' + (+p.a).toFixed(2) : ' Ø ' + f1(p.a))).join(', ')}</small></div>
     <div class="val">${esc(x.score)}</div></div>`;
 }
 
@@ -125,6 +126,8 @@ function openSetup(withBot, game, pgame) {
 }
 function renderSetup() {
   const S_ = SETUP;
+  const teams = S_.game === 'x01' && !!S_.teams;
+  if (teams) { while (S_.players.length < 4) S_.players.push({ t: 'g', name: `Gast ${S_.players.length}` }); S_.players.length = 4; }
   const slot = (pl, i) => {
     const opts = APP.profiles.map(p => `<option value="p:${p.pid}" ${pl.t === 'p' && pl.pid === p.pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
       + `<option value="g" ${pl.t === 'g' ? 'selected' : ''}>Gast</option><option value="b" ${pl.t === 'b' ? 'selected' : ''}>Bot</option>`;
@@ -132,17 +135,19 @@ function renderSetup() {
     let extra = '';
     if (pl.t === 'b') extra = `<div class="slot-x"><span class="small">Ø <b id="ba${i}">${pl.avg}</b></span><input type="range" min="25" max="110" value="${pl.avg}" oninput="SETUP.players[${i}].avg=+this.value;$('#ba${i}').textContent=this.value"></div>`;
     if (pl.t === 'g') extra = `<div class="slot-x"><input maxlength="20" value="${esc(pl.name || '')}" placeholder="Name" oninput="SETUP.players[${i}].name=this.value"></div>`;
-    return `<div class="slot"><span class="slot-n">${i + 1}</span>${avatar(obj || { name: '?' }, 38)}<div class="slot-m">
+    const head = teams && i % 2 === 0 ? `<div class="team-h">Team ${i / 2 + 1}</div>` : '';
+    return `${head}<div class="slot ${teams ? 'tslot' : ''}"><span class="slot-n">${i + 1}</span>${avatar(obj || { name: '?' }, 38)}<div class="slot-m">
       <select onchange="setSlot(${i},this.value)">${opts}</select>${extra}</div>
-      ${S_.players.length > 2 ? `<button class="iconbtn ghost sm" onclick="SETUP.players.splice(${i},1);renderSetup()">${ic('close', 16)}</button>` : ''}</div>`;
+      ${S_.players.length > 2 && !teams ? `<button class="iconbtn ghost sm" onclick="SETUP.players.splice(${i},1);renderSetup()">${ic('close', 16)}</button>` : ''}</div>`;
   };
   const chip = (cur, val, label, set) => `<button class="chip ${cur === val ? 'on' : ''}" onclick="${set}=${JSON.stringify(val).replace(/"/g, '&quot;')};renderSetup()">${label}</button>`;
   show(`<div class="page">
     <div class="pagehead"><button class="iconbtn" onclick="go('play')">${ic('back')}</button><div class="t"><span class="kicker">Lokales Spiel</span><h1>${S_.game === 'cricket' ? 'Cricket' : S_.game === 'party' ? PARTY[S_.pgame || 'killer'].name : 'X01'}</h1></div></div>
     <div class="seg">${[['x01', 'X01'], ['cricket', 'Cricket'], ['party', 'Party']].map(([k, t]) => `<button class="${S_.game === k ? 'on' : ''}" onclick="SETUP.game='${k}';renderSetup()">${t}</button>`).join('')}</div>
-    <div class="sec">Spieler${S_.game === 'party' ? ' <span>bis 8</span>' : ''}</div>
+    ${S_.game === 'x01' ? `<div class="chips" style="margin-top:12px">${chip(teams, false, 'Jeder gegen jeden', 'SETUP.teams')}${chip(teams, true, '2 gegen 2', 'SETUP.teams')}</div>` : ''}
+    <div class="sec">Spieler${S_.game === 'party' ? ' <span>bis 8</span>' : teams ? ' <span>Partner werfen abwechselnd</span>' : ''}</div>
     <div class="card">${S_.players.map(slot).join('')}
-      ${S_.players.length < (S_.game === 'party' ? 8 : 4) ? `<button class="btn block sm" style="margin-top:10px" onclick="SETUP.players.push({t:'g',name:'Gast ${S_.players.length}'});renderSetup()">${ic('plus', 16)} Spieler hinzufügen</button>` : ''}</div>
+      ${S_.players.length < (S_.game === 'party' ? 8 : 4) && !teams ? `<button class="btn block sm" style="margin-top:10px" onclick="SETUP.players.push({t:'g',name:'Gast ${S_.players.length}'});renderSetup()">${ic('plus', 16)} Spieler hinzufügen</button>` : ''}</div>
     <div class="sec">Regeln</div>
     <div class="card">
       ${S_.game === 'party' ? partySetupHTML(S_, chip) : S_.game === 'cricket' ? `
@@ -180,6 +185,16 @@ function startLocal() {
   });
   if (players.every(p => p.bot)) return toast('Mindestens ein Mensch muss mitspielen');
   if (s.game !== 'party' && players.length > 4) return toast('X01 und Cricket: höchstens 4 Spieler');
+  if (s.game === 'x01' && s.teams) {
+    if (players.length !== 4) return toast('2 gegen 2 braucht genau 4 Spieler');
+    const side = (a, b) => ({ name: `${firstName(a.name)} & ${firstName(b.name)}`, team: [a, b], bot: !!(a.bot && b.bot) });
+    const sides = [side(players[0], players[1]), side(players[2], players[3])];
+    if (sides.every(x => x.bot)) return toast('Mindestens ein Mensch muss mitspielen');
+    APP.lastSetup = JSON.parse(JSON.stringify(s)); saveApp();
+    const fmt = s.mode === 'sets' ? { sets: s.to, legs: 3 } : { legs: s.to, sets: 0 };
+    if (s.din) fmt.din = true;
+    return beginMatch(sides, fmt, { kind: 'local', title: '2 gegen 2', sub: `${s.start} · ${fmtText(fmt)}`, start: s.start });
+  }
   APP.lastSetup = JSON.parse(JSON.stringify(s)); saveApp();
   if (s.game === 'party') return beginParty(players, s.pgame || 'killer', s.popts && s.popts[s.pgame || 'killer']);
   if (s.game === 'cricket') return beginCricket(players, { variant: s.variant || 'std', legs: s.to, maxRounds: s.rounds || 0 });

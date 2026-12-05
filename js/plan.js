@@ -27,6 +27,10 @@ const PLAN_TARGETS = {
   checkout: [45, 65, 85, 105, 125],   // höchstes Finish
   scoring: [30, 42, 55, 68, 82],      // Average
   doubles: [10, 15, 22, 30, 38],      // Trefferquote %
+  junior: [120, 220, 340, 480, 650],  // Punkte
+  c121: [1, 2, 4, 7, 10],             // Checkouts
+  catch40: [10, 25, 40, 60, 80],      // Punkte
+  dblrace: [4, 7, 11, 15, 19],        // Ziele in 3 Minuten
   x01avg: [30, 40, 52, 65, 80],
   tons: [2, 4, 6, 8, 10],
 };
@@ -40,6 +44,9 @@ function planTaskText(t) {
       if (t.g === 'checkout') return `${tr.name}: ein Finish ab ${t.min}`;
       if (t.g === 'scoring') return `${tr.name}: Average ab ${t.min}`;
       if (t.g === 'doubles') return `${tr.name}: mindestens ${t.min}% Treffer`;
+      if (t.g === 'junior' || t.g === 'catch40') return `${tr.name}: mindestens ${t.min} Punkte`;
+      if (t.g === 'c121') return `${tr.name}: ${t.min} ${t.min === 1 ? 'Checkout' : 'Checkouts'}`;
+      if (t.g === 'dblrace') return `${tr.name}: ${t.min} Ziele schaffen`;
       return tr.name;
     case 'trainAny': return `${t.need} Trainingseinheiten absolvieren`;
     case 'x01': return t.win ? 'Ein X01-Match gewinnen' : t.min ? `X01-Match mit Average ab ${t.min}` : 'Ein X01-Match spielen';
@@ -125,7 +132,7 @@ function planGo(idx) {
   const t = planOf(trainPid ?? APP.main).tasks[idx];
   if (!t || t.done) return;
   if (t.k === 'train') return trainSetup(t.g);
-  if (t.k === 'trainAny') return trainSetup(Object.keys(TRAININGS)[Math.floor(Math.random() * 5)]);
+  if (t.k === 'trainAny') return trainSetup(R.pick(Object.keys(TRAININGS)));
   if (t.k === 'cricket') return openSetup(false, 'cricket');
   if (t.k === 'party') return openSetup(false, 'party', t.g || undefined);
   quickBot();

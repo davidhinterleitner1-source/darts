@@ -1032,3 +1032,48 @@ html[data-theme="light"] .walkon { --bg: #0e0f11; --surf: #16171a; --surf2: #1e2
 .callclips .li { gap: 6px; flex-wrap: wrap; }
 .callclips .nmc b, .callclips .nmc small { white-space: normal; }
 input[type=range] { width: 100%; accent-color: var(--accent); }
+
+/* ---------- Block 7: Trainings, 2 gegen 2, Turniermodus ---------- */
+.tr-big.mid { font-size: 52px; line-height: 1.1; }
+.tr-clock { font-size: 15px; letter-spacing: .06em; color: var(--txt); }
+.tr-clock.low { color: var(--red, #e5484d); }
+.race-btns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.race-btns button { height: 120px; border-radius: 8px; font-family: var(--disp); font-stretch: 85%; font-size: 34px; background: var(--surf2); }
+.race-btns button.h { background: var(--accent); color: #fff; }
+.race-btns button:active { filter: brightness(1.2); }
+.duo { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+.duo > * { position: absolute; top: 50%; transform: translateY(-50%); }
+.duo > *:first-child { left: 0; z-index: 1; }
+.duo > *:last-child { right: 0; box-shadow: 0 0 0 2px var(--bg); }
+.wo-player .duo { margin: 0 auto 10px; }
+.team-h { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 10px 0 2px; }
+.team-h:first-child { margin-top: 0; }
+.rowbtn.on { border-color: var(--accent); background: var(--surf); }
+.rowbtn.on svg { color: var(--accent); }
+.cup-prog { margin: 4px 0 6px; border-radius: 2px; }
+.cup-next { margin: 12px 0; }
+.cup-vs { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0 14px; text-align: center; }
+.cup-vs b { flex: 1; font-size: 18px; }
+.cup-vs span { color: var(--mut); font-size: 12px; text-transform: uppercase; }
+.cup-champ { text-align: center; padding: 18px 0 20px; }
+.cup-champ h2 { margin: 10px 0 14px; }
+.bracket { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 14px; margin: 8px -4px 0; scroll-snap-type: x proximity; }
+.bcol { min-width: 152px; flex: 1 0 152px; display: flex; flex-direction: column; scroll-snap-align: start; }
+.bcol-h { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); margin-bottom: 8px; }
+.bcol-m { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
+.bm { border: 1px solid var(--line); border-radius: 8px; background: var(--surf); overflow: hidden; cursor: pointer; }
+.bm.live { border-color: var(--accent); }
+.bm.bye { opacity: .55; cursor: default; }
+.bm-p { display: flex; justify-content: space-between; gap: 6px; padding: 7px 9px; font-size: 13px; }
+.bm-p + .bm-p { border-top: 1px solid var(--line); }
+.bm-p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-p.w { font-weight: 700; }
+.bm-p.w b { color: var(--accent); }
+.bm-p.tbd { color: var(--mut); font-style: italic; }
+.cup-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cup-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+.cup-table th { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--mut); font-weight: 700; padding: 6px 4px; }
+.cup-table td { padding: 8px 4px; border-top: 1px solid var(--line); text-align: center; }
+.cup-table .l { text-align: left; }
+.cup-table td.l { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cup-table tr.champ td { color: var(--accent); }

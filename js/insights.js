@@ -195,7 +195,7 @@ function weaknessList(pid) {
   // Training vernachlässigt?
   const recs = APP.records[pid] || {};
   const never = Object.keys(TRAININGS).filter(k => !recs[k]);
-  if (never.length && never.length < 5) out.push({ t: 'info', h: 'Noch nie trainiert', x: `${never.map(k => TRAININGS[k].name).join(', ')} – probiere es aus, damit die Analyse vollständiger wird.`, a: ['Training öffnen', `trainSetup('${never[0]}')`] });
+  if (never.length && never.length < Object.keys(TRAININGS).length) out.push({ t: 'info', h: 'Noch nie trainiert', x: `${never.map(k => TRAININGS[k].name).join(', ')} – probiere es aus, damit die Analyse vollständiger wird.`, a: ['Training öffnen', `trainSetup('${never[0]}')`] });
   return out;
 }
 function weaknessTabHTML(pid) {

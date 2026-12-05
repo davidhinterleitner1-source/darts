@@ -57,13 +57,18 @@ function profileAvg(pid) {
 function recordLocalMatch(M) {
   const names = M.p.map(p => p.name);
   const entry = { at: Date.now(), fmt: fmtText(M.fmt), start: M.start, names, score: scoreText(M), winner: M.p[M.winner]?.name, players: [] };
+  if (M.p.some(p => p.team)) entry.teams = true;
+  const units = [];
   M.p.forEach((pl, i) => {
-    const st = M.stats[i];
+    entry.players.push({ name: pl.name, pid: pl.pid ?? null, bot: !!pl.bot, a: +statAvg(M.stats[i]).toFixed(1), won: M.winner === i, team: pl.team ? pl.team.map(t => ({ name: t.name, pid: t.pid ?? null, bot: !!t.bot })) : undefined });
+    if (pl.team) pl.team.forEach((t, k) => units.push([t, M.ms && M.ms[i] ? M.ms[i][k] : null, M.winner === i]));
+    else units.push([pl, M.stats[i], M.winner === i]);
+  });
+  units.forEach(([pl, st, won]) => {
+    if (!st) return;
     const avg = statAvg(st);
-    entry.players.push({ name: pl.name, pid: pl.pid ?? null, bot: !!pl.bot, a: +avg.toFixed(1), won: M.winner === i });
     if (pl.bot || pl.pid == null) return;
     const P_ = pStats(pl.pid), C = P_.x01;
-    const won = M.winner === i;
     if (typeof planEvent === 'function') planEvent(pl.pid, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
     C.matches++; if (won) C.wins++;
     C.legs += M.legWinners.length; C.legsWon += st.legsWon;
@@ -95,6 +100,10 @@ const TRAININGS = {
   checkout: { name: 'Checkout-Leiter', icon: '121', desc: '9 Darts pro Versuch. Geschafft = Ziel +1, sonst −1. Wie hoch kommst du?', unit: 'Höchstes Finish', better: 'high' },
   scoring:  { name: 'Scoring', icon: 'T20', desc: 'Nur Punkte machen: Wirf eine feste Zahl Aufnahmen und miss deinen Average.', unit: 'Average', better: 'high' },
   doubles:  { name: 'Doppel-Training', icon: 'D', desc: '20 Doppel mit je 3 Darts – deine Trefferquote zählt.', unit: 'Quote %', better: 'high' },
+  junior:   { name: 'Nachwuchs-Challenge', icon: 'S+D', desc: 'Shanghai auf 10–15, dann alle Doppel mit je einem Dart, dann Shanghai auf 15–20. Wie viele Punkte schaffst du?', unit: 'Punkte', better: 'high' },
+  c121:     { name: '121 mit Leben', icon: '♥121', desc: 'Start bei 121, 9 Darts pro Versuch. In 6 Darts gecheckt = neuer Sicherungspunkt. 3 Fehlversuche und Schluss.', unit: 'Checkouts', better: 'high' },
+  catch40:  { name: 'Catch 40', icon: 'C40', desc: 'Finishes von 61 bis 100 mit je 6 Darts. 2 Darts = 3 Punkte, 3 Darts = 2, 4–6 Darts = 1.', unit: 'Punkte', better: 'high' },
+  dblrace:  { name: 'Doppel-Rundlauf', icon: '⏱D', desc: 'D1 bis D20 und Bull der Reihe nach – gegen die Uhr. Wie weit kommst du in 3 Minuten?', unit: 'Ziele', better: 'high' },
 };
 function trainRec(pid, game) {
   const r = APP.records[pid] || (APP.records[pid] = {});

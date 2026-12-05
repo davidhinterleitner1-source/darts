@@ -278,7 +278,8 @@ function newMatch(players, fmt, starter = 0, start = 501) {
     p: players, fmt, start, rem: Array(n).fill(start), legs: z(), sets: z(),
     legStarter: starter, setStarter: starter, turn: starter, legNo: 1,
     legDarts: z(), legVisits: z(), log: [], stats: players.map(() => newStats()),
-    done: false, winner: -1, legWinners: [], inOk: Array(n).fill(!fmt.din), tw: z()
+    done: false, winner: -1, legWinners: [], inOk: Array(n).fill(!fmt.din), tw: z(),
+    ms: players.map(p => p.team ? p.team.map(() => newStats()) : null) // Statistik je Teammitglied
   };
 }
 function newLeg(M, newSet) {
@@ -296,22 +297,28 @@ function applyVisit(M, i, v) {
   const before = M.rem[i];
   const pts = v.bust ? 0 : v.score;
   const darts = v.finished ? (v.dartsUsed || 3) : 3;
-  st.points += pts; st.darts += darts;
-  if (M.legVisits[i] < 3) { st.f9p += pts; st.f9d += darts; }
+  const mem = M.ms && M.ms[i] ? M.ms[i][M.tw[i] || 0] : null;
+  for (const s of mem ? [st, mem] : [st]) {
+    s.points += pts; s.darts += darts;
+    if (M.legVisits[i] < 3) { s.f9p += pts; s.f9d += darts; }
+    if (pts === 180) s.s180++; else if (pts >= 140) s.s140++; else if (pts >= 100) s.s100++;
+    if (pts > s.hiScore) s.hiScore = pts;
+    s.coAtt += v.dblAtt || 0;
+    if (v.dstat) { s.dd = mergeDd(s.dd || {}, v.dstat.dd); s.sc = (s.sc || [0, 0, 0]).map((x, k) => x + v.dstat.sc[k]); if (v.dstat.seg) s.seg = segMerge(s.seg, v.dstat.seg); }
+  }
   M.legVisits[i]++;
-  if (pts === 180) st.s180++; else if (pts >= 140) st.s140++; else if (pts >= 100) st.s100++;
-  if (pts > st.hiScore) st.hiScore = pts;
-  st.coAtt += v.dblAtt || 0;
-  if (v.dstat) { st.dd = mergeDd(st.dd || {}, v.dstat.dd); st.sc = (st.sc || [0, 0, 0]).map((x, k) => x + v.dstat.sc[k]); if (v.dstat.seg) st.seg = segMerge(st.seg, v.dstat.seg); }
   if (M.fmt.din && !v.bust && (v.inHit || pts > 0)) M.inOk[i] = true;
   M.legDarts[i] += darts;
   M.rem[i] = before - pts;
-  M.log.push({ i, score: pts, bust: !!v.bust, rem: M.rem[i], fin: !!v.finished, darts: v.darts || null });
+  const lg = { i, score: pts, bust: !!v.bust, rem: M.rem[i], fin: !!v.finished, darts: v.darts || null };
+  if (M.p[i] && M.p[i].team) lg.th = String(M.p[i].team[M.tw[i] || 0].name).split(' ')[0];
+  M.log.push(lg);
   const ev = { score: pts, bust: !!v.bust };
   if (v.finished) {
     st.coHit++;
     st.hiCo = Math.max(st.hiCo, pts);
     st.legsWon++;
+    if (mem) { mem.coHit++; mem.hiCo = Math.max(mem.hiCo, pts); mem.legsWon++; }
     if (!st.bestLeg || M.legDarts[i] < st.bestLeg) st.bestLeg = M.legDarts[i];
     if (M.legDarts[i] <= 9) { st.nine++; ev.nine = true; }
     ev.leg = true; ev.legDarts = M.legDarts[i];

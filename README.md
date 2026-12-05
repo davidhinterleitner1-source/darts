@@ -36,10 +36,12 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)
 - **Großanzeige** für die Distanz vom Oche und **Bildschirm bleibt an** während des Matches
 - **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
+- **2 gegen 2** im X01: Partner werfen abwechselnd, Statistik zählt für jeden Spieler einzeln, auch mit Bot als Partner
+- **Turnier mit Freunden**: K.-o.-Baum (mit Freilosen) oder Liga für 4–16 Spieler aus Profilen, Gästen und Bots; Spiele in der App spielen, von Hand eintragen oder Bot-Duelle simulieren
 - **Partyspiele** für bis zu 8 Spieler: Killer (3/5 Leben, Doppel- oder Segment-Modus), Shanghai (Sofortsieg), Halve-It und Bermuda – mit Bots, Spracheingabe und Statistik
 
 **Training**
-- Around the Clock (Singles/Doppel/Triple), Bob's 27, Checkout-Leiter (61/81/121), Scoring (10/20/33 Aufnahmen), Doppel-Training
+- Around the Clock (Singles/Doppel/Triple), Bob's 27, Checkout-Leiter (61/81/121), Scoring (10/20/33 Aufnahmen), Doppel-Training, Nachwuchs-Challenge (Shanghai + Doppel), 121 mit Leben, Catch 40, Doppel-Rundlauf gegen die Uhr
 - Persönliche Rekorde pro Profil
 - **Täglicher Trainingsplan**: drei Aufgaben pro Tag passend zum Niveau, mit Serie (Streak) und Wochenübersicht
 - **Statistik zum eigenen Spiel**: Trefferbild auf der Scheibe, Fortschritt nach Woche/Monat, Training gegen Match und eine Schwächen-Analyse mit passenden Übungen
