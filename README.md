@@ -57,6 +57,10 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
   - Karriere-Vision (mehrjährige Ziele) und Hall of Fame beim Karriereende
 
 **Karriere (eigener Modus, 3 Speicherplätze)**
+- **Karriere-Wege**: ganz unten in der Kneipenliga mit Amateur Opens starten (Top 2 der Amateur-Rangliste oder ein Open-Sieg führen zur Q-School), klassisch über die Q-School oder direkt mit Tour Card
+- **Szenarien** mit fester Startlage und Ziel: Tourkarte retten (Herbst, knapp außerhalb der Top 64), Comeback mit 40, Titelverteidiger als Weltmeister, Wunderkind mit 17
+- **Hardcore-Modus**: nur eine Korrektur pro Leg, kein Laden alter Spielstände, Aufgeben zählt als Niederlage
+- **Nach dem Karriereende** weiter als TV-Experte (Sieger tippen, Gagen, Ansehen) oder als Trainer eines Talents (Trainingsschwerpunkt, Trainingsmatches, 10 % vom Preisgeld, Meilensteine bis zum WM-Titel)
 - Karriere-Erstellung mit Geburtsdatum, Wurfarm, Nation (mit Flagge), Walk-on-Song als Audiodatei (MP3 u. a., inkl. Startzeit) und CPU-Schwierigkeit in Average-Stufen (Beginner 30–40 bis Weltklasse 90–100, Realistisch, Dynamisch)
 - Postfach: Sponsoren melden sich im Saisonverlauf per Mail (Ausrüster, Hauptsponsor, Partner) – nach guten Ergebnissen öfter; Angebote laufen nach 4 Wochen ab
 - Wohnort: Flüge/Fahrten und Hotels werden nach Entfernung zum Turnierort berechnet; Q-School je nach Wohnort in England oder Deutschland
@@ -109,6 +113,9 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/insights.js` – Trefferbild, Fortschritt, Training gegen Match, Schwächen-Analyse
 - `js/pro.js` – Profi-Leben: Form, Frische, Coach, Trainingslager, Verletzungen, Ausrüstung, Presse, Feed, Vision, Hall of Fame
 - `js/prefs.js` – Darstellung, Vibration, Caller-Stimme & eigene Ansagen, Soundpakete, Einführung
+- `js/cup.js` – Turnier mit Freunden (K.-o. oder Liga)
+- `js/tv.js` – TV-Feeling: Kommentator, Publikum, andere Boards, Darts-Kurier, Rekordbuch
+- `js/paths.js` – Karriere-Wege: Amateur-Start, Szenarien, Hardcore-Modus, TV-Experte und Trainer nach dem Karriereende
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons

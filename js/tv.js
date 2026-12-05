@@ -105,11 +105,11 @@ function tvStart() {
   if (!tvCareer() || AM.tv) return;
   const ctx = AM.ctx, T = S.activeTour, o = P(ctx.oppId);
   const e = EV[ctx.type] || {};
-  let loud = ctx.kind === 'qual' ? 0.2 : e.major ? 0.85 : isTv(ctx.type) ? 0.7 : 0.35;
+  let loud = ctx.type === 'pub' ? 0.15 : ctx.type === 'am' ? 0.25 : ctx.kind === 'qual' ? 0.2 : e.major ? 0.85 : isTv(ctx.type) ? 0.7 : 0.35;
   loud = clamp(loud + (ctx.pressure || 0) * 0.25, 0.15, 1);
   const homeC = CITY[ctx.venue] ? CITY[ctx.venue][2] : null;
   const uS = (homeC && homeC === U().country ? 2 : 0) + popOf() / 50;
-  const oS = o ? (homeC && homeC === o.country ? 2 : 0) + (rankOf(o.id) <= 8 ? 1 : 0) + Math.min(1, (o.majors || 0) * 0.25) : 0;
+  const oS = o ? (homeC && homeC === o.country ? 2 : 0) + ((rankOf(o.id) || 999) <= 8 ? 1 : 0) + Math.min(1, (o.majors || 0) * 0.25) : 0;
   const fav = uS > oS + 0.3 ? 0 : oS > uS + 0.3 ? 1 : -1;
   const final = !!(T && !T.stage && T.round === T.rounds && T.type !== 'pl' && ctx.kind === 'tour');
   AM.tv = { loud, fav, final, md: [0, 0], n180: [0, 0], quiet: 0, req: {}, nine: {}, boards: tvBoards(T), bi: 0, ev: T ? T.name : ctx.title, down: [0, 0] };
@@ -191,7 +191,7 @@ function tvAfterVisit(ev, i, pre) {
 function tvWalkon(players, ctx) {
   if (!isCareerCtx(ctx) || players.length !== 2 || players[0].team) return;
   const e = EV[ctx.type] || {};
-  const loud = ctx.kind === 'qual' ? 0.2 : e.major ? 0.9 : isTv(ctx.type) ? 0.7 : 0.35;
+  const loud = ctx.type === 'pub' || ctx.type === 'am' ? 0.2 : ctx.kind === 'qual' ? 0.2 : e.major ? 0.9 : isTv(ctx.type) ? 0.7 : 0.35;
   setTimeout(() => crowd('applause', loud), 400);
   const r = typeof rivalOf === 'function' ? rivalOf(ctx.oppId) : null;
   if (r && r.heat >= 45 && loud >= 0.5) setTimeout(() => crowd('boo', loud * 0.6), 2200);

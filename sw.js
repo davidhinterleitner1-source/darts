@@ -1,8 +1,8 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v17';
+const VERSION = 'dc-v18';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/core.js', './js/career.js', './js/app.js', './js/ui.js', './js/match.js', './js/home.js', './js/training.js', './js/cricket.js', './js/wcup.js',
-  './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/tv.js', './js/backup.js',
+  './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/tv.js', './js/paths.js', './js/backup.js',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

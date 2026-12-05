@@ -82,6 +82,8 @@ function travelPlan(ev) {
   const from = homeCity(), to = ev.city;
   const items = [];
   if (ev.type === 'qs') items.push(['Startgeld Q-School', 450]);
+  if (ev.type === 'pub') items.push(['Startgeld Kneipenliga', 10]);
+  if (ev.type === 'am') items.push(['Startgeld Amateur Open', 40]);
   if (!CITY[from] || !CITY[to]) return { items, total: items.reduce((a, x) => a + x[1], 0) };
   const d = distKm(CITY[from], CITY[to]);
   const sameTrip = S.lastTrip && S.lastTrip.y === seasonYear() && S.lastTrip.city === to && S.lastTrip.idx === S.calendar.indexOf(ev) - 1;
@@ -176,6 +178,7 @@ function genCalendar() {
   add(46, 6, 'gs', evName('gs', 'Grand Slam'), {}, 9);
   add(48, 5, 'finals', evName('finals', 'Series Finals'), {}, 3);
   add(51, 4, 'wc', evName('wc', 'Weltmeisterschaft'), {}, 19);
+  if (typeof pathCalendar === 'function') pathCalendar(cal);
   return cal.sort((a, b) => a.kw - b.kw || a.wd - b.wd);
 }
 
@@ -227,7 +230,7 @@ function makeAI(tier) {
   S.players.push(p);
   return p;
 }
-function activePlayers() { return S.players.filter(p => !p.retired); }
+function activePlayers() { return S.players.filter(p => !p.retired && !p.am); }
 function ranking() { return activePlayers().sort((a, b) => oom(b) - oom(a) || b.avg - a.avg); }
 function rankOf(id) { return ranking().findIndex(p => p.id === id) + 1; }
 function ctRanking() { return activePlayers().filter(p => !p.card).sort((a, b) => b.ct - a.ct || oom(b) - oom(a)); }
@@ -284,7 +287,7 @@ function save() {
   const u = U();
   m[SLOT] = { name: u.name, nick: u.nick, country: u.country, season: S.season, year: seasonYear(), rank: oom(u) > 0 ? rankOf(0) : null,
     titles: S.titles.length, card: u.card, money: S.money, updated: Date.now(), inMatch: !!S.activeMatch,
-    next: currentEvent() ? currentEvent().name : 'Saisonende' };
+    next: currentEvent() ? currentEvent().name : 'Saisonende', ...(typeof pathMeta === 'function' ? pathMeta() : {}) };
   m.last = SLOT;
   writeMeta(m);
 }
@@ -399,6 +402,7 @@ function newCareer(o, slot) {
   S.news = [];
   addNews(`Willkommen auf der Tour, ${o.name}! Die Saison ${seasonYear()} beginnt.`, 'big');
   if (!o.startCard) addNews('Ohne Tour Card führt dein Weg über die Q-School (KW 3) oder die Challenge Tour.', 'info');
+  if (typeof pathInit === 'function') pathInit(o);
   S.ledger = [];
   S.goals = makeGoals();
   announcePL();
@@ -420,6 +424,7 @@ function addNews(text, type = 'info') {
 
 /* ---------------- Teilnehmerfelder ---------------- */
 function fieldFor(ev, withUser) {
+  if (typeof pathField === 'function') { const pf = pathField(ev, withUser); if (pf) return pf; }
   const ps = activePlayers().filter(p => withUser || !p.user);
   const byOom = (a, b) => oom(b) - oom(a) || b.avg - a.avg;
   const cards = ps.filter(p => p.card).sort(byOom);
@@ -479,6 +484,7 @@ function fieldFor(ev, withUser) {
 }
 // 'yes' | 'qual' | 'no'
 function eligibility(ev) {
+  if (typeof pathEligibility === 'function') { const pe = pathEligibility(ev); if (pe) return pe; }
   if (typeof proOut === 'function' && proOut(ev)) return 'no';
   if (ev.type === 'et') {
     if (!U().card) return 'no';
@@ -948,6 +954,7 @@ function finishTour(T, silent) {
   if (!silent && typeof storyAfterTour === 'function') storyAfterTour(T, ev, all.has(0));
   if (!silent && typeof proWeek === 'function') proWeek(T, ev, all.has(0));
   if (!silent && typeof paperAfterTour === 'function') paperAfterTour(T, ev, all.has(0));
+  if (typeof careerPathAfterTour === 'function') careerPathAfterTour(T, ev, silent);
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
@@ -1057,6 +1064,7 @@ function endSeason(silent = false) {
     p.card = true; p.cardUntil = S.season + 2;
     if (p.user) { S.flags.card = true; summary.events.push('Als Top 2 der Challenge Tour bekommst du eine Tour Card.'); }
   }
+  if (!silent && typeof pathSummaryEvents === 'function') pathSummaryEvents(summary);
   for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.dt = 0; p.ws = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
   for (const p of activePlayers()) {
     p.age++;
@@ -1103,7 +1111,7 @@ function endSeason(silent = false) {
     if (A.poy != null) addNews(`Spieler des Jahres ${A.y}: ${P(A.poy).user ? 'Du!' : P(A.poy).name}. Newcomer: ${A.newc != null ? P(A.newc).name : '–'}.`, 'big');
     S.goals = makeGoals();
     announcePL();
-    addNews(`Die Saison ${seasonYear()} beginnt. Dein Ranking: #${rankOf(0)}.`, 'big');
+    addNews(S.post ? `Die Saison ${seasonYear()} beginnt.` : S.amateur && !S.amateur.ended ? `Die Saison ${seasonYear()} beginnt – wieder in der Kneipenliga.` : `Die Saison ${seasonYear()} beginnt. Dein Ranking: #${rankOf(0)}.`, 'big');
     checkAchievements();
     save();
   }

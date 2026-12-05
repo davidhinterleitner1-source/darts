@@ -1120,3 +1120,17 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .recbook .li.mine { border-left: 3px solid var(--accent); }
 .recbook .val { white-space: nowrap; }
 @media (max-width: 360px) { .pp-cols, .pp-row { grid-template-columns: 1fr; } }
+
+/* ---------- Karriere-Wege ---------- */
+.tag.t-am, .t-am.dot, .t-am.bar { background: #9a7b56; color: #fff; }
+.hero.t-am { border-top-color: #9a7b56; --tc: #9a7b56; }
+.tag.t-hc { background: var(--red, #e3342b); color: #fff; }
+.slot-tags { display: flex; gap: 5px; flex-wrap: wrap; margin: 3px 0 2px; }
+.hc-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--mut); margin: 10px 0 0; }
+.scn-card { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; border-left: 3px solid var(--gold); }
+.scn-card b { font-size: 15px; }
+.scn-card small { color: var(--mut); }
+.scn-card .tag { align-self: flex-start; margin-top: 4px; }
+.scn-card.won { border-left-color: var(--green); } .scn-card.lost { border-left-color: var(--red, #e3342b); }
+.post-pick { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.post-pick .rowbtn { background: var(--surf2, transparent); }

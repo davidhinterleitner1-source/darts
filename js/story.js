@@ -221,6 +221,8 @@ function interviewContext(A) {
 }
 function interviewChance(c) {
   if (!c) return 0;
+  // Kneipe: keine Presse; Amateur Open: nur der Sieger spricht mit der Lokalzeitung
+  if (c.type === 'pub' || (c.type === 'am' && !['title', 'nine'].includes(c.kind))) return 0;
   if (['title', 'finalLoss', 'nine'].includes(c.kind)) return 1;
   if (S.ivKey === c.key) return 0; // höchstens ein Interview pro Turnier (außer Finale)
   if (c.kind === 'rivalWin' || c.kind === 'rivalLoss') return 0.9;
