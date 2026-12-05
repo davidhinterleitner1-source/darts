@@ -80,6 +80,7 @@ function applyBackup(d) {
     else if (d.career) localStorage.setItem(SLOT_KEY(1), JSON.stringify(d.career));
     writeMeta(d.meta || {});
     for (let i = 1; i <= SLOT_COUNT; i++) if (hasSlot(i) && loadSlot(i)) { save(); unloadCareer(); }
+    if (typeof applyLook === 'function') applyLook();
   } finally { SYNC.applying = false; }
 }
 

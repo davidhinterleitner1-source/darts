@@ -994,3 +994,41 @@ h2 { font-size: 26px; margin-bottom: 6px; }
 .wrapl .li .nmc b, .wrapl .li .nmc small { white-space: normal; line-height: 1.35; }
 .wrapl .li .btn { flex: none; }
 .hof-grid b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Schriftgröße ---------- */
+main.content, .page, #modal .sheet { zoom: var(--zoom, 1); }
+
+/* ---------- Heller Modus ---------- */
+html[data-theme="light"] {
+  --bg: #f4f2ee; --surf: #ffffff; --surf2: #efece6; --surf3: #e3dfd7; --line: #dcd7ce;
+  --txt: #1a1b1e; --mut: #686a70; --accent: #d42c23; --accent2: #b8241c;
+  --green: #1f8048; --gold: #b07f12; --blue: #2f73bd; --purple: #6d58c0; --teal: #1c867d; --pink: #ac3d74;
+  --orange: #c4621f; --cyan: #1d8fa3; --lime: #5f8f1f;
+  color-scheme: light;
+}
+html[data-theme="light"] .li.me, html[data-theme="light"] .match-row.me { background: #fbece8; }
+html[data-theme="light"] .mails .mail.unread { background: #fcf2ef; }
+html[data-theme="light"] .mail-body { color: var(--txt); }
+html[data-theme="light"] .btn.danger { border-color: #e7b3ae; color: #c0261e; }
+html[data-theme="light"] .keys .fn.redk, html[data-theme="light"] .crk.miss, html[data-theme="light"] .dfoot .miss,
+html[data-theme="light"] .iv-opt.t-p span, html[data-theme="light"] .fx.down, html[data-theme="light"] .rival-tag, html[data-theme="light"] .kc.kl .ks { color: #c0261e; }
+html[data-theme="light"] .travel { background: rgba(0,0,0,.04); }
+html[data-theme="light"] .vis-years i.past { background: #f4e7c4; }
+html[data-theme="light"] .hofcard.t-legende { background: linear-gradient(180deg, #f8edcf, var(--surf) 60%); }
+html[data-theme="light"] #modal { background: rgba(20,20,22,.45); }
+html[data-theme="light"] #toast .t { box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+html[data-theme="light"] .emb { filter: drop-shadow(0 2px 4px rgba(0,0,0,.18)); }
+html[data-theme="light"] .fgauge { background: linear-gradient(90deg, var(--accent) 0%, #e9a99f 30%, var(--surf3) 50%, #9fd2b3 70%, var(--green) 100%); }
+html[data-theme="light"] .walkon { --bg: #0e0f11; --surf: #16171a; --surf2: #1e2024; --surf3: #26282d; --line: #2a2c31; --txt: #eceae4; --mut: #8b8d93; color: var(--txt); }
+
+/* ---------- Einführung ---------- */
+.tut { text-align: center; padding: 6px 4px 2px; }
+.tut-ic { width: 76px; height: 76px; margin: 6px auto 14px; border-radius: 50%; display: grid; place-items: center; background: var(--surf2); color: var(--accent); border: 1px solid var(--line); }
+.tut h2 { margin: 4px 0 8px; }
+.tut p { color: var(--mut); line-height: 1.55; font-size: 15px; margin: 0 0 16px; min-height: 92px; }
+.tut-dots { display: flex; justify-content: center; gap: 7px; margin-bottom: 16px; }
+.tut-dots i { width: 8px; height: 8px; border-radius: 4px; background: var(--surf3); cursor: pointer; transition: width .2s; }
+.tut-dots i.on { width: 22px; background: var(--accent); }
+.callclips .li { gap: 6px; flex-wrap: wrap; }
+.callclips .nmc b, .callclips .nmc small { white-space: normal; }
+input[type=range] { width: 100%; accent-color: var(--accent); }

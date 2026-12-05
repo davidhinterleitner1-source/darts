@@ -43,6 +43,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Persönliche Rekorde pro Profil
 - **Täglicher Trainingsplan**: drei Aufgaben pro Tag passend zum Niveau, mit Serie (Streak) und Wochenübersicht
 - **Statistik zum eigenen Spiel**: Trefferbild auf der Scheibe, Fortschritt nach Woche/Monat, Training gegen Match und eine Schwächen-Analyse mit passenden Übungen
+- **Bedienung**: heller/dunkler Modus (oder wie das Handy), drei Schriftgrößen, Vibration bei Treffern, Caller auf Englisch oder Deutsch mit Stimmwahl, Tempo und Tonhöhe, eigene Ansagen aufnehmen, vier Soundpakete, Einführung beim ersten Start
 - **Profi-Leben in der Karriere** (Reiter „Profi“):
   - Karriere-Form und Frische: echtes Training in der App hebt die Form, Turniere kosten Kraft, Pausen bringen sie zurück
   - Coach (drei Stufen) mit Trainingstipps aus deiner Schwächen-Analyse, Trainingslager mit echten Trainingseinheiten
@@ -102,6 +103,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/plan.js` – Täglicher Trainingsplan mit Serie
 - `js/insights.js` – Trefferbild, Fortschritt, Training gegen Match, Schwächen-Analyse
 - `js/pro.js` – Profi-Leben: Form, Frische, Coach, Trainingslager, Verletzungen, Ausrüstung, Presse, Feed, Vision, Hall of Fame
+- `js/prefs.js` – Darstellung, Vibration, Caller-Stimme & eigene Ansagen, Soundpakete, Einführung
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons

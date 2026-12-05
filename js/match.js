@@ -22,11 +22,16 @@ function pickVoice() {
 }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 function speak(t) {
-  if (!setting('caller') || !('speechSynthesis' in window)) return;
-  if (!voice) pickVoice();
+  if (!setting('caller')) return;
+  if (typeof callerClip === 'function' && callerClip(t)) return; // eigene Aufnahme
+  if (!('speechSynthesis' in window)) return;
+  if (typeof callerText === 'function') t = callerText(t);
+  const cv = typeof chooseVoice === 'function' ? chooseVoice() : null;
+  if (!cv && !voice) pickVoice();
+  const vv = cv || voice;
   const u = new SpeechSynthesisUtterance(t);
-  if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
-  u.rate = 1.0; u.pitch = 0.85;
+  if (vv) { u.voice = vv; u.lang = vv.lang; } else u.lang = setting('callerLang') === 'de' ? 'de-DE' : 'en-GB';
+  u.rate = setting('voiceRate') || 1.0; u.pitch = setting('voicePitch') ?? 0.85;
   // Während der Caller spricht, hört die Spracheingabe nicht zu
   u.onstart = () => { VOICE.mute = true; };
   u.onend = () => setTimeout(() => { VOICE.mute = false; }, 350);
@@ -34,6 +39,7 @@ function speak(t) {
 }
 function sfx(kind) {
   if (!setting('sounds')) return;
+  if (typeof sfxPack === 'function' && sfxPack(kind)) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const o = actx.createOscillator(), g = actx.createGain();
@@ -312,6 +318,7 @@ function dTap(n) {
   let m = n === 0 ? 0 : dMult;
   if (n === 25 && m === 3) m = 2;
   AM.dIn.push({ m, n });
+  if (typeof haptic === 'function') haptic(m === 3 || (n === 25 && m === 2) ? 'hit' : 'tap');
   dMult = 1; sfx('dart');
   const M = AM.M, i = M.turn;
   const e = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]);
@@ -361,6 +368,8 @@ function undo() {
 }
 function callScore(ev, i) {
   const M = AM.M;
+  const tw = thrower(M, i);
+  if (typeof haptic === 'function' && tw && !tw.bot) haptic(ev.match || ev.set || ev.leg ? 'win' : ev.score === 180 ? 'big' : ev.bust ? 'bust' : ev.score >= 100 ? 'hit' : 'tap');
   if (ev.match) speak('Game shot, and the match!');
   else if (ev.set) speak('Game shot, and the set!');
   else if (ev.leg) speak('Game shot, and the leg!');

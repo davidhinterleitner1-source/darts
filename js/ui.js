@@ -240,8 +240,10 @@ function spinReel(opp) {
 function boot() {
   loadPhotos();
   loadApp();
+  if (typeof applyLook === 'function') applyLook();
   migrateOldSave();
   preloadWalkons();
+  if (typeof preloadCalls === 'function') preloadCalls();
   if (!APP.profiles.length) return renderOnboarding();
   if (APP.activeMatch) return resumeMatch('app');
   if (APP.activeCricket) return resumeCricket();

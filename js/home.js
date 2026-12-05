@@ -53,6 +53,7 @@ function finishOnboarding() {
   const p = addProfile({ name, nick: $('#o_nick').value.trim(), country: $('#o_country').value });
   if (obPhoto) { PHOTOS[p.photoKey] = obPhoto; savePhotos(); }
   go('play');
+  if (typeof showTutorial === 'function') setTimeout(() => showTutorial(0), 350);
 }
 
 /* ================= Spielen ================= */
@@ -244,6 +245,7 @@ function renderProfilePage() {
       <label>Tempo der Bot-Würfe</label><select onchange="APP.settings.speed=this.value;saveApp()">
         ${[['fast', 'Schnell'], ['normal', 'Normal'], ['slow', 'Langsam']].map(([k, t]) => `<option value="${k}" ${st.speed === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
     </div>
+    ${typeof prefsSectionHTML === 'function' ? prefsSectionHTML() : ''}
     ${typeof dataSectionHTML === 'function' ? dataSectionHTML() : ''}
     <p class="center tiny mut">Darts · Version 3.1</p>`;
   shell(pageTop('Profil', 'Spieler und Einstellungen'), h);

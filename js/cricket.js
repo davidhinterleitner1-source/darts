@@ -211,6 +211,7 @@ function crCommit() {
   G.log.push({ i, marks });
   if (marks >= 5) banner(`${marks} Marks!`, marks === 9 ? 'max' : '', 1000);
   speak(marks ? `${marks} mark${marks > 1 ? 's' : ''}` : 'No score');
+  if (typeof haptic === 'function' && !G.players[i].bot) haptic(G.legWon ? 'win' : marks >= 5 ? 'big' : marks ? 'hit' : 'tap');
   if (G.legWon) return crLegEnd(i);
   // nächster Spieler
   G.turn = (i + 1) % G.players.length;
