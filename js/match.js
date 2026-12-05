@@ -87,6 +87,7 @@ function beginMatch(players, fmt, ctx) {
   if (APP.activeCricket) { toast('Es läuft noch ein Cricket-Spiel'); return resumeCricket(); }
   if (APP.activeParty) { toast('Es läuft noch ein Partyspiel'); return resumeParty(); }
   if (activeMatchAny()) { toast('Es läuft bereits ein Match'); return resumeMatch(APP.activeMatch ? 'app' : 'career'); }
+  if (SIM_MODE && isCareerCtx(ctx)) return simBegin(players, fmt, ctx);
   if (typeof tvWalkon === 'function') tvWalkon(players, ctx);
   showWalkon(players, ctx, starter => {
     if (typeof ritualApply === 'function') ritualApply(players, ctx);
@@ -627,7 +628,7 @@ function finishMatch(rematch) {
   }
   recordUserMatch(A.M, A.ctx.kind, A.ctx.oppId);
   if (A.ctx.kind === 'qual') { qualifierDone(A.M.winner === 0); tourViewRound = null; return renderTour(); }
-  const ivc = typeof interviewContext === 'function' ? interviewContext(A) : null;
+  const ivc = !A.sim && typeof interviewContext === 'function' ? interviewContext(A) : null;
   const T = S.activeTour;
   if (T.stage === 'groups') { groupSetUserResult(T, A.M); save(); tourViewRound = null; renderTour(); flushAchievements(); return ivc && maybeInterview(ivc); }
   setUserResult(T, A.M);
@@ -739,3 +740,78 @@ function legListHTML(M) {
     <div class="val">${L.d[L.w]} D<small>Finish ${L.co}</small></div></div>`).join('')}</div>`;
 }
 function canRematch() { return AM && AM.ctx.kind === 'local' && AM.ctx.setup && !AM.ctx.cup && !AM.ctx.spar && !AM.ctx.brandShow; }
+
+/* ---------------- Eigene Matches simulieren ---------------- */
+// Statt Walk-on: Match im Hintergrund ausspielen. Du spielst mit deinem echten Leistungsstand
+// (Form-Average, Doppelquote), der Gegner mit seinen Werten. Ergebnis, Preisgeld und
+// Rangliste zählen normal – deine Wurfstatistik bleibt unberührt.
+let SIM_MODE = 0; // 0 = aus, 1 = ein Match, 2 = ganzes Turnier
+function userSimSkill() {
+  const own = userRating(), C = S.career || {};
+  const bonus = (C.coAtt || 0) >= 30 && typeof dblExp === 'function' ? clamp(C.coHit / C.coAtt - dblExp(own), -0.15, 0.15) : 0;
+  return makeSkill(own * (1 + R.normal(0, 0.035)), bonus);
+}
+function sideSkill(p) {
+  if (p.team) { const sk = p.team.map(sideSkill); return makeSkill(sk.reduce((s, x) => s + x.avg, 0) / sk.length, 0); }
+  return p.bot ? makeSkill(p.avg, p.dbl || 0) : userSimSkill();
+}
+function simBegin(players, fmt, ctx) {
+  const starter = R.int(0, players.length - 1);
+  const M = newMatch(players, fmt, starter, ctx.start || 501);
+  const sk = players.map(sideSkill), cl = players.map(p => p.bot ? (p.clutch || 0) : (p.team ? 0 : U().clutch || 0));
+  let g = 0;
+  while (!M.done && g++ < 20000) {
+    const i = M.turn;
+    const s = ctx.pressure != null && cl[i] ? pressSkill(sk[i], cl[i], pressureAt(M, i, ctx.pressure)) : sk[i];
+    applyVisit(M, i, aiVisit(s, M.rem[i], M.fmt.din && !M.inOk[i]));
+  }
+  M.sim = true;
+  AM = { M, ctx, undo: [], dIn: [], sim: true };
+  const single = SIM_MODE === 1;
+  finishMatch(); // sofort werten und speichern – kein Neu-Würfeln durch Schließen der App
+  if (!single) return;
+  const won = M.winner === 0;
+  modal(`<div class="center"><span class="kicker">${esc(ctx.title)} · simuliert</span>
+    <h2>${won ? 'Gewonnen' : 'Verloren'}</h2>
+    <div class="bigscore ${won ? 'won' : ''}">${scoreText(M)}</div>
+    <div class="small mut">${players.map(p => esc(p.name)).join(' vs ')}</div>
+    <div class="small mut" style="margin-top:6px">Ø ${f1(statAvg(M.stats[0]))} : ${f1(statAvg(M.stats[1]))} · zählt nicht für deine Wurfstatistik</div></div>
+    <button class="btn primary block" style="margin-top:16px" onclick="closeModal()">Weiter</button>`);
+}
+function simMyMatch() {
+  if (S.activeMatch) return resumeMatch('career');
+  SIM_MODE = 1;
+  try { S.activeTour && S.activeTour.stage === 'wcup' ? startWcupMatch() : startTourMatch(); } finally { SIM_MODE = 0; }
+}
+// Alle eigenen Matches dieses Turniers simulieren, bis du raus bist oder es gewonnen hast
+function simMyTournament() {
+  if (S.activeMatch) return resumeMatch('career');
+  const T0 = S.activeTour; if (!T0) return;
+  const w0 = S.career.wins, m0 = S.career.matches;
+  SIM_MODE = 2;
+  try {
+    for (let g = 0; g < 60; g++) {
+      const T = S.activeTour; if (!T || T.evIdx !== T0.evIdx) break;
+      if (T.done) break;
+      if (T.stage === 'qual') { startTourMatch(); continue; }
+      if (T.stage === 'wcup') { if (T.pending != null && T.pendingKind) { startWcupMatch(); continue; } break; }
+      if (T.stage === 'groups') {
+        if (T.pending != null) { startTourMatch(); continue; }
+        if (T.userGroupOut) break;
+        groupAdvance(T); continue;
+      }
+      if (!T.drawn) T.drawn = true;
+      autoAdvance(T);
+      if (T.done) break;
+      if (userOpponent(T) != null) { startTourMatch(); continue; }
+      break;
+    }
+  } finally { SIM_MODE = 0; }
+  save();
+  const n = S.career.matches - m0, w = S.career.wins - w0;
+  tourViewRound = null; renderTour(); flushAchievements();
+  if (n) toast(`${n} Match${n === 1 ? '' : 'es'} simuliert · ${w} Sieg${w === 1 ? '' : 'e'}`);
+}
+function simButtonsHTML(wcup) {
+  return `<div class="row sim-row"><button class="btn sm" onclick="simMyMatch()">${ic('play', 16)} Match simulieren</button><button class="btn sm" onclick="simMyTournament()">${ic('expand', 16)} Turnier simulieren</button></div>`;
+}

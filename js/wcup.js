@@ -219,7 +219,7 @@ function renderWcup(T) {
     top = `<div class="hero t-${tierCls('wcup')}"><div class="hero-top"><span class="tag">${roundName(T.rounds, T.round)}</span><span>First to ${def.need} Punkt${def.need > 1 ? 'e' : ''}</span></div>
       <div class="tie-head"><div><span class="fl big">${teamFlag(T, tie.a)}</span><b>${esc(teamName(T, tie.a))}</b></div><div class="tie-score">${tie.pa}–${tie.pb}</div><div><span class="fl big">${teamFlag(T, tie.b)}</span><b>${esc(teamName(T, tie.b))}</b></div></div>
       <div class="list">${rows}</div>
-      <button class="btn primary block lg" style="margin-top:12px" onclick="startWcupMatch()">Zum Match: ${RUBBER_LABEL[T.pendingKind]}</button></div>`;
+      <button class="btn primary block lg" style="margin-top:12px" onclick="startWcupMatch()">Zum Match: ${RUBBER_LABEL[T.pendingKind]}</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML(true) : ''}</div>`;
   } else if (T.userOut || !T.userIn) {
     top = `<div class="card"><b>${T.userIn ? `${esc(teamName(T, T.userTeam))} ist ausgeschieden.` : 'Du bist nicht im Team deiner Nation.'}</b>
       <p class="hint">${T.userIn ? '' : 'Für jede Nation spielen die zwei Bestplatzierten der Weltrangliste.'}</p>

@@ -1232,6 +1232,7 @@ function recordUserMatch(M, kind, oppId) {
   for (const C of [S.career, seasonStatsObj()]) {
     C.matches++; if (won) C.wins++;
     C.legs += M.legWinners.length; C.legsWon += st.legsWon;
+    if (M.sim) { C.simM = (C.simM || 0) + 1; continue; } // simuliert: nur Ergebnis, keine Wurfstatistik
     for (const k of ['points', 'darts', 'f9p', 'f9d', 's100', 's140', 's180', 'coHit', 'coAtt', 'nine']) C[k] += st[k];
     C.hiCo = Math.max(C.hiCo, st.hiCo);
     C.hiScore = Math.max(C.hiScore || 0, st.hiScore);
@@ -1240,27 +1241,29 @@ function recordUserMatch(M, kind, oppId) {
     C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
     if (st.seg) C.seg = segMerge(C.seg, st.seg);
   }
-  if (st.darts >= 9) S.recentAvgs.push(+avg.toFixed(2));
-  if (S.recentAvgs.length > 30) S.recentAvgs.shift();
-  S.avgHistory.push({ s: S.season, a: +avg.toFixed(1), w: won, k: kind });
-  if (S.avgHistory.length > 200) S.avgHistory.shift();
-  U().avg = +userRating().toFixed(1);
+  if (!M.sim) {
+    if (st.darts >= 9) S.recentAvgs.push(+avg.toFixed(2));
+    if (S.recentAvgs.length > 30) S.recentAvgs.shift();
+    S.avgHistory.push({ s: S.season, a: +avg.toFixed(1), w: won, k: kind });
+    if (S.avgHistory.length > 200) S.avgHistory.shift();
+    U().avg = +userRating().toFixed(1);
+  }
   if (oppId != null) {
     const h = S.h2h[oppId] || (S.h2h[oppId] = { w: 0, l: 0 });
     won ? h.w++ : h.l++;
     const log = S.h2hLog[oppId] || (S.h2hLog[oppId] = []);
     const T = S.activeTour;
-    log.unshift({ y: seasonYear(), e: T ? T.name : '', s: scoreText(M), w: won, a: +avg.toFixed(1) });
+    log.unshift({ y: seasonYear(), e: T ? T.name : '', s: scoreText(M), w: won, a: M.sim ? null : +avg.toFixed(1), sim: M.sim ? 1 : undefined });
     if (log.length > 10) log.length = 10;
     if (won) (S.sponsors || []).forEach(c => c.winBonus && book(`Siegprämie ${c.name}`, c.winBonus));
   }
   if (typeof storyAfterMatch === 'function') storyAfterMatch(M, kind, oppId);
   if (typeof proAfterMatch === 'function') proAfterMatch(M, kind, oppId);
   // Karriere-Matches zählen auch für den Trainingsplan des eigenen Profils
-  if (typeof planEvent === 'function' && typeof APP !== 'undefined' && APP && !(M.p && M.p[0] && M.p[0].team)) planEvent(APP.main, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
-  if (st.s180 >= 3) addNews(`${st.s180} × 180 in einem Match.`, 'good');
-  if (st.hiCo >= 150) addNews(`High Finish: ${st.hiCo} ausgecheckt.`, 'good');
-  if (st.nine) addNews('NEUN-DARTER!', 'big');
+  if (!M.sim && typeof planEvent === 'function' && typeof APP !== 'undefined' && APP && !(M.p && M.p[0] && M.p[0].team)) planEvent(APP.main, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
+  if (!M.sim && st.s180 >= 3) addNews(`${st.s180} × 180 in einem Match.`, 'good');
+  if (!M.sim && st.hiCo >= 150) addNews(`High Finish: ${st.hiCo} ausgecheckt.`, 'good');
+  if (!M.sim && st.nine) addNews('NEUN-DARTER!', 'big');
   checkAchievements();
   save();
 }

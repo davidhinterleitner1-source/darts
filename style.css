@@ -1685,3 +1685,8 @@ html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 
   .walkon:has(.wo-cmp) .vs { margin: 8px 0; }
 }
 @media (max-height: 600px) { .wo-cmp .wc-row:not(.tot) { display: none; } }
+
+/* Eigene Matches simulieren */
+.sim-row { margin-top: 8px; gap: 8px; }
+.sim-row .btn { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; font-size: 13px; padding: 0 8px; }
+@media (max-width: 360px) { .sim-row .btn { font-size: 12px; gap: 4px; } .sim-row .btn svg { display: none; } }

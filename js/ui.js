@@ -866,7 +866,7 @@ function showProfile(id) {
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
     ${typeof talentHistHTML === 'function' ? talentHistHTML(p) : ''}
     ${p.titleList && p.titleList.length ? `<div class="sec">Titel</div><div class="list">${p.titleList.slice(0, 8).map(t => `<div class="li"><div class="kw">${t.y}</div><div class="nmc"><b>${esc(t.n)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>` : ''}
-    ${!p.user ? `<div class="sec">Duelle mit dir · ${h ? h.w + ':' + h.l : '0:0'}</div>${log.length ? `<div class="list">${log.map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${esc(x.e)}</b><small>Dein Ø ${f1(x.a)}</small></div><div class="val ${x.w ? 'green' : 'redt'}">${esc(x.s)}</div></div>`).join('')}</div>` : '<p class="hint">Noch kein Duell.</p>'}` : ''}
+    ${!p.user ? `<div class="sec">Duelle mit dir · ${h ? h.w + ':' + h.l : '0:0'}</div>${log.length ? `<div class="list">${log.map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${esc(x.e)}</b><small>${x.sim ? 'simuliert' : 'Dein Ø ' + f1(x.a)}</small></div><div class="val ${x.w ? 'green' : 'redt'}">${esc(x.s)}</div></div>`).join('')}</div>` : '<p class="hint">Noch kein Duell.</p>'}` : ''}
     <div class="row" style="margin-top:14px"><button class="btn" onclick="editPlayer(${id})">${ic('edit', 18)} Bearbeiten</button><button class="btn" onclick="closeModal()">Schließen</button></div>`);
 }
 
@@ -928,7 +928,7 @@ function hubStats() {
   ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
   let h = `<div class="seg">${seg}</div>${trophyBtn}
     <div class="bigstat"><div><span class="kicker">3-Dart-Average</span><div class="huge">${f1(avg)}</div></div>${ringGauge(avg)}</div>
-    <div class="stat-grid">${tiles}</div>`;
+    <div class="stat-grid">${tiles}</div>${C.simM ? `<p class="hint">${C.simM} simulierte${C.simM === 1 ? 's' : ''} Match${C.simM === 1 ? '' : 'es'} – zählen für Bilanz und Rangliste, nicht für Average, Checkout & Co.</p>` : ''}`;
   h += dblStatsHTML(C);
   if (typeof heatSectionHTML === 'function' && C.seg) h += heatSectionHTML(C.seg);
   const hist = S.avgHistory.filter(x => sub === 'career' || x.s === S.season).slice(-40);
@@ -1088,7 +1088,7 @@ function renderTour() {
     show(tourHead(T) + `<main class="content">
       <div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">Qualifikation</span><span>${fmtText((T.ucfg && T.ucfg.fmt.q) || qualFmt())} · ${(T.ucfg && T.ucfg.start) || 501}</span></div>
       ${vsCard(0, T.qualOpp)}
-      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button></div>
+      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML() : ''}</div>
       <p class="hint center">Mit einem Sieg bist du im Hauptfeld.</p></main>`);
     return;
   }
@@ -1103,7 +1103,7 @@ function renderTour() {
     const fmt = userRoundFmt(T, T.round);
     top = `<div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">${roundName(T.rounds, T.round)}</span><span>${(T.ucfg && T.ucfg.start) || 501} · ${fmtText(fmt)}${fmt.sets ? ' · Set = FT 3 Legs' : ''}</span></div>
       ${vsCard(0, opp, T)}
-      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button></div>`;
+      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML() : ''}</div>`;
   } else if (T.userOut || !T.userIn) {
     top = `<div class="card"><b>${T.userIn ? (T.userGroupOut ? 'In der Gruppenphase ausgeschieden.' : 'Ausgeschieden – ' + roundName(T.rounds, T.elim[0])) : 'Du nimmst nicht teil.'}</b>
       <button class="btn primary block" style="margin-top:12px" onclick="finishRest()">Turnier zu Ende simulieren</button></div>`;
@@ -1119,7 +1119,7 @@ function renderGroups(T) {
   let top = '';
   if (opp != null) {
     top = `<div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">Gruppe ${'ABCD'[T.gm[T.pending].g]} · Spieltag ${T.md}</span><span>${fmtText(groupFmt(true))}</span></div>
-      ${vsCard(0, opp, T)}<button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button></div>`;
+      ${vsCard(0, opp, T)}<button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML() : ''}</div>`;
   } else {
     top = `<div class="card"><b>Spieltag ${T.md} von 3 ist gespielt.</b><button class="btn primary block" style="margin-top:12px" onclick="nextMatchday()">${T.md < 3 ? 'Nächster Spieltag' : 'K.-o.-Runde auslosen'}</button></div>`;
   }
