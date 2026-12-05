@@ -77,7 +77,7 @@ function startTourMatch() {
   const o = P(oppId);
   const motive = typeof motiveFactor === 'function' ? motiveFactor(oppId) : 1;
   const edge = typeof proEdge === 'function' ? proEdge() : 1;
-  const eff = o.avg * diffFactor() * motive * edge * (1 + R.normal(0, 0.035));
+  const eff = o.avg * diffFactor() * motive * edge * (1 + R.normal(0, typeof konSd === 'function' ? konSd(o) : 0.035));
   const opp = { id: oppId, name: o.name, nick: o.nick, country: o.country, avg: +eff.toFixed(1), dbl: o.dbl, bot: true, clutch: clutchOf(o) };
   const story = T.stage !== 'qual' && typeof storyLines === 'function' ? storyLines(oppId, T)[0] : '';
   const me = { id: 0, name: U().name, nick: U().nick, country: U().country, walkon: S.user.walkon, walkonKey: 'walkon_c' + SLOT, walkonStart: S.user.walkonStart || 0 };

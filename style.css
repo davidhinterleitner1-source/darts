@@ -1625,3 +1625,24 @@ html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 
   .ld-val { font-size: 26px; } .aw-grid { gap: 6px; } .aw-mini { padding: 8px 6px; }
   .tallist .spark { width: 52px; }
 }
+
+/* ---------- Spielerwerte ---------- */
+.attrs { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: var(--r); background: var(--surf); box-shadow: var(--elev), var(--hl); }
+.at-ovr { flex: none; width: 74px; height: 74px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surf2); box-shadow: var(--hl), inset 0 0 0 2px var(--line); }
+.at-ovr b { font-family: var(--disp); font-size: 36px; line-height: 1; }
+.at-ovr span { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); margin-top: 2px; }
+.at-ovr.a-top { background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 38%, var(--surf2)), var(--surf2)); box-shadow: var(--hl), inset 0 0 0 2px var(--gold), 0 0 22px rgba(214,166,52,.3); }
+.at-ovr.a-top b { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.at-ovr.a-good { box-shadow: var(--hl), inset 0 0 0 2px var(--green); }
+.at-list { flex: 1; min-width: 0; display: grid; gap: 7px; }
+.at-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 24px; align-items: center; gap: 8px; font-size: 12.5px; }
+.at-row span { color: var(--mut); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-row b { text-align: right; font-family: var(--disp); font-size: 16px; font-variant-numeric: tabular-nums; }
+.at-bar { display: block; height: 6px; border-radius: 3px; background: var(--surf3); overflow: hidden; }
+.at-bar i { display: block; height: 100%; border-radius: 3px; }
+.a-top .at-bar i { background: var(--gold-grad); } .a-top b { color: var(--gold); }
+.a-good .at-bar i { background: linear-gradient(90deg, #2f9e63, #5fd08f); } .a-good b { color: var(--green); }
+.a-mid .at-bar i { background: linear-gradient(90deg, #c99a2e, #e8c25a); }
+.a-low .at-bar i { background: linear-gradient(90deg, var(--accent), #ff8a5c); } .a-low b { color: var(--accent); }
+.at-row.na { opacity: .5; }
+@media (max-width: 360px) { .attrs { gap: 10px; padding: 12px; } .at-ovr { width: 60px; height: 60px; } .at-ovr b { font-size: 29px; } .at-row { grid-template-columns: 72px minmax(0, 1fr) 22px; gap: 6px; font-size: 12px; } }

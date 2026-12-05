@@ -298,6 +298,7 @@ function loadSlot(n) {
     if (!t) return false;
     S = JSON.parse(t); SLOT = n;
     upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); upgradeV6();
+    if (typeof attrsFromRoster === 'function') attrsFromRoster();
     return true;
   } catch (e) { S = null; SLOT = null; return false; }
 }
@@ -627,9 +628,9 @@ function createTour(evIdx, field, slots) {
   playRound(T);
   return T;
 }
-function aiSkill(p) { return makeSkill(p.avg * (1 + R.normal(0, 0.03)), p.dbl); }
-// Nervenstärke: Veranlagung + Erfahrung aus gewonnenen Majors
-function clutchOf(p) { return p ? clamp((p.clutch || 0) + Math.min(0.3, (p.majors || 0) * 0.06), -1, 1) : 0; }
+function aiSkill(p) { return makeSkill(p.avg * (1 + R.normal(0, typeof konSd === 'function' ? konSd(p) : 0.03)), p.dbl); }
+// Nervenstärke: Mentalität + Erfahrung (Majors, Titel, Jahre auf der Tour)
+function clutchOf(p) { return p ? clamp((p.clutch || 0) + (typeof expOf === 'function' ? expOf(p) : Math.min(0.3, (p.majors || 0) * 0.06)), -1, 1) : 0; }
 // Grund-Druck eines Matches: große Bühne + späte Runde
 const TV_TYPES = ['wc', 'masters', 'open', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'pl', 'plo', 'ws', 'wsf', 'wcup'];
 function isTv(type) { return TV_TYPES.includes(type); }
@@ -1322,6 +1323,7 @@ function applyRoster(list, history) {
     if (r.avg) p.avg = clamp(+r.avg, 40, 110);
     if (r.born) { p.born = +r.born; p.age = yr - p.born; } else if (r.age) p.age = clamp(+r.age, 15, 70);
     if (r.dbl != null) p.dbl = +r.dbl;
+    if (r.werte && typeof setAttrs === 'function') setAttrs(p, r.werte);
     if (r.titles != null) { p.titles = +r.titles; p.majors = +(r.majors || 0); p.wc = +(r.wc || 0); p.titleList = []; p.recent = []; }
     p.talent = p.age < 24 ? Math.max(p.talent || 0, 1) : 0;
     delete PHOTOS[ck(p.id)];

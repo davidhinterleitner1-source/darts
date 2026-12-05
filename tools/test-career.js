@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'storage'];
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'storage'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -88,6 +88,13 @@ const playSeason = `(() => {
 for (let s = 0; s < SEASONS; s++) {
   try { console.log(run(playSeason)); } catch (e) { errors.push('Saison ' + (s + 1) + ': ' + e.stack.slice(0, 400)); break; }
 }
+
+// ---------- Spielerwerte (1–20) ----------
+try {
+  run(`for (const p of S.players.slice(0, 300)) { const a = playerAttrs(p); for (const k of ['sc', 'dbl', 'men', 'kon', 'exp', 'ovr']) if (a[k] != null && !(a[k] >= 1 && a[k] <= 20)) throw new Error(p.name + ' ' + k + '=' + a[k]); attrsHTML(p); }
+    const q = S.players.find(p => !p.user); setAttrs(q, { doppel: 17, mentalitaet: 15, konstanz: 12 });
+    const b = playerAttrs(q); if (b.dbl !== 17 || b.men !== 15 || b.kon !== 12) throw new Error('Werte setzen/lesen passt nicht: ' + JSON.stringify(b));`);
+} catch (e) { errors.push('Spielerwerte: ' + e.message); }
 
 // ---------- Verkleinern darf nichts Wichtiges ändern ----------
 try {

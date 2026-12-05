@@ -860,7 +860,8 @@ function showProfile(id) {
     <div class="statline">
       <div><b>${p.s180 || 0}</b><span>180er ${seasonYear()}</span></div><div><b>${p.s180c || 0}</b><span>180er gesamt</span></div>
       <div><b>${p.hiCo || '–'}</b><span>High Finish</span></div><div><b>${p.nineC || 0}</b><span>Neun-Darter</span></div></div>
-    ${!p.user ? `<p class="hint">Nervenstärke: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
+    ${typeof attrsHTML === 'function' ? attrsHTML(p) : ''}
+    ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
     ${typeof talentHistHTML === 'function' ? talentHistHTML(p) : ''}
@@ -884,7 +885,7 @@ function editPlayer(id) {
     <div class="row2"><div><label>Nation</label><select id="e_country">${opts}</select></div>
     <div><label>Alter</label><input id="e_age" type="number" min="14" max="80" value="${p.age}"></div></div>
     ${p.user ? `<label>Walk-on-Song (Titel)</label><input id="e_songname" maxlength="40" value="${esc(S.user.walkon || '')}">${songPicker('e_song', !!AUDIO_URLS['walkon_c' + SLOT], S.user.walkonStart)}`
-      : `<label>Stärke (Profi-Average): <b id="e_avgv">${f1(p.avg)}</b></label><input id="e_avg" type="range" min="50" max="110" step="0.5" value="${p.avg}" oninput="e_avgv.textContent=(+this.value).toFixed(1)">`}
+      : `<label>Stärke (Profi-Average): <b id="e_avgv">${f1(p.avg)}</b></label><input id="e_avg" type="range" min="50" max="110" step="0.5" value="${p.avg}" oninput="e_avgv.textContent=(+this.value).toFixed(1)">${typeof attrsEditHTML === 'function' ? attrsEditHTML(p) : ''}`}
     <p class="hint">Fotos werden nur auf diesem Gerät gespeichert.</p>
     <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="saveEdit(${id})">Speichern</button></div>`);
 }
@@ -898,7 +899,11 @@ function saveEdit(id) {
     S.user.walkonStart = +$('#e_song_start').value || 0;
     if (songPick.e_song) saveWalkon('walkon_c' + SLOT, songPick.e_song).then(() => toast('Walk-on-Song gespeichert'));
   }
-  else p.avg = +$('#e_avg').value;
+  else {
+    const before = typeof playerAttrs === 'function' ? playerAttrs(p) : null;
+    p.avg = +$('#e_avg').value;
+    if (before) { const w = {}; for (const k of ['dbl', 'men', 'kon']) { const el = $('#e_' + k); if (el && (+el.value !== before[k] || k === 'dbl')) w[k] = +el.value; } setAttrs(p, w); }
+  }
   if (editPhoto !== undefined) {
     if (editPhoto) PHOTOS[ck(id)] = editPhoto; else delete PHOTOS[ck(id)];
     if (!savePhotos()) toast('Speicher voll – Foto konnte nicht gespeichert werden');

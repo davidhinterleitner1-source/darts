@@ -37,6 +37,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)
 - **Karriere-Realismus**: Sponsoren passend zum Ranglistenplatz (anfangs Firmen aus der Region), Order of Merit mit allen Spielern, Siegerpodest, Suche, Tour-Card-Grenze und Bewegungen, Pressekonferenz vor der Auslosung
 - **Tabellen neu gestaltet**: Talente mit Potenzial-Sternen und Ranglisten-Kurve, Liga-Tabelle mit Abend-Fortschritt und Play-off-Linie, Bestenliste mit Spitzenreiter je Kategorie, Ehrentafel mit Pokal-Karten, Rekordsiegern und Auszeichnungen
+- **Spielerwerte (1–20)**: Scoring, Doppel, Mentalität, Konstanz und Erfahrung plus Gesamtwert im Spielerprofil – sie steuern direkt die Simulation (Average, Doppelquote, Nerven unter Druck, Formschwankung). Im Spieler-Editor einstellbar; eine private Kaderdatei kann sie mit `werte: {doppel, mentalitaet, konstanz}` vorgeben
 - **Match-Komfort**: frühere Aufnahme antippen und korrigieren (spätere Aufnahmen werden wieder eingetragen), Schnellwahl lernt deine häufigsten Scores, Hinweis ohne Finish („119 werfen, 40 Rest“), Leg-Übersicht und **Revanche** am Matchende, Tastatur: Esc = Menü, Z = Zurück
 - **Design „Arena“**: dunkles Bühnenlicht, schwebende Navigation, große Tasten; passt auch auf kleine Handys (iPhone SE) ohne Verrutschen oder Scrollen im Match
 - **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil
@@ -129,6 +130,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/paths.js` – Karriere-Wege: Amateur-Start, Szenarien, Hardcore-Modus, TV-Experte und Trainer nach dem Karriereende
 - `js/brand.js` – Eigene Marke: Manager, Showkämpfe, Merch, Signature-Darts, Akademie
 - `js/extras.js` – Nations-Cup-Partner, Talente-Radar mit Werdegang und Wunderkindern, Rituale vor dem Match
+- `js/attrs.js` – Spielerwerte (Scoring, Doppel, Mentalität, Konstanz, Erfahrung), Anzeige im Profil und Editor
 - `js/board.js` – Dartboard-Anzeige: zeigt, wo die Pfeile stecken (bei Score-Eingabe geschätzt)
 - `js/storage.js` – Spielstände klein halten, Speicheranzeige, Notfall-Speichern
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
