@@ -323,6 +323,9 @@ function applyVisit(M, i, v) {
     if (M.legDarts[i] <= 9) { st.nine++; ev.nine = true; }
     ev.leg = true; ev.legDarts = M.legDarts[i];
     M.legWinners.push(i);
+    // Leg-Verlauf für die Übersicht am Matchende
+    const lp = M.p.map(() => 0); for (const x of M.log) lp[x.i] += x.score;
+    (M.legHist = M.legHist || []).push({ w: i, d: M.legDarts.slice(), p: lp, co: pts });
     M.legs[i]++;
     let newSet = false;
     if (M.fmt.sets) {

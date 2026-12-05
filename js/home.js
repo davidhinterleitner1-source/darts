@@ -193,14 +193,14 @@ function startLocal() {
     APP.lastSetup = JSON.parse(JSON.stringify(s)); saveApp();
     const fmt = s.mode === 'sets' ? { sets: s.to, legs: 3 } : { legs: s.to, sets: 0 };
     if (s.din) fmt.din = true;
-    return beginMatch(sides, fmt, { kind: 'local', title: '2 gegen 2', sub: `${s.start} · ${fmtText(fmt)}`, start: s.start });
+    return beginMatch(sides, fmt, { kind: 'local', title: '2 gegen 2', sub: `${s.start} · ${fmtText(fmt)}`, start: s.start, setup: JSON.parse(JSON.stringify(s)) });
   }
   APP.lastSetup = JSON.parse(JSON.stringify(s)); saveApp();
   if (s.game === 'party') return beginParty(players, s.pgame || 'killer', s.popts && s.popts[s.pgame || 'killer']);
   if (s.game === 'cricket') return beginCricket(players, { variant: s.variant || 'std', legs: s.to, maxRounds: s.rounds || 0 });
   const fmt = s.mode === 'sets' ? { sets: s.to, legs: 3 } : { legs: s.to, sets: 0 };
   if (s.din) fmt.din = true;
-  beginMatch(players, fmt, { kind: 'local', title: players.length === 2 ? 'Match' : `${players.length}-Spieler-Match`, sub: `${s.start} · ${fmtText(fmt)}`, start: s.start });
+  beginMatch(players, fmt, { kind: 'local', title: players.length === 2 ? 'Match' : `${players.length}-Spieler-Match`, sub: `${s.start} · ${fmtText(fmt)}`, start: s.start, setup: JSON.parse(JSON.stringify(s)) });
 }
 
 /* ================= Statistik ================= */

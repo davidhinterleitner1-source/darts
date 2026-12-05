@@ -230,7 +230,8 @@ function renderMatch() {
     let rem = M.rem[i];
     if (on && AM.dIn.length && isHumanTurn()) { const e = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]); if (!e.bust) rem = M.rem[i] - e.score; }
     const needIn = M.fmt.din && !M.inOk[i];
-    const co = needIn ? { text: 'Erst ein Doppel', mine: false } : coFor(th, rem);
+    let co = needIn ? { text: 'Erst ein Doppel', mine: false } : coFor(th, rem);
+    if (!co.text && !needIn) co = { text: setupHint(rem), su: true };
     const last = [...M.log].reverse().find(x => x.i === i);
     return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}">
       <div class="last">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
@@ -238,12 +239,12 @@ function renderMatch() {
       ${side.team ? `<div class="thrower">Am Wurf: <b>${esc(firstName(th.name))}</b></div>` : ''}
       <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}${!M.done && onMatchDart(M, i) ? '<span class="mdart">Matchdarts</span>' : ''}</div>
       <div class="rem">${rem}</div>
-      <div class="co ${co.mine ? 'mine' : ''}">${co.text}</div>
+      <div class="co ${co.mine ? 'mine' : ''} ${co.su ? 'su' : ''}">${co.text}</div>
       <div class="ps"><span>Ø <b>${f1(statAvg(st))}</b></span><span>Darts <b>${M.legDarts[i]}</b></span></div>
     </div>`;
   };
-  const vlog = M.log.slice().reverse().slice(0, 16).map(x =>
-    `<span class="${M.p[x.i].bot ? 'op' : 'me'} ${x.score >= 100 ? 'hi' : ''}">${esc(x.th || sideLabel(M.p[x.i]))} ${x.bust ? 'Bust' : x.score}${x.fin ? ' ✓' : ''}</span>`).join('');
+  const vlog = M.log.map((x, k) => [x, k]).reverse().slice(0, 16).map(([x, k]) =>
+    `<span class="${M.p[x.i].bot ? 'op' : 'me'} ${x.score >= 100 ? 'hi' : ''}" ${M.p[x.i].bot || M.done ? '' : `onclick="logTap(${k})"`}>${esc(x.th || sideLabel(M.p[x.i]))} ${x.bust ? 'Bust' : x.score}${x.fin ? ' ✓' : ''}</span>`).join('');
   const legInfo = M.fmt.sets ? `Set ${M.sets.reduce((a, b) => a + b, 0) + 1} · Leg ${M.legs.reduce((a, b) => a + b, 0) + 1}` : `Leg ${M.legNo}`;
   let input;
   if (isHumanTurn()) input = setting('dartInput') ? dartPadHTML() : visitPadHTML();
@@ -274,7 +275,7 @@ function whoTurnHTML() {
 }
 function visitPadHTML() {
   const M = AM.M;
-  const quick = [26, 41, 45, 55, 60, 81, 85, 95, 100, 121, 140, 180]
+  const quick = quickScores(thrower(M))
     .map(v => `<button class="${v >= 100 ? 't' : ''}" onclick="submitUser(${v})">${v}</button>`).join('');
   const canCo = canFinish(M.rem[M.turn]) && !(M.fmt.din && !M.inOk[M.turn]);
   return `<div class="input">${modeSwitch()}
@@ -317,6 +318,8 @@ function onKey(e) {
   if (/^[0-9]$/.test(e.key)) press(+e.key);
   else if (e.key === 'Backspace') delKey();
   else if (e.key === 'Enter') okKey();
+  else if (e.key === 'Escape') pauseMenu();
+  else if (e.key === 'z' || e.key === 'Z') { if (setting('dartInput')) dBack(); else undo(); }
 }
 // Generischer Auswahl-Dialog (auch vom Training benutzt)
 function ask(title, sub, opts, cb, cancel = true) {
@@ -336,6 +339,7 @@ function submitUser(v) {
   const M = AM.M, i = M.turn;
   if (v > 180 || IMPOSSIBLE_VISITS.has(v)) { toast(`${v} ist mit 3 Darts nicht möglich`); inp = ''; updDisp(); return; }
   const rem = M.rem[i];
+  countScore(thrower(M), v, rem);
   const md = minDarts(rem);
   const track = setting('dblTrack');
   const needIn = M.fmt.din && !M.inOk[i];
@@ -406,6 +410,7 @@ function commit(v) {
   inp = ''; AM.dIn = [];
   const pre = typeof tvPre === 'function' ? tvPre(AM.M, i) : null;
   const ev = applyVisit(AM.M, i, v);
+  if (AM.replay) { const r = AM.replay; AM.replay = null; if (!ev.leg) replayLater(r); }
   sfx('dart');
   callScore(ev, i);
   let flashed = false;
@@ -419,7 +424,7 @@ function undo() {
   if (busy || !AM || !AM.undo.length) return;
   if (typeof hcBlockUndo === 'function' && hcBlockUndo()) return;
   AM.M = JSON.parse(AM.undo.pop());
-  inp = ''; AM.dIn = [];
+  inp = ''; AM.dIn = []; AM.replay = null;
   persist();
   renderMatch();
   toast('Letzte Aufnahme zurückgenommen');
@@ -537,6 +542,7 @@ function pauseMenu() {
     <p class="center small mut">${esc(AM.ctx.title)} · ${fmtText(AM.M.fmt)} · Stand ${scoreText(AM.M)}</p>
     <button class="btn primary block" onclick="closeModal()">Weiterspielen</button>
     <button class="btn block" onclick="closeModal();pauseMatch()">Pausieren</button>
+    <p class="hint center">Tipp: Tippe oben in der Score-Leiste auf eine eigene Aufnahme, um sie zu korrigieren.</p>
     <button class="btn danger block" onclick="closeModal();${career ? 'forfeit()' : 'abortLocal()'}">${career ? 'Aufgeben' : 'Match abbrechen (nicht werten)'}</button>`);
 }
 function pauseMatch() {
@@ -590,13 +596,15 @@ function matchEnd() {
     <h2>${career ? (M.winner === 0 ? 'Gewonnen' : 'Verloren') : esc(W.name) + ' gewinnt'}</h2>
     <div class="bigscore ${won ? 'won' : ''}">${scoreText(M)}</div>
     <div class="small mut">${M.p.map(p => esc(p.name)).join(' vs ')}</div></div>
-    ${table}
-    <button class="btn primary block" style="margin-top:16px" onclick="closeModal();finishMatch()">Weiter</button>`);
+    ${table}${legListHTML(M)}
+    ${canRematch() ? `<div class="row" style="margin-top:16px"><button class="btn" onclick="closeModal();finishMatch()">Fertig</button><button class="btn primary" onclick="closeModal();finishMatch(true)">${ic('undo', 18)} Revanche</button></div>`
+      : `<button class="btn primary block" style="margin-top:16px" onclick="closeModal();finishMatch()">Weiter</button>`}`);
   $('#modal').dataset.lock = '1';
   if (!W.bot) speak(`${W.name} wins, ${scoreText(M).replace(/–/g, ' to ')}!`);
 }
-function finishMatch() {
+function finishMatch(rematch) {
   delete $('#modal').dataset.lock;
+  if (typeof saveApp === 'function') saveApp();
   document.removeEventListener('keydown', onKey);
   const A = AM; AM = null; busy = false;
   if (typeof tvClear === 'function') tvClear();
@@ -606,6 +614,7 @@ function finishMatch() {
     if (A.ctx.cup && typeof cupMatchDone === 'function') return cupMatchDone(A.ctx.cup, A.M);
     if (A.ctx.spar && typeof sparDone === 'function') return sparDone(A.ctx.spar, A.M);
     if (A.ctx.brandShow && typeof brandShowDone === 'function') return brandShowDone(A.ctx.brandShow, A.M);
+    if (rematch && A.ctx.setup) { SETUP = JSON.parse(JSON.stringify(A.ctx.setup)); return startLocal(); }
     return go('play');
   }
   if (A.ctx.kind === 'wcup') {
@@ -637,3 +646,95 @@ function finishMatch() {
   flushAchievements();
   if (ivc) maybeInterview(ivc);
 }
+
+/* ---------------- Komfort im Match ---------------- */
+// Kein Finish möglich: welche Punktzahl lässt ein gutes Doppel stehen?
+const GOOD_LEAVES = [40, 32, 36, 24, 16, 20, 8];
+function setupHint(rem) {
+  if (rem <= 1 || rem > 230 || (rem <= 170 && canFinish(rem))) return '';
+  for (const lim of [60, 100, 140, 180]) for (const L of GOOD_LEAVES) {
+    const s = rem - L;
+    if (s > 0 && s <= lim && !IMPOSSIBLE_VISITS.has(s)) return `Kein Finish · ${s} werfen, ${L} Rest`;
+  }
+  return '';
+}
+// Schnellwahl lernt die eigenen häufigsten Aufnahmen
+const QUICK_DEFAULT = [26, 41, 45, 55, 60, 81, 85, 95, 100, 121, 140, 180];
+function scoreKey(p) {
+  if (!p || p.bot) return null;
+  if (p.pid != null) return 'p' + p.pid;
+  if (p.id === 0 && typeof S !== 'undefined' && S && APP.main != null) return 'p' + APP.main;
+  return null;
+}
+function countScore(p, v, rem) {
+  const k = scoreKey(p);
+  if (!k || !v || v >= rem || v > 180) return; // Checkouts und Busts zählen nicht
+  const f = ((APP.qfreq = APP.qfreq || {})[k] = APP.qfreq[k] || {});
+  f[v] = (f[v] || 0) + 1;
+}
+function quickScores(p) {
+  const k = scoreKey(p);
+  AM.qc = AM.qc || {};
+  if (AM.qc[k || '-']) return AM.qc[k || '-']; // während des Matches stabil – keine springenden Tasten
+  const f = (k && APP.qfreq && APP.qfreq[k]) || {};
+  const mine = Object.entries(f).filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]).map(([v]) => +v).slice(0, 9);
+  const set = new Set([...mine, 100, 140, 180]);
+  for (const d of QUICK_DEFAULT) { if (set.size >= 12) break; set.add(d); }
+  return (AM.qc[k || '-'] = [...set].slice(0, 12).sort((a, b) => a - b));
+}
+// Eine frühere Aufnahme korrigieren: Match auf den Stand davor zurücksetzen
+function logTap(k) {
+  if (!AM || busy || AM.M.done) return;
+  const M = AM.M, x = M.log[k];
+  if (!x || M.p[x.i].bot) return;
+  let at = -1;
+  for (let j = AM.undo.length - 1; j >= 0; j--) {
+    const st = JSON.parse(AM.undo[j]);
+    if (st.legNo === M.legNo && st.log.length === k) { at = j; break; }
+    if (st.legNo !== M.legNo) break;
+  }
+  if (at < 0) return toast('Diese Aufnahme lässt sich nicht mehr ändern');
+  const later = M.log.length - k - 1;
+  modal(`<h2 class="center">Aufnahme korrigieren</h2>
+    <p class="center mut small">${esc(x.th || sideLabel(M.p[x.i]))}: <b>${x.bust ? 'Bust' : x.score}</b> (Rest danach ${x.rem})</p>
+    <p class="center small">Gib danach den richtigen Score ein.${later ? ` ${later === 1 ? 'Die Aufnahme danach wird' : `Die ${later} Aufnahmen danach werden`} automatisch wieder eingetragen, solange sie noch passen.` : ''}</p>
+    <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="closeModal();logRewind(${at})">Zurücksetzen</button></div>`);
+}
+function logRewind(at) {
+  if (!AM || busy) return;
+  if (typeof hcBlockUndo === 'function' && hcBlockUndo()) return;
+  const k = JSON.parse(AM.undo[at]).log.length;
+  AM.replay = AM.M.log.slice(k + 1).map(x => ({ i: x.i, score: x.score, bust: x.bust, fin: x.fin, darts: x.darts }));
+  AM.M = JSON.parse(AM.undo[at]);
+  AM.undo = AM.undo.slice(0, at);
+  inp = ''; AM.dIn = [];
+  persist();
+  renderMatch();
+  toast('Zurückgesetzt – gib den richtigen Score ein');
+  maybeAI();
+}
+// nach einer Korrektur: spätere Aufnahmen wieder eintragen, solange sie gültig bleiben
+function replayLater(list) {
+  const M = AM.M;
+  let n = 0;
+  for (const y of list) {
+    if (M.done || M.turn !== y.i || y.fin || y.bust) break;
+    if (y.score >= M.rem[y.i] - 1) break; // würde jetzt checken oder überwerfen – neu eingeben
+    if (!M.p[y.i].bot) { AM.undo.push(JSON.stringify(M)); if (AM.undo.length > 30) AM.undo.shift(); }
+    applyVisit(M, y.i, { score: y.score, darts: y.darts });
+    n++;
+  }
+  if (n) setTimeout(() => toast(`${n} spätere Aufnahme${n > 1 ? 'n' : ''} wieder eingetragen`), 50);
+  const left = list.length - n;
+  if (left) setTimeout(() => toast(`Ab hier bitte neu eingeben (${left} Aufnahme${left > 1 ? 'n' : ''})`), 900);
+}
+// Leg-Übersicht fürs Matchende
+function legListHTML(M) {
+  const LH = M.legHist || [];
+  if (LH.length < 2) return '';
+  return `<div class="sec">Legs</div><div class="list leglist">${LH.map((L, k) => `<div class="li">
+    <div class="kw">Leg<b>${k + 1}</b></div>
+    <div class="nmc"><b>${esc(sideLabel(M.p[L.w]))}</b><small>${M.p.map((p, j) => `${esc(sideLabel(p))} Ø ${f1(L.d[j] ? L.p[j] / L.d[j] * 3 : 0)}`).join(' · ')}</small></div>
+    <div class="val">${L.d[L.w]} D<small>Finish ${L.co}</small></div></div>`).join('')}</div>`;
+}
+function canRematch() { return AM && AM.ctx.kind === 'local' && AM.ctx.setup && !AM.ctx.cup && !AM.ctx.spar && !AM.ctx.brandShow; }

@@ -1421,3 +1421,9 @@ html[data-theme="light"] .dgrid button { background: linear-gradient(180deg, #ff
   .sb.n4 .pl .ls { display: none; }
   .sb.n4 .pl { padding: 6px 9px 5px; }
 }
+/* Match-Komfort */
+.sb .pl .co.su { color: var(--mut); font-weight: 600; letter-spacing: 0; }
+.vlog span[onclick] { cursor: pointer; }
+.vlog span[onclick]:active { transform: scale(.94); }
+.leglist .li { min-height: 48px; padding: 8px 12px; }
+.leglist .kw b { font-size: 16px; }
