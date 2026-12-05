@@ -51,6 +51,9 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
   - Coach (drei Stufen) mit Trainingstipps aus deiner Schwächen-Analyse, Trainingslager mit echten Trainingseinheiten
   - Verletzungen mit Zwangspausen, Formkrisen, Turnierplanung mit Frische-Prognose
   - Ausrüstung mit kleinen Effekten, Pressekonferenzen vor TV-Turnieren, Social-Media-Feed mit eigenen Posts
+  - TV-Feeling: Kommentator-Einblendungen (Finishes, Breaks, Matchdarts, Neun-Darter-Alarm), Publikum mit Jubel, Applaus und Raunen je nach Bühne und Heimvorteil, Ergebnisse von den anderen Boards
+  - Wöchentliche Darts-Zeitung mit Schlagzeilen, Sensationen, Weltrangliste, Zahl der Woche und Vorschau
+  - Rekordbuch mit Allzeit-Rekorden der Karriere-Welt, die du selbst brechen kannst
   - Karriere-Vision (mehrjährige Ziele) und Hall of Fame beim Karriereende
 
 **Karriere (eigener Modus, 3 Speicherplätze)**

@@ -13,7 +13,7 @@ function defaultApp() {
     records: {},      // pid → {spiel: {best, plays, last, hist: []}}
     history: [],      // letzte lokale Matches
     settings: { caller: true, sounds: true, speed: 'normal', dblTrack: true, wake: true, bigView: false, dartInput: false, voice: false,
-      theme: 'dark', fontSize: 'normal', haptics: true, soundPack: 'classic', callerLang: 'en', voiceName: '', voiceRate: 1, voicePitch: 0.85, ownCalls: false },
+      theme: 'dark', fontSize: 'normal', haptics: true, soundPack: 'classic', callerLang: 'en', voiceName: '', voiceRate: 1, voicePitch: 0.85, ownCalls: false, commentary: true, crowd: true },
     activeMatch: null, activeCricket: null, activeParty: null, lastSetup: null,
     plan: {}          // pid → täglicher Trainingsplan & Serie
   };

@@ -649,11 +649,13 @@ function trackStats(id, st, avg) {
   const p = P(id); if (!p) return;
   const n180 = st.s180 || 0;
   p.s180 = (p.s180 || 0) + n180; p.s180c = (p.s180c || 0) + n180; p.hiCo = Math.max(p.hiCo || 0, st.hiCo || 0); p.hiAvg = Math.max(p.hiAvg || 0, avg || 0);
-  if (st.nine) { p.nine += st.nine; p.nineC += st.nine; if (!SILENT && !p.user) addNews(`Neun-Darter! ${p.name} spielt das perfekte Leg.`, 'big'); }
+  if (st.nine) { p.nine += st.nine; p.nineC += st.nine; if (!SILENT && !p.user) addNews(`Neun-Darter! ${p.name} spielt das perfekte Leg.`, 'big'); if (!SILENT && typeof paperAdd === 'function') paperAdd(p.user ? 150 : 60, `Neun-Darter von ${p.name}!`, 'Das perfekte Leg – neun Darts, 501 Punkte.', 'nine'); }
+  if (typeof recMatch === 'function') recMatch(id, st, avg);
 }
 function trackMatch(id, avg, won) {
   const p = P(id); if (!p) return;
   won ? p.sw++ : p.sl++;
+  if (typeof recStreak === 'function') recStreak(id, won);
   if (avg > 0) { p.sAvg += avg; p.sAvgN++; }
 }
 function playRound(T) {
@@ -881,6 +883,7 @@ function finishTour(T, silent) {
   }
   ev.done = true;
   ev.winner = T.winner;
+  if (typeof recAfterTour === 'function') recAfterTour(T, ev, silent);
   if (['masters', 'open', 'plo', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc', 'wsf'].includes(T.type)) {
     const f = T.res[T.rounds - 1] && T.res[T.rounds - 1][0];
     S.honours = S.honours || {};
@@ -944,6 +947,7 @@ function finishTour(T, silent) {
   rollRanking(weekNo(ev.kw));
   if (!silent && typeof storyAfterTour === 'function') storyAfterTour(T, ev, all.has(0));
   if (!silent && typeof proWeek === 'function') proWeek(T, ev, all.has(0));
+  if (!silent && typeof paperAfterTour === 'function') paperAfterTour(T, ev, all.has(0));
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
@@ -1014,6 +1018,7 @@ function goalStatus(g) {
 /* ---------------- Saisonende ---------------- */
 function seasonOver() { return S.evIdx >= S.calendar.length; }
 function endSeason(silent = false) {
+  if (typeof recSeasonEnd === 'function') recSeasonEnd(silent);
   const u = U();
   const review = !silent && typeof buildReview === 'function' ? buildReview() : null;
   const summary = { season: S.season, year: seasonYear(), rank: rankOf(0), earnings: u.prize[0], titles: S.titles.filter(t => t.season === S.season).length,
@@ -1306,6 +1311,7 @@ function applyRoster(list, history) {
     S.players.forEach(p => p.titleList && p.titleList.sort((a, b) => b.y - a.y));
   }
   savePhotos();
+  S.recs = null; S.recsMe = {}; // Rekordbuch passend zum neuen Kader neu anlegen
   return n;
 }
 function rosterExport() {

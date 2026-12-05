@@ -426,6 +426,7 @@ function renderHub() {
   if (!S) return renderCareerMenu();
   NAV = 'career';
   if (typeof proOnHub === 'function') proOnHub();
+  if (typeof paperOnHub === 'function') paperOnHub();
   const u = U();
   const rk = rankOf(0), mv = rankMove(0);
   const ev = currentEvent();
@@ -475,7 +476,7 @@ function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
   let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h += nextEventCard() + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + goalsHTML();
+  h += nextEventCard() + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + goalsHTML();
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
   const lastM = S.avgHistory.slice(-10);
   const u = U();
@@ -893,6 +894,7 @@ function hubMore() {
   const st = S.settings;
   return `<div class="sec nomt">Erfolge · ${got} von ${ACHIEVEMENTS.length}</div>
     <div class="list ach-list">${ACHIEVEMENTS.map(a => `<div class="li ${S.achievements[a.id] ? '' : 'locked'}"><i class="ach-mark">${S.achievements[a.id] ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(a.t)}</b><small>${esc(a.d)}</small></div></div>`).join('')}</div>
+    ${typeof tvMoreHTML === 'function' ? tvMoreHTML() : ''}
     ${financeHTML()}
     <div class="sec">Spieler & Kader</div><div class="card">
       <p class="hint nomt">In den Tabellen auf einen Spieler tippen, um Name, Nation, Stärke und Foto zu ändern. Oder einen kompletten Kader laden:</p>

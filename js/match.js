@@ -87,6 +87,7 @@ function beginMatch(players, fmt, ctx) {
   if (APP.activeCricket) { toast('Es läuft noch ein Cricket-Spiel'); return resumeCricket(); }
   if (APP.activeParty) { toast('Es läuft noch ein Partyspiel'); return resumeParty(); }
   if (activeMatchAny()) { toast('Es läuft bereits ein Match'); return resumeMatch(APP.activeMatch ? 'app' : 'career'); }
+  if (typeof tvWalkon === 'function') tvWalkon(players, ctx);
   showWalkon(players, ctx, starter => {
     const M = newMatch(players, fmt, starter, ctx.start || 501);
     AM = { M, ctx, undo: [], dIn: [] };
@@ -361,10 +362,11 @@ function commit(v) {
   AM.undo.push(JSON.stringify(AM.M));
   if (AM.undo.length > 30) AM.undo.shift();
   inp = ''; AM.dIn = [];
+  const pre = typeof tvPre === 'function' ? tvPre(AM.M, i) : null;
   const ev = applyVisit(AM.M, i, v);
   sfx('dart');
   callScore(ev, i);
-  afterVisit(ev, i);
+  afterVisit(ev, i, pre);
 }
 function undo() {
   if (busy || !AM || !AM.undo.length) return;
@@ -388,8 +390,9 @@ function callScore(ev, i) {
   const th = thrower(M, nx);
   if (!ev.leg && !M.done && nx !== i && !th.bot && canFinish(M.rem[nx]) && !(M.fmt.din && !M.inOk[nx])) speak(`${firstName(th.name)}, you require ${M.rem[nx]}`);
 }
-function afterVisit(ev, i) {
+function afterVisit(ev, i, pre) {
   const M = AM.M;
+  if (pre && typeof tvAfterVisit === 'function') tvAfterVisit(ev, i, pre);
   persist();
   renderMatch();
   if (ev.score === 180) banner('180', 'max', 1200);
@@ -439,10 +442,11 @@ function aiTurn() {
       if (v.bust) { const s = $('#aisum'); if (s) s.textContent = 'BUST'; }
       setTimeout(() => {
         if (!AM || AM.M !== M) return;
+        const pre = typeof tvPre === 'function' ? tvPre(M, i) : null;
         const ev = applyVisit(M, i, v);
         busy = false;
         callScore(ev, i);
-        afterVisit(ev, i);
+        afterVisit(ev, i, pre);
       }, Math.max(350, step * 0.8));
     }
   };
@@ -546,6 +550,7 @@ function finishMatch() {
   delete $('#modal').dataset.lock;
   document.removeEventListener('keydown', onKey);
   const A = AM; AM = null; busy = false;
+  if (typeof tvClear === 'function') tvClear();
   clearActive(A.ctx);
   if (!isCareerCtx(A.ctx)) {
     recordLocalMatch(A.M);

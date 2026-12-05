@@ -222,6 +222,8 @@ function prefsSectionHTML() {
       <button class="rowbtn" onclick="callerSetup()">${ic('mic', 18)}<span>Caller einstellen</span><small>${callerLangCode() === 'de' ? 'Deutsch' : 'Englisch'}${st.ownCalls ? ' · eigene Ansagen' : ''}</small></button>
       <label>Soundpaket</label><div class="chips">${Object.entries(SOUND_PACKS).map(([k, t]) => `<button class="chip ${(st.soundPack || 'classic') === k ? 'on' : ''}" onclick="APP.settings.soundPack='${k}';saveApp();previewPack('${k}');go('profile')">${t}</button>`).join('')}</div>
       <div class="switch"><span>Vibration bei Treffern<small>${esc(hapticSupportText())}</small></span><input type="checkbox" ${st.haptics ? 'checked' : ''} onchange="APP.settings.haptics=this.checked;saveApp();if(this.checked)haptic('big')"></div>
+      <div class="switch"><span>TV-Kommentator<small>Einblendungen in Karriere-Matches: Finishes, Breaks, Matchdarts, andere Boards</small></span><input type="checkbox" ${st.commentary !== false ? 'checked' : ''} onchange="APP.settings.commentary=this.checked;saveApp()"></div>
+      <div class="switch"><span>Publikum<small>Jubel, Applaus und Raunen in Karriere-Matches – je größer die Bühne, desto lauter</small></span><input type="checkbox" ${st.crowd !== false ? 'checked' : ''} onchange="APP.settings.crowd=this.checked;saveApp();if(this.checked&&typeof crowd==='function')crowd('roar',0.8)"></div>
     </div>
     <button class="rowbtn" style="margin-top:10px" onclick="showTutorial()">${ic('play', 18)}<span>Einführung ansehen</span><small>Die wichtigsten Funktionen in einer Minute</small></button>`;
 }
