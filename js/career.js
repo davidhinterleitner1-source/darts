@@ -1140,15 +1140,31 @@ function expireOffers() {
 
 /* ---------------- Sponsoren (melden sich im Saisonverlauf per Mail) ---------------- */
 const SPONSOR_CATS = { darts: 'Ausrüster', main: 'Hauptsponsor', partner: 'Partner' };
-const FICT_SPONSORS = {
-  darts: ['Arrowcraft', 'Treble Tech', 'FlightLine', 'Tungsten Works', 'Steel Tip Pro', 'Board Kings'],
-  main: ['Autohaus Berger', 'Brauerei Hofmann', 'Elektro Stein', 'Checkout Bank', 'Maximum Sports', 'OcheWear'],
-  partner: ['Ton80 Drinks', 'Oche Kebab', 'Bullseye Energy', 'Sportbar Doppel 16', 'Fitness Nord', 'Optik Klar'],
+const FICT_SPONSORS = { // nach Ansehen sortiert – vorne die großen Marken
+  darts: ['Arrowcraft', 'Treble Tech', 'Tungsten Works', 'Oche Pro', 'Bullseye Gear', 'Arrow Masters'],
+  main: ['Checkout Bank', 'Maximum Sports', 'Atlas Energie', 'OcheWear', 'Nordstern Versicherung', 'Brauhaus Krone'],
+  partner: ['Velocity Watches', 'Bullseye Energy', 'Nordwind Reisen', 'Checkout Cola', 'Optima Tech', 'Ton80 Drinks'],
 };
-function sponsorPool(cat) {
+// Kleine Firmen aus der Region – so fängt jede Karriere an
+const LOCAL_SPONSORS = {
+  darts: ['Dartshop am Markt', 'Steel Tip Pro', 'Board Kings', 'FlightLine'],
+  main: ['Autohaus Berger', 'Brauerei Hofmann', 'Elektro Stein', 'Fliesen Krause', 'Bäckerei Lang', 'Getränke Vogt'],
+  partner: ['Oche Kebab', 'Sportbar Doppel 16', 'Fitness Nord', 'Optik Klar', 'Pizzeria Treble', 'Getränkemarkt Sonne'],
+};
+// Sponsor-Stufe: 0 = ohne Tour Card … 5 = Top 8 (Popularität hebt eine Stufe)
+function sponsorTier() {
+  const rk = oom(U()) > 0 ? rankOf(0) : 999, card = U().card;
+  const t = !card ? 0 : rk <= 8 ? 5 : rk <= 16 ? 4 : rk <= 32 ? 3 : rk <= 64 ? 2 : 1;
+  return Math.min(5, t + ((S.pop || 0) >= 60 && t >= 1 ? 1 : 0));
+}
+// Listen sind nach Ansehen sortiert: große Marken nur für Spieler aus der Weltspitze
+function sponsorPool(cat, tier = sponsorTier()) {
   const priv = S.sponsorNames || (S.realNames && typeof window !== 'undefined' && window.PRIVATE_ROSTER && window.PRIVATE_ROSTER.sponsors) || null;
-  const list = priv && priv[cat];
-  return list && list.length ? list : FICT_SPONSORS[cat];
+  const big = priv && priv[cat] && priv[cat].length ? priv[cat] : FICT_SPONSORS[cat];
+  const half = Math.ceil(big.length / 2);
+  if (tier >= 4) return big.slice(0, half);
+  if (tier >= 2) return big.slice(half);
+  return LOCAL_SPONSORS[cat];
 }
 // Popularität macht Sponsoren großzügiger: 0 → ×0,8 · 25 → ×1 · 100 → ×1,6
 function popFactor() { return 0.8 + (S.pop || 0) / 100 * 0.8; }

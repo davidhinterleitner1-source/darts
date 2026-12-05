@@ -433,7 +433,7 @@ function answerPress(tone) {
     <p class="iv-said">„${esc(quote)}“</p>
     <div class="list ivfx">${fx.map(([kk, t]) => `<div class="li"><i class="fx ${kk}">${kk === 'up' ? '+' : '−'}</i><div class="nmc"><b>${esc(t)}</b></div></div>`).join('')}
       <div class="li"><i class="fx up">${ic('target', 14)}</i><div class="nmc"><b>${formLabel()}</b><small>${esc(edgeText())}</small></div></div></div>
-    <button class="btn primary block" style="margin-top:14px" onclick="delete $('#modal').dataset.lock;closeModal()">Auf ans Board</button>`);
+    <button class="btn primary block" style="margin-top:14px" onclick="pressDone()">${S.activeTour && !S.activeTour.drawn ? 'Zur Auslosung' : 'Auf ans Board'}</button>`);
   $('#modal').dataset.lock = '1';
 }
 

@@ -1427,3 +1427,50 @@ html[data-theme="light"] .dgrid button { background: linear-gradient(180deg, #ff
 .vlog span[onclick]:active { transform: scale(.94); }
 .leglist .li { min-height: 48px; padding: 8px 12px; }
 .leglist .kw b { font-size: 16px; }
+.li.rank-more { justify-content: center; gap: 8px; }
+.li.rank-more .btn { flex: 1; max-width: 200px; }
+/* Auslosung: Paarungen erst nach dem Ziehen */
+.draw-rest { opacity: 0; transform: translateY(10px); transition: opacity .45s, transform .45s; pointer-events: none; }
+.draw-rest.show { opacity: 1; transform: none; pointer-events: auto; }
+
+/* ---------- Trophäenschrank v2: Vitrine ---------- */
+.tro-hero { position: relative; overflow: hidden; text-align: center; padding: 26px 16px 20px; margin-bottom: 12px; border-radius: 22px; cursor: pointer;
+  background: radial-gradient(70% 60% at 50% 0%, rgba(246,211,122,.20), transparent 70%), linear-gradient(180deg, #17140d, var(--surf) 70%); border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); box-shadow: var(--elev); }
+.tro-hero.empty { cursor: default; }
+.tro-spot, .tro-detail .tro-spot { position: absolute; left: 50%; top: -40px; width: 240px; height: 260px; transform: translateX(-50%); pointer-events: none;
+  background: conic-gradient(from 160deg at 50% 0%, transparent 0deg, rgba(255,236,180,.16) 20deg, rgba(255,236,180,.16) 40deg, transparent 60deg); filter: blur(6px); }
+.tro-big { position: relative; display: inline-block; animation: troRise .7s cubic-bezier(.2,1.2,.4,1) both; }
+.tro-big .trophy { filter: drop-shadow(0 14px 18px rgba(0,0,0,.6)) drop-shadow(0 0 22px rgba(246,211,122,.25)); }
+.tro-big.ghost { opacity: .22; filter: grayscale(1); }
+.tro-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; -webkit-mask: radial-gradient(circle, #000 55%, transparent 70%); mask: radial-gradient(circle, #000 55%, transparent 70%); }
+.tro-shine::after { content: ''; position: absolute; top: -20%; bottom: -20%; width: 30%; left: -40%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: troShine 3.6s ease-in-out 1s infinite; }
+@keyframes troShine { 0% { left: -40%; } 35%, 100% { left: 130%; } }
+@keyframes troRise { from { transform: translateY(18px) scale(.9); opacity: 0; } }
+.tro-hero .kicker { color: var(--gold); margin-top: 6px; position: relative; }
+.tro-hero b { display: block; position: relative; font-family: var(--disp); font-stretch: 85%; font-size: 30px; text-transform: uppercase; line-height: 1.05; }
+.tro-hero small { position: relative; color: var(--mut); font-size: 13px; }
+.cabinet { position: relative; border-radius: 18px; padding: 12px 10px 4px; margin-bottom: 12px; overflow: hidden;
+  background: linear-gradient(180deg, #121419, #0c0d11); border: 1px solid var(--line); box-shadow: inset 0 0 40px rgba(0,0,0,.5), var(--elev); }
+.cabinet::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 60%, rgba(255,255,255,.04) 72%, rgba(255,255,255,0) 80%); }
+.cab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 4px 6px; }
+.tr-slot { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 2px 10px; border-radius: 12px; animation: troRise .5s both; }
+.tr-slot:active { background: rgba(255,255,255,.04); }
+.tr-light { position: absolute; left: 50%; top: 0; width: 90px; height: 100px; transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(50% 60% at 50% 0%, rgba(255,236,180,.16), transparent 70%); }
+.tr-cup { position: relative; height: 90px; display: flex; align-items: flex-end; justify-content: center; }
+.tr-cup .trophy { filter: drop-shadow(0 8px 10px rgba(0,0,0,.55)); }
+.tr-plinth { width: 74%; height: 9px; margin-top: -4px; border-radius: 3px 3px 5px 5px; background: linear-gradient(180deg, #4a3a2a, #2a1f15); box-shadow: 0 6px 10px rgba(0,0,0,.5); }
+.tr-plaque { margin-top: 8px; padding: 5px 7px 4px; border-radius: 6px; width: 94%; background: linear-gradient(180deg, #e9cf86, #b8902f); color: #2a1d04; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 4px rgba(0,0,0,.4); }
+.tr-plaque b { display: block; font-size: 10.5px; line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+.tr-plaque small { display: block; font-size: 10px; opacity: .8; font-weight: 600; margin-top: 1px; }
+.tr-slot.ghost .tr-cup { opacity: .18; filter: grayscale(1) brightness(1.6); }
+.tr-slot.ghost .tr-plaque { background: var(--surf2); color: var(--mut); box-shadow: none; }
+.tr-lock { position: absolute; left: 50%; top: 52px; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surf3); color: var(--txt); opacity: 1; }
+.tr-n { position: absolute; top: 4px; right: 6px; z-index: 3; background: var(--gold-grad); color: #1a1406; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.tro-detail { position: relative; text-align: center; overflow: hidden; padding: 10px 0 6px; }
+.tro-detail .kicker { color: var(--gold); position: relative; }
+.tro-detail h2 { position: relative; }
+html[data-theme="light"] .cabinet { background: linear-gradient(180deg, #2a2c33, #1b1c21); }
+html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 0%, rgba(214,166,52,.25), transparent 70%), linear-gradient(180deg, #fff7e3, var(--surf) 70%); }

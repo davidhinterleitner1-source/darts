@@ -45,7 +45,7 @@ function pname(id, withFlag = true) { const p = P(id); if (!p) return 'Freilos';
 
 /* ---------------- Icons (Linien, keine Emojis) ---------------- */
 const ICONS = {
-  back: 'M15 5l-7 7 7 7', menu: 'M4 7h16M4 12h16M4 17h16', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', back: 'M15 5l-7 7 7 7', menu: 'M4 7h16M4 12h16M4 17h16', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', cal: 'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', more: 'M5 12h.01M12 12h.01M19 12h.01', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
@@ -204,12 +204,14 @@ function renderDraw(T) {
     const byeR1 = T.round > 1 || (T.res[0] || []).some(x => x.bye && (x.a === 0 || x.b === 0));
     body = `<div class="reel-wrap"><span class="kicker">${T.type === 'pl' ? 'Viertelfinale' : byeR1 ? 'Freilos in Runde 1 · dein Gegner in ' + roundName(T.rounds, T.round) : 'Dein Gegner in ' + roundName(T.rounds, T.round)}</span>
         <div class="reel" id="reel"><div class="reel-name">…</div></div></div>`;
+    body += `<div class="draw-rest" id="drawrest">`;
     if (T.nseeds) {
       const seeds = Object.entries(T.seeds).filter(([, s]) => s <= Math.min(8, T.nseeds)).sort((a, b) => a[1] - b[1]);
       body += `<div class="sec">Gesetzt</div><div class="seedlist">${seeds.map(([id, s]) => `<span class="${+id === 0 ? 'me' : ''}"><i>${s}</i>${esc(P(+id).name)}</span>`).join('')}</div>`;
     }
     const featured = T.type === 'pl' ? pairs : pairs.filter(x => (T.seeds[x.a] || 99) <= 4 || (T.seeds[x.b] || 99) <= 4 || x.a === 0 || x.b === 0).slice(0, 5);
     if (featured.length) body += `<div class="sec">${T.type === 'pl' ? 'Die Paarungen des Abends' : 'Ausgewählte Erstrundenspiele'}</div><div class="list">${featured.map(x => `<div class="match-row ${x.a === 0 || x.b === 0 ? 'me' : ''}"><div class="a">${pname(x.a)}</div><div class="sc bye">vs</div><div>${pname(x.b)}</div></div>`).join('')}</div>`;
+    body += `</div>`;
     setTimeout(() => spinReel(opp), 60);
   }
   show(tourHead(T) + `<main class="content draw">
@@ -232,6 +234,7 @@ function spinReel(opp) {
         ? `<div class="reel-final">${avatar(P(opp), 64)}<div><b>${esc(P(opp).name)}</b><span><span class="fl">${flagOf(P(opp).country)}</span> ${P(opp).am ? 'Amateur' : 'Weltrangliste #' + rankOf(opp)}${P(opp).nick ? ' · „' + esc(P(opp).nick) + '“' : ''}</span></div></div>`
         : `<div class="reel-final"><div><b>Wird noch ermittelt</b><span>Dein Gegner steht nach der ersten Runde fest.</span></div></div>`;
       sfx('win');
+      const rest = $('#drawrest'); if (rest) setTimeout(() => rest.classList.add('show'), 350);
     }
   };
   tick();
@@ -592,9 +595,23 @@ function enterEvent() {
   const T = startUserEvent();
   T.ucfg = T.ucfg || defaultUcfg(T, S.lastLen || 'normal', S.lastStart || 501);
   save();
-  tourViewRound = null; renderTour();
+  tourViewRound = null;
+  // Pressekonferenz kommt vor der Auslosung – erst danach wird gelost
+  if (T.stage !== 'qual' && !T.drawn && typeof maybePress === 'function' && maybePress(T)) return renderPreDraw(T);
+  renderTour();
   if (T.stage === 'qual') tourSetup(true);
-  else if (typeof maybePress === 'function') maybePress(T);
+}
+function renderPreDraw(T) {
+  const ev = S.calendar[T.evIdx];
+  show(tourHead(T) + `<main class="content draw">
+    <div class="draw-hero">${emblem(T.type, 64)}<div><span class="kicker">${esc(ev.city || '')} · ${fmtRange(ev)}</span><h1>Medientag</h1></div></div>
+    <div class="card center"><p>Vor der Auslosung stellst du dich den Fragen der Presse.</p>
+    <button class="btn primary block" onclick="showPress()">Zur Pressekonferenz</button></div></main>`);
+}
+// nach der Pressekonferenz: weiter zur Auslosung
+function pressDone() {
+  delete $('#modal').dataset.lock; closeModal();
+  if (S && S.activeTour && !S.activeTour.drawn && !S.activeTour.done) renderTour();
 }
 // Format-Dialog: 301/501, Länge und Legs/Sets pro Runde
 let TS_FIRST = false;
@@ -679,7 +696,7 @@ function hubCalendar() {
 /* ================= Tabellen ================= */
 function hubRankings() {
   const sub = SUBTAB.rank;
-  const tabs = [['oom', 'Welt'], ['tal', 'Talente'], ['pl', 'Liga'], ['best', 'Bestenliste'], ['hof', 'Ehrentafel'], ['pc', 'Players'], ['et', 'Euro Tour'], ['ws', 'Global S.'], ['dt', 'Development'], ['ct', 'Challenge']];
+  const tabs = [['oom', 'Order of Merit'], ['tal', 'Talente'], ['pl', 'Liga'], ['best', 'Bestenliste'], ['hof', 'Ehrentafel'], ['pc', 'Players'], ['et', 'Euro Tour'], ['ws', 'Global S.'], ['dt', 'Development'], ['ct', 'Challenge']];
   const seg = tabs.map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.rank='${k}';renderHub()">${t}</button>`).join('');
   if (sub === 'best') return `<div class="seg">${seg}</div>${leadersHTML()}`;
   if (sub === 'tal') return `<div class="seg">${seg}</div>${typeof talentsHTML === 'function' ? talentsHTML() : ''}`;
@@ -687,9 +704,9 @@ function hubRankings() {
   if (sub === 'pl') return `<div class="seg">${seg}</div>${S.pl && S.pl.season === S.season ? plTableHTML(false) : '<p class="hint">Die Elite League startet in KW 6. Dabei sind die Top 8 der Weltrangliste.</p>'}`;
   let list, valFn, note;
   if (sub === 'oom') {
-    list = ranking(); valFn = p => shortMoney(oom(p));
+    list = ranking().filter(p => oom(p) > 0 || p.user); valFn = p => shortMoney(oom(p)); // wie in echt: nur Spieler mit Ranglisten-Preisgeld
     const dfd = defending(U(), 4);
-    note = `Rollierend: Preisgeld der letzten zwei Jahre aus Ranglistenturnieren – das Geld eines Turniers zählt, bis es zwei Jahre später erneut gespielt wird. Top 64 behalten ihre Tour Card.${dfd ? ` <b>Bei dir fallen in den nächsten 4 Wochen ${money(dfd)} heraus.</b>` : ''}`;
+    note = `<b>Order of Merit</b> – die Weltrangliste. Rollierend: Preisgeld der letzten zwei Jahre aus Ranglistenturnieren – das Geld eines Turniers zählt, bis es zwei Jahre später erneut gespielt wird. Top 64 behalten ihre Tour Card.${dfd ? ` <b>Bei dir fallen in den nächsten 4 Wochen ${money(dfd)} heraus.</b>` : ''}`;
   }
   else if (sub === 'dt') { list = dtRanking(); valFn = p => shortMoney(p.dt || 0); note = 'Development Tour (bis 23 Jahre). Die Top 2 ohne Tour Card bekommen eine Tour Card, die Top 4 spielen die WM.'; }
   else if (sub === 'ws') { list = wsRanking(); valFn = p => shortMoney(p.ws || 0); note = 'Global Series – Einladungsturniere. Die Top 24 spielen die Global Series Finals.'; }
@@ -697,12 +714,15 @@ function hubRankings() {
   else if (sub === 'et') { list = etRanking(); valFn = p => shortMoney(p.et); note = `Euro Tour ${seasonYear()}. Top 32 spielen die Euro Championship.`; }
   else { list = ctRanking(); valFn = p => shortMoney(p.ct); note = 'Nur Spieler ohne Tour Card. Top 2 erhalten eine Tour Card, Top 24 spielen die WM.'; }
   const myIdx = list.findIndex(p => p.user);
-  let rows = list.slice(0, 100).map((p, i) => rankRow(p, i + 1, valFn, sub === 'oom')).join('');
-  if (myIdx >= 100) rows += `<div class="li center mut small">…</div>` + rankRow(list[myIdx], myIdx + 1, valFn, sub === 'oom');
+  const lim = RANK_SHOW[sub] || 100;
+  let rows = list.slice(0, lim).map((p, i) => rankRow(p, i + 1, valFn, sub === 'oom')).join('');
+  if (myIdx >= lim) rows += `<div class="li center mut small">…</div>` + rankRow(list[myIdx], myIdx + 1, valFn, sub === 'oom');
+  if (list.length > lim) rows += `<div class="li rank-more"><button class="btn sm" onclick="RANK_SHOW['${sub}']=${lim + 100};renderHub()">Weitere 100 anzeigen</button><button class="btn sm" onclick="RANK_SHOW['${sub}']=${list.length};renderHub()">Alle ${list.length}</button></div>`;
   if (myIdx < 0 && sub !== 'oom') rows = `<div class="li mut small">Du bist in dieser Wertung nicht geführt.</div>` + rows;
   return `<div class="seg">${seg}</div><p class="hint">${note}</p>
-    <div class="thead"><span>#</span><span>Spieler</span><span>Ø ${seasonYear()}</span><span>Geld</span></div><div class="list table">${rows}</div>`;
+    <div class="thead"><span>#</span><span>Spieler (${list.length})</span><span>Ø ${seasonYear()}</span><span>Geld</span></div><div class="list table">${rows}</div>`;
 }
+const RANK_SHOW = {}; // wie viele Plätze je Rangliste sichtbar sind
 function rankRow(p, r, valFn, showMove) {
   const mv = showMove ? rankMove(p.id) : 0;
   const sa = seasonAvg(p);

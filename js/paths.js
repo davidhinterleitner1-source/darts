@@ -267,7 +267,7 @@ function startHint() {
 function pathInit(o) {
   if (o.hardcore) S.hardcore = true;
   if (o.mode === 'amateur') startAmateur();
-  else if (o.mode && o.mode.startsWith('s:')) scnSetup(o.mode.slice(2));
+  else if (o.mode && o.mode.startsWith('s:')) { scnSetup(o.mode.slice(2)); if (o.mode !== 's:card') S.pl = null; } // Elite League nach dem neuen Ranglistenplatz besetzen (Szenario „Karte“ ist schon mitten in der Saison)
 }
 
 /* ================= Hardcore ================= */

@@ -448,17 +448,40 @@ function trophyGroups() {
 }
 function renderTrophies() {
   const gs = trophyGroups();
-  const shelves = [['Weltmeisterschaft', x => x.type === 'wc'], ['Majors', x => x.type !== 'wc' && x.major], ['Liga, Global Series & Nations Cup', x => ['plo', 'wcup', 'wsf', 'ws'].includes(x.type) && !x.major],
-    ['Ranglistenturniere', x => ['pc', 'et'].includes(x.type)], ['Nachwuchs & Qualifikation', x => ['ct', 'dt', 'qs'].includes(x.type)]];
+  const won = new Set(S.titles.map(t => t.type));
+  const shelves = [['Weltmeisterschaft', x => x.type === 'wc', ['wc']], ['Majors', x => x.type !== 'wc' && x.major, ['matchplay', 'gs', 'gp', 'ec', 'finals', 'open', 'masters', 'plo']],
+    ['Liga, Global Series & Nations Cup', x => ['plo', 'wcup', 'wsf', 'ws'].includes(x.type) && !x.major, []],
+    ['Ranglistenturniere', x => ['pc', 'et'].includes(x.type), []], ['Nachwuchs & Qualifikation', x => ['ct', 'dt', 'qs'].includes(x.type), []]];
   const total = S.titles.length, maj = S.titles.filter(t => t.major).length;
-  let h = `<div class="statline"><div><b>${total}</b><span>Pokale</span></div><div><b>${maj}</b><span>Majors</span></div><div><b>${S.titles.filter(t => t.type === 'wc').length}</b><span>WM-Titel</span></div><div><b>${new Set(S.titles.map(t => t.year)).size}</b><span>Jahre mit Titel</span></div></div>`;
-  if (!gs.length) h += `<div class="shelf empty"><div class="tr-item ghost">${trophySVG('wc', 96)}<b>Noch leer</b><small>Dein erster Pokal wartet.</small></div></div>`;
-  for (const [t, f] of shelves) {
-    const items = gs.filter(f); if (!items.length) continue;
-    h += `<div class="sec">${t}</div><div class="shelf">${items.map(x => `<div class="tr-item">${x.years.length > 1 ? `<span class="tr-n">×${x.years.length}</span>` : ''}${trophySVG(x.type, x.type === 'wc' ? 92 : 74)}
-      <b>${esc(x.name)}</b><small>${[...new Set(x.years)].sort().join(' · ')}</small></div>`).join('')}</div>`;
+  const best = gs[0];
+  let h = best ? `<div class="tro-hero" onclick="trophyDetail(${gs.indexOf(best)})">
+      <div class="tro-spot"></div><div class="tro-big">${trophySVG(best.type, 150)}<i class="tro-shine"></i></div>
+      <span class="kicker">Dein größter Triumph</span><b>${esc(best.name)}</b><small>${best.years.length > 1 ? best.years.length + '× · ' : ''}${[...new Set(best.years)].sort().join(' · ')}</small></div>`
+    : `<div class="tro-hero empty"><div class="tro-spot"></div><div class="tro-big ghost">${trophySVG('wc', 130)}</div><span class="kicker">Noch leer</span><b>Dein erster Pokal wartet</b><small>Jeder Titel bekommt hier seinen Platz.</small></div>`;
+  h += `<div class="statline"><div><b>${total}</b><span>Pokale</span></div><div><b>${maj}</b><span>Majors</span></div><div><b>${S.titles.filter(t => t.type === 'wc').length}</b><span>WM-Titel</span></div><div><b>${new Set(S.titles.map(t => t.year)).size}</b><span>Jahre mit Titel</span></div></div>`;
+  let n = 0;
+  const item = (x, gi) => `<button class="tr-slot" style="animation-delay:${(n++ * 0.06).toFixed(2)}s" onclick="trophyDetail(${gi})">
+      ${x.years.length > 1 ? `<span class="tr-n">×${x.years.length}</span>` : ''}<div class="tr-light"></div>
+      <div class="tr-cup">${trophySVG(x.type, x.type === 'wc' ? 86 : 70)}</div><div class="tr-plinth"></div>
+      <div class="tr-plaque"><b>${esc(x.name)}</b><small>${[...new Set(x.years)].sort().join(' · ')}</small></div></button>`;
+  const ghost = t => `<div class="tr-slot ghost" style="animation-delay:${(n++ * 0.06).toFixed(2)}s"><div class="tr-cup">${trophySVG(t, t === 'wc' ? 86 : 70)}</div><i class="tr-lock">${ic('lock', 14)}</i><div class="tr-plinth"></div>
+      <div class="tr-plaque"><b>${esc(t === 'plo' ? evName('pl', 'Elite League') : evName(t, EV[t].label))}</b><small>noch zu gewinnen</small></div></div>`;
+  for (const [t, f, chase] of shelves) {
+    const items = gs.filter(f), open = chase.filter(c => !won.has(c));
+    if (!items.length && !open.length) continue;
+    const have = chase.length ? `${chase.length - open.length} von ${chase.length}` : `${items.reduce((a, x) => a + x.years.length, 0)}`;
+    h += `<div class="sec">${t}<span>${have}</span></div><div class="cabinet"><div class="cab-grid">${items.map(x => item(x, gs.indexOf(x))).join('')}${open.map(ghost).join('')}</div></div>`;
   }
   show(`<div class="page trophies"><div class="pagehead"><button class="iconbtn" onclick="TAB='stats';renderHub()">${ic('back')}</button><div class="t"><span class="kicker">${esc(U().name)}</span><h1>Trophäenschrank</h1></div></div>${h}</div>`);
+}
+function trophyDetail(gi) {
+  const x = trophyGroups()[gi]; if (!x) return;
+  const list = S.titles.filter(t => (['pc', 'et', 'ct', 'dt', 'qs', 'ws'].includes(x.type) ? t.type === x.type : t.name === x.name));
+  modal(`<div class="tro-detail"><div class="tro-spot"></div><div class="tro-big">${trophySVG(x.type, 140)}<i class="tro-shine"></i></div>
+    <span class="kicker">${x.major ? 'Major-Titel' : 'Titel'}</span><h2>${esc(x.name)}</h2>
+    <p class="mut">${x.years.length}× gewonnen</p></div>
+    <div class="list">${list.map(t => `<div class="li"><div class="kw">${t.year}</div><div class="nmc"><b>${esc(t.name)}</b><small>Saison ${t.year}${t.major ? ' · Major' : ''}</small></div></div>`).join('')}</div>
+    <button class="btn block" onclick="closeModal()">Schließen</button>`);
 }
 
 /* ---------------- Hub-Bausteine ---------------- */
