@@ -36,6 +36,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Spracheingabe**: Score ansagen („hundertvierzig“, „Check“, „zurück“) oder einzelne Darts („Triple zwanzig, Doppel acht“) – auch in Cricket und Training
 - **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)
 - **Karriere-Realismus**: Sponsoren passend zum Ranglistenplatz (anfangs Firmen aus der Region), Order of Merit mit allen Spielern, Siegerpodest, Suche, Tour-Card-Grenze und Bewegungen, Pressekonferenz vor der Auslosung
+- **Tabellen neu gestaltet**: Talente mit Potenzial-Sternen und Ranglisten-Kurve, Liga-Tabelle mit Abend-Fortschritt und Play-off-Linie, Bestenliste mit Spitzenreiter je Kategorie, Ehrentafel mit Pokal-Karten, Rekordsiegern und Auszeichnungen
 - **Match-Komfort**: frühere Aufnahme antippen und korrigieren (spätere Aufnahmen werden wieder eingetragen), Schnellwahl lernt deine häufigsten Scores, Hinweis ohne Finish („119 werfen, 40 Rest“), Leg-Übersicht und **Revanche** am Matchende, Tastatur: Esc = Menü, Z = Zurück
 - **Design „Arena“**: dunkles Bühnenlicht, schwebende Navigation, große Tasten; passt auch auf kleine Handys (iPhone SE) ohne Verrutschen oder Scrollen im Match
 - **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil

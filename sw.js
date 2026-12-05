@@ -1,5 +1,5 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v27';
+const VERSION = 'dc-v28';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/core.js', './js/career.js', './js/app.js', './js/ui.js', './js/match.js', './js/home.js', './js/training.js', './js/cricket.js', './js/wcup.js',
   './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/tv.js', './js/paths.js', './js/brand.js', './js/extras.js', './js/board.js', './js/storage.js', './js/backup.js',

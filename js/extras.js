@@ -106,14 +106,40 @@ function talentRival(oppId, won) {
   }
 }
 function histLine(h) { return h.filter(x => x[1]).slice(-5).map(x => '#' + x[1]).join(' → ') || 'noch ohne Ranglistenplatz'; }
+// kleine Ranglisten-Kurve (Werdegang): oben = besser, logarithmisch
+function rankSpark(p, w = 64, h = 24) {
+  const pts = (p.hist || []).filter(x => x[1]).slice(-5).map(x => x[1]);
+  const now = rankOf(p.id); if (now && oom(p) > 0) pts.push(now);
+  if (pts.length < 2) return `<span class="sp-new" title="Noch kein Verlauf">neu</span>`;
+  const ys = pts.map(r => Math.log(r)), lo = Math.min(...ys), hi = Math.max(...ys), span = Math.max(.4, hi - lo);
+  const xy = pts.map((r, i) => [2 + i * (w - 4) / (pts.length - 1), 3 + (Math.log(r) - lo) / span * (h - 6)]);
+  const up = pts[pts.length - 1] < pts[0];
+  const d = xy.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join('');
+  const [lx, ly] = xy[xy.length - 1];
+  return `<svg class="spark ${up ? 'up' : 'dn'}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${d}${'L' + lx.toFixed(1) + ' ' + h + 'L2 ' + h + 'Z'}" class="sp-area"/><path d="${d}" class="sp-line"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.6" class="sp-dot"/></svg>`;
+}
+function talStars(p) { const n = clamp(Math.round((p.talent || 0) + 1), 1, 4); return `<span class="tstars" title="Potenzial">${'<i class="on">★</i>'.repeat(n)}${'<i>★</i>'.repeat(4 - n)}</span>`; }
+function talTags(p) {
+  const r = typeof rivalOf === 'function' ? rivalOf(p.id) : null;
+  return `${p.star ? '<span class="tag t-major">Wunderkind</span>' : ''}${p.acad ? '<span class="tag">Akademie</span>' : ''}${p.card ? '' : '<span class="tag">ohne Tour Card</span>'}${r && r.heat >= 25 ? '<span class="tag t-hc">Rivale</span>' : ''}`;
+}
 function talentsHTML() {
   const L = talentList(15);
-  return `<p class="hint">Die größten Talente der Tour (bis 23 Jahre) – mit ihrem Weg durch die Weltrangliste. Wer an dir vorbeizieht oder dich schlägt, wird schnell zum Rivalen.</p>
-    <div class="list">${L.map(p => { const r = typeof rivalOf === 'function' ? rivalOf(p.id) : null, rk = rankOf(p.id);
-      return `<div class="li click" onclick="showProfile(${p.id})"><span class="fl">${flagOf(p.country)}</span><div class="nmc"><b>${esc(p.name)} <small class="inl">${p.age} J.</small></b>
-        <small>${rk && oom(p) > 0 ? '#' + rk : 'ohne Rang'} · Ø ${f1(displayAvg(p))} · ${esc(histLine(p.hist || []))}</small>
-        <span class="tal-tags">${p.star ? '<span class="tag t-major">Wunderkind</span>' : ''}${p.acad ? '<span class="tag">Akademie</span>' : ''}${p.card ? '' : '<span class="tag">ohne Tour Card</span>'}${r && r.heat >= 25 ? '<span class="tag t-hc">Rivale</span>' : ''}</span></div>
-        <div class="val">${'★'.repeat(clamp(Math.round((p.talent || 0) + 1), 1, 4))}</div></div>`; }).join('')}</div>`;
+  if (!L.length) return '<p class="hint">Noch keine jungen Spieler auf der Tour.</p>';
+  const rkTxt = p => { const rk = rankOf(p.id); return rk && oom(p) > 0 ? '#' + rk : 'ohne Rang'; };
+  const best = L[0], first = (best.hist || []).filter(x => x[1])[0];
+  const hero = `<button class="tal-hero" onclick="showProfile(${best.id})">
+      <div class="th-av">${avatar(best, 72)}<i class="th-age">${best.age}</i></div>
+      <div class="th-txt"><span class="kicker">Größtes Talent ${seasonYear()}</span><b>${esc(best.name)}</b>
+        <small><span class="fl">${flagOf(best.country)}</span> ${rkTxt(best)} · Ø ${f1(displayAvg(best))}${first && rankOf(best.id) && oom(best) > 0 ? ` · von #${first[1]} gestartet` : ''}</small>
+        <div class="th-row">${talStars(best)}${rankSpark(best, 84, 26)}</div>
+        <span class="tal-tags">${talTags(best)}</span></div></button>`;
+  const rows = L.slice(1).map((p, i) => `<div class="li click talrow" onclick="showProfile(${p.id})">
+      <div class="rk">${i + 2}</div><div class="ta-av">${avatar(p, 40)}<i class="th-age">${p.age}</i></div>
+      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${rkTxt(p)} · Ø ${f1(displayAvg(p))}</small><span class="tal-tags">${talTags(p)}</span></div>
+      <div class="ta-r">${talStars(p)}${rankSpark(p)}</div></div>`).join('');
+  return `${hero}<div class="list table rklist tallist">${rows}</div>
+    <p class="hint">Die größten Talente der Tour (bis 23 Jahre). Sterne = Potenzial, Kurve = Weg durch die Weltrangliste (oben = besser). Wer an dir vorbeizieht oder dich schlägt, wird schnell zum Rivalen.</p>`;
 }
 function talentHistHTML(p) {
   const h = (p.hist || []).filter(x => x[1] || x[2]);

@@ -53,7 +53,7 @@ const ICONS = {
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7', grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
   train: 'M3 17l6-6 4 4 8-8M15 7h6v6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', check: 'M5 12l5 5L20 7', play: 'M7 4l13 8-13 8z',
   up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M18 13l-6 6-6-6', save: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3',
-  card: 'M3 6h18v12H3zM3 10h18', expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', plane: 'M2 16l20-8-6 12-3-5-5-2zM13 15l-2 5', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  card: 'M3 6h18v12H3zM3 10h18', expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', plane: 'M2 16l20-8-6 12-3-5-5-2zM13 15l-2 5', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
 };
 function ic(name, size = 20) {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -752,46 +752,96 @@ function rankRow(p, r, valFn, showMove, share = 0, hidden = false) {
     <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${mv ? `<em class="mv ${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</em>` : ''}${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${sa ? 'Ø ' + f1(p.user ? sa : sa * diffFactor()) : 'noch ohne Match'}</small></div>
     <div class="val">${valFn(p)}<i class="vbar"><i style="width:${Math.max(2, Math.round(share * 100))}%"></i></i></div></div>`;
 }
+// Bestenliste: je Kategorie ein Spitzenreiter groß, dahinter die Verfolger
 function leadersHTML() {
   const act = activePlayers();
-  const block = (title, arr, val, sub) => `<div class="sec">${title}</div><div class="list table">${arr.map((p, i) => `<div class="li click ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})"><div class="rk">${i + 1}</div>
-      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b>${sub ? `<small>${sub(p)}</small>` : ''}</div><div class="val">${val(p)}</div></div>`).join('') || '<div class="li mut small">Noch keine Daten.</div>'}</div>`;
   const sc = p => p.user ? seasonAvg(p) : seasonAvg(p) * diffFactor();
-  const avgL = act.filter(p => p.sw + p.sl >= 8).sort((a, b) => sc(b) - sc(a)).slice(0, 10);
-  const m180 = act.filter(p => p.s180).sort((a, b) => b.s180 - a.s180).slice(0, 10);
-  const hco = act.filter(p => p.hiCo).sort((a, b) => b.hiCo - a.hiCo).slice(0, 10);
-  const win = act.filter(p => p.sw).sort((a, b) => b.sw - a.sw || a.sl - b.sl).slice(0, 10);
-  const nine = act.filter(p => p.nine).sort((a, b) => b.nine - a.nine);
-  return `<p class="hint">Saison ${seasonYear()} · alle Turniere der Tour. Averages auf deine Schwierigkeit umgerechnet.</p>`
-    + block('Average (ab 8 Matches)', avgL, p => f1(sc(p)), p => `${p.sw + p.sl} Matches`)
-    + block('Meiste 180er', m180, p => p.s180, p => `${p.s180c} in der Karriere`)
-    + block('Höchstes Finish', hco, p => p.hiCo)
-    + block('Meiste Siege', win, p => `${p.sw}–${p.sl}`)
-    + (nine.length ? block('Neun-Darter', nine, p => p.nine, p => `${p.nineC} in der Karriere`) : '');
+  const cats = [
+    { t: 'Average', ico: 'chart', note: 'ab 8 Matches', rel: true, L: act.filter(p => p.sw + p.sl >= 8).sort((a, b) => sc(b) - sc(a)), num: sc, val: p => f1(sc(p)), sub: p => `${p.sw + p.sl} Matches` },
+    { t: '180er', ico: 'target', L: act.filter(p => p.s180).sort((a, b) => b.s180 - a.s180), num: p => p.s180, val: p => p.s180, sub: p => `${p.s180c} in der Karriere` },
+    { t: 'Höchstes Finish', ico: 'check', L: act.filter(p => p.hiCo).sort((a, b) => b.hiCo - a.hiCo), num: p => p.hiCo, val: p => p.hiCo, sub: p => p.hiCo >= 170 ? 'Big Fish' : p.hiCo >= 150 ? '150+' : '' },
+    { t: 'Siege', ico: 'trophy', L: act.filter(p => p.sw).sort((a, b) => b.sw - a.sw || a.sl - b.sl), num: p => p.sw, val: p => `${p.sw}–${p.sl}`, sub: p => `${Math.round(p.sw / Math.max(1, p.sw + p.sl) * 100)} % gewonnen` },
+    { t: 'Neun-Darter', ico: 'star', L: act.filter(p => p.nine).sort((a, b) => b.nine - a.nine), num: p => p.nine, val: p => p.nine, sub: p => `${p.nineC} in der Karriere`, opt: true },
+  ];
+  const card = c => {
+    if (c.opt && !c.L.length) return '';
+    const top = c.L.slice(0, 10), lead = top[0], mx = lead ? c.num(lead) || 1 : 1, myI = c.L.findIndex(p => p.user);
+    const lo = c.rel && top.length > 1 ? c.num(top[top.length - 1]) - (mx - c.num(top[top.length - 1])) * 0.25 - 0.1 : 0; // Average: Abstände sichtbar machen
+    const rows = top.slice(1).map((p, i) => `<div class="li click ldrow ${p.user ? 'me' : ''} ${i >= 4 ? 'xh' : ''}" onclick="showProfile(${p.id})"><div class="rk">${i + 2}</div>${avatar(p, 28)}
+        <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b></div><div class="val">${c.val(p)}<i class="vbar"><i style="width:${Math.max(3, Math.round((c.num(p) - lo) / Math.max(0.1, mx - lo) * 100))}%"></i></i></div></div>`).join('');
+    const mine = myI >= 10 ? `<div class="li ldrow me ld-mine"><div class="rk">${myI + 1}</div>${avatar(c.L[myI], 28)}<div class="nmc"><b>Du</b></div><div class="val">${c.val(c.L[myI])}</div></div>` : '';
+    return `<div class="ldcard">
+      <div class="ld-head">${ic(c.ico, 16)}<span>${c.t}</span>${c.note ? `<small>${c.note}</small>` : ''}</div>
+      ${lead ? `<button class="ld-lead ${lead.user ? 'me' : ''}" onclick="showProfile(${lead.id})">${avatar(lead, 52)}<i class="medal">1</i>
+        <div class="nmc"><b>${lead.user ? 'Du' : esc(lead.name)}</b><small><span class="fl">${flagOf(lead.country)}</span> ${c.sub(lead) || '&nbsp;'}</small></div><div class="ld-val">${c.val(lead)}</div></button>
+      <div class="list table ldlist">${rows}${mine}</div>
+      ${top.length > 5 ? `<button class="ld-more" onclick="this.parentNode.classList.toggle('open');this.textContent=this.parentNode.classList.contains('open')?'Weniger':'Top 10 zeigen'">Top 10 zeigen</button>` : ''}`
+      : '<div class="li mut small">Noch keine Daten.</div>'}</div>`;
+  };
+  return `<p class="hint nomt">Saison ${seasonYear()} · alle Turniere der Tour. Averages auf deine Schwierigkeit umgerechnet.</p><div class="ldgrid">${cats.map(card).join('')}</div>`;
 }
+// Ehrentafel: Auszeichnungen, Sieger je Turnier, ewige Titelliste
 function honoursHTML() {
   const H = S.honours || {};
   const order = [['wc', 'Weltmeisterschaft'], ['matchplay', 'Matchplay'], ['gs', 'Grand Slam'], ['plo', 'Elite League'], ['gp', 'Grand Prix'], ['open', 'Open Cup'], ['ec', 'Euro Championship'], ['finals', 'Series Finals'], ['masters', 'Masters'], ['wcup', 'Nations Cup'], ['wsf', 'Global Series Finals']];
   const nm = (id, wn) => id == null ? esc(wn || '–') : (P(id).user ? '<b class="gold">Du</b>' : esc(P(id).name));
   let h = '';
   const aw = S.awards || [];
-  if (aw.length) h += `<div class="sec nomt">Auszeichnungen</div><div class="list">${aw.slice(0, 6).map(a => `<div class="li"><div class="kw">${a.y}</div><div class="nmc"><b>Spieler des Jahres: ${nm(a.poy)}</b><small>Newcomer: ${a.newc != null ? esc(P(a.newc).name) : '–'} · Bester Ø: ${a.avg != null ? esc(P(a.avg).name) + ' (' + f1(a.avgV * diffFactor()) + ')' : '–'} · Meiste 180er: ${a.m180 != null ? esc(P(a.m180).name) + ' (' + a.n180 + ')' : '–'}</small></div></div>`).join('')}</div>`;
+  if (aw.length) {
+    const a = aw[0], poy = a.poy != null ? P(a.poy) : null;
+    const mini = (lbl, id, v) => `<div class="aw-mini ${id != null && P(id).user ? 'me' : ''}" ${id != null ? `onclick="showProfile(${id})"` : ''}><small>${lbl}</small><b>${id != null ? (P(id).user ? 'Du' : esc(P(id).name)) : '–'}</b>${v ? `<em>${v}</em>` : ''}</div>`;
+    h += `<div class="sec nomt">Auszeichnungen ${a.y}</div><div class="aw-card">
+      ${poy ? `<button class="aw-poy ${poy.user ? 'me' : ''}" onclick="showProfile(${poy.id})">${avatar(poy, 60)}<div><span class="kicker">Spieler des Jahres</span><b>${poy.user ? 'Du' : esc(poy.name)}</b><small><span class="fl">${flagOf(poy.country)}</span> ${poy.titles} Titel · ${poy.majors} Majors</small></div></button>` : ''}
+      <div class="aw-grid">${mini('Newcomer', a.newc)}${mini('Bester Ø', a.avg, a.avg != null ? f1(a.avgV * diffFactor()) : '')}${mini('Meiste 180er', a.m180, a.m180 != null ? a.n180 : '')}</div>
+      ${aw.length > 1 ? `<div class="aw-past">${aw.slice(1, 6).map(x => `<span><b>${x.y}</b> ${nm(x.poy)}</span>`).join('')}</div>` : ''}</div>`;
+  }
+  let cards = '';
   for (const [k, t] of order) {
     const L = H[k]; if (!L || !L.length) continue;
-    h += `<div class="sec">${t}</div><div class="list">${L.slice(0, 8).map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${nm(x.w, x.wn)}</b><small>${x.ru != null ? 'Finale gegen ' + esc(P(x.ru).name) : k === 'wcup' ? 'Team-Sieger' : 'Siegerliste'}</small></div><div class="val">${esc(x.sc)}</div></div>`).join('')}</div>`;
+    const c = L[0], champ = c.w != null ? P(c.w) : null;
+    const cnt = {}; L.forEach(x => { const key = x.w != null ? 'i' + x.w : 'n' + x.wn; cnt[key] = (cnt[key] || 0) + 1; });
+    const [recK, recN] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+    const recName = recK[0] === 'i' ? (P(+recK.slice(1)).user ? 'Du' : esc(P(+recK.slice(1)).name)) : esc(recK.slice(1));
+    cards += `<div class="hon-card ${champ && champ.user ? 'me' : ''}">
+      <div class="hon-head"><div class="hon-cup">${typeof trophySVG === 'function' ? trophySVG(k, 44) : ic('trophy', 30)}</div>
+        <div class="hon-t"><span class="kicker">${t}</span><b ${champ ? `onclick="showProfile(${champ.id})"` : ''}>${champ && champ.user ? 'Du' : nm(c.w, c.wn)}</b>
+        <small>${c.y}${c.ru != null ? ' · Finale gegen ' + esc(P(c.ru).name) : k === 'wcup' ? ' · Team-Sieger' : ''}${c.sc ? ' · ' + esc(c.sc) : ''}</small></div>
+        ${champ ? avatar(champ, 42) : ''}</div>
+      ${L.length > 1 ? `<div class="hon-past">${L.slice(1, 7).map(x => `<div class="${x.w != null && P(x.w).user ? 'me' : ''}"><span class="hy">${x.y}</span><span class="hn">${nm(x.w, x.wn)}</span><span class="hs">${esc(x.sc || '')}</span></div>`).join('')}</div>` : ''}
+      ${recN > 1 ? `<div class="hon-rec">Rekordsieger: <b>${recName}</b> · ${recN}×</div>` : ''}</div>`;
   }
+  if (cards) h += `<div class="sec">Siegerlisten</div><div class="hon-grid">${cards}</div>`;
   const allTime = S.players.filter(p => p.titles).sort((a, b) => b.majors - a.majors || b.titles - a.titles).slice(0, 10);
-  h += `<div class="sec">Meiste Titel (seit Spielbeginn)</div><div class="list table">${allTime.map((p, i) => `<div class="li click ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})"><div class="rk">${i + 1}</div><div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}${p.retired ? ' <span class="mut small">(zurückgetreten)</span>' : ''}</b><small>${p.majors} Majors</small></div><div class="val">${p.titles}</div></div>`).join('')}</div>`;
-  return h;
+  if (allTime.length) {
+    const mx = Math.max(...allTime.map(p => p.majors)) || 1;
+    const pod = allTime.length >= 3 ? `<div class="podium">${[1, 0, 2].map(k => { const p = allTime[k]; return `<button class="pod p${k + 1} ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})">
+      ${avatar(p, k === 0 ? 58 : 46)}<i class="medal">${k + 1}</i><b>${esc(p.name)}</b><small>${p.majors} Majors · ${p.titles} Titel</small><div class="step"></div></button>`; }).join('')}</div>` : '';
+    h += `<div class="sec">Meiste Majors (seit Spielbeginn)</div>${pod}<div class="list table rklist">${allTime.slice(pod ? 3 : 0).map((p, i) => `<div class="li click rkrow ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})"><div class="rk">${i + (pod ? 4 : 1)}</div>${avatar(p, 34)}
+      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${p.titles} Titel${p.retired ? ' · zurückgetreten' : ''}</small></div>
+      <div class="val">${p.majors}<i class="vbar"><i style="width:${Math.max(3, Math.round(p.majors / mx * 100))}%"></i></i></div></div>`).join('')}</div>`;
+  }
+  return h || '<p class="hint">Die Ehrentafel füllt sich mit den ersten großen Turnieren.</p>';
 }
+// Elite League: Tabelle mit Abend-Fortschritt, Play-off-Linie und Punktebalken
 function plTableHTML(compact) {
   const rows = plTable();
-  const nights = S.calendar.filter(e => e.type === 'pl' && e.done).length;
-  return `<div class="list table pl">${!compact ? `<div class="li thead2"><div class="rk">#</div><div class="nmc">Spieler · ${nights}/16 Abende</div><div class="avgc">Siege</div><div class="avgc">Legs</div><div class="val">Pkt</div></div>` : ''}
-    ${rows.map((r, i) => `<div class="li click ${r.id === 0 ? 'me' : ''} ${i === 3 ? 'cut' : ''}" onclick="showProfile(${r.id})"><div class="rk">${i + 1}</div>
-      <div class="nmc"><b><span class="fl">${flagOf(P(r.id).country)}</span> ${esc(P(r.id).name)}</b><small>${S.pl.wild && S.pl.wild.includes(r.id) ? 'nominiert' : 'gesetzt (Top 4)'}</small></div>
-      <div class="avgc">${r.wins}</div><div class="avgc">${r.legs > 0 ? '+' : ''}${r.legs}</div><div class="val">${r.pts}</div></div>`).join('')}</div>
-    ${!compact ? '<p class="hint">Top 4 der Weltrangliste gesetzt, 4 Spieler vom Veranstalter nominiert. Jeder Abend: Viertelfinale, Halbfinale, Finale – Abendsieg 5 Punkte, Finale 3, Halbfinale 2. Jeder trifft jeden zweimal im Viertelfinale. Bei Punktgleichheit zählen Abendsiege, dann die Leg-Differenz. Die Top 4 spielen die Play-offs in KW 22.</p>' : ''}`;
+  const evs = S.calendar.filter(e => e.type === 'pl'), nights = evs.filter(e => e.done).length, next = evs.find(e => !e.done);
+  const mx = Math.max(1, ...rows.map(r => r.pts));
+  const lead = rows[0] && rows[1] ? rows[0].pts - rows[1].pts : 0;
+  const body = rows.map((r, i) => { const p = P(r.id);
+    return `<div class="li click rkrow plrow ${p.user ? 'me' : ''} ${i < 4 ? 'po' : ''}" onclick="showProfile(${r.id})"><div class="rk">${i + 1}</div>${avatar(p, compact ? 28 : 34)}
+      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${r.wins} ${r.wins === 1 ? 'Sieg' : 'Siege'} · Legs ${r.legs > 0 ? '+' : ''}${r.legs}</small></div>
+      <div class="val">${r.pts}<i class="vbar"><i style="width:${Math.max(3, Math.round(r.pts / mx * 100))}%"></i></i></div></div>`
+      + (i === 3 && rows.length > 4 ? '<div class="rk-cut"><span>Play-offs</span></div>' : ''); }).join('');
+  if (compact) return `<div class="list table rklist pltab compact">${body}</div>`;
+  const top = rows[0] ? P(rows[0].id) : null;
+  return `<div class="pl-head">
+      <div class="plh-top"><div><span class="kicker">${esc(evName('pl', 'Elite League'))} ${seasonYear()}</span><b>Abend ${nights} von 16</b></div>
+        ${next ? `<div class="plh-next"><small>Nächster Abend</small><b>KW ${next.kw}</b><small>${esc(next.city || '')}</small></div>` : '<div class="plh-next"><small>Liga-Phase</small><b>beendet</b></div>'}</div>
+      <div class="plh-bar">${Array.from({ length: 16 }, (_, i) => `<i class="${i < nights ? 'on' : ''}"></i>`).join('')}</div>
+      ${top && nights ? `<div class="plh-lead">${avatar(top, 26)}<span><b>${top.user ? 'Du führst' : esc(top.name) + ' führt'}</b> ${lead > 0 ? `mit ${lead} Punkt${lead === 1 ? '' : 'en'} Vorsprung` : 'punktgleich'}</span></div>` : ''}</div>
+    <div class="list table rklist pltab"><div class="li thead2"><div class="rk">#</div><div class="nmc">Spieler</div><div class="val">Pkt</div></div>${body}</div>
+    <p class="hint">Top 4 der Weltrangliste gesetzt, 4 Spieler vom Veranstalter nominiert. Jeder Abend: Viertelfinale, Halbfinale, Finale – Abendsieg 5 Punkte, Finale 3, Halbfinale 2. Jeder trifft jeden zweimal im Viertelfinale. Bei Punktgleichheit zählen Abendsiege, dann die Leg-Differenz. Die Top 4 spielen die Play-offs in KW 22.</p>`;
 }
 function showProfile(id) {
   const p = P(id);
