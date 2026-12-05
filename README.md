@@ -42,6 +42,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Around the Clock (Singles/Doppel/Triple), Bob's 27, Checkout-Leiter (61/81/121), Scoring (10/20/33 Aufnahmen), Doppel-Training
 - Persönliche Rekorde pro Profil
 - **Täglicher Trainingsplan**: drei Aufgaben pro Tag passend zum Niveau, mit Serie (Streak) und Wochenübersicht
+- **Statistik zum eigenen Spiel**: Trefferbild auf der Scheibe, Fortschritt nach Woche/Monat, Training gegen Match und eine Schwächen-Analyse mit passenden Übungen
 
 **Karriere (eigener Modus, 3 Speicherplätze)**
 - Karriere-Erstellung mit Geburtsdatum, Wurfarm, Nation (mit Flagge), Walk-on-Song als Audiodatei (MP3 u. a., inkl. Startzeit) und CPU-Schwierigkeit in Average-Stufen (Beginner 30–40 bis Weltklasse 90–100, Realistisch, Dynamisch)
@@ -93,6 +94,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/story.js` – Popularität, Interviews, Rivalitäten, Storylines, Trophäenschrank, Saisonrückblick
 - `js/party.js` – Partyspiele (Killer, Shanghai, Halve-It, Bermuda)
 - `js/plan.js` – Täglicher Trainingsplan mit Serie
+- `js/insights.js` – Trefferbild, Fortschritt, Training gegen Match, Schwächen-Analyse
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons

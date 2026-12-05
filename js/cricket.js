@@ -206,6 +206,7 @@ function crCommit() {
   const st = G.stats[i];
   const marks = G.curMarks || 0;
   st.marks += marks; st.visits++; st.darts += G.legWon ? G.cur.length : 3;
+  if (!G.players[i].bot) st.seg = segAdd(st.seg, G.cur);
   st.bestVisit = Math.max(st.bestVisit, marks); if (marks === 9) st.s9++;
   G.log.push({ i, marks });
   if (marks >= 5) banner(`${marks} Marks!`, marks === 9 ? 'max' : '', 1000);
@@ -325,6 +326,7 @@ function recordCricket(G) {
     C.games++; if (G.winner === i) C.wins++;
     C.marks += s.marks; C.visits += s.visits; C.s9 += s.s9;
     C.bestVisit = Math.max(C.bestVisit, s.bestVisit);
+    if (s.seg) C.seg = segMerge(C.seg, s.seg);
     if (s.visits >= 5) C.bestMpr = Math.max(C.bestMpr, m);
     C.hist.push({ a: m, w: G.winner === i, at: Date.now() }); if (C.hist.length > 100) C.hist.shift();
   });

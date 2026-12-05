@@ -242,10 +242,10 @@ function aiVisit(sk, rem, needIn = false) {
 // detail = [{m, n}], m: 0 = daneben, 1/2/3; n: 1–20 oder 25
 function evalDarts(rem, detail, needIn = false) {
   let r = rem, dblAtt = 0, inHit = false;
-  const dd = {}, sc = [0, 0, 0], labels = [];
+  const dd = {}, sc = [0, 0, 0], labels = [], seg = {};
   for (let i = 0; i < detail.length; i++) {
     const d = detail[i], v = segVal(d);
-    labels.push(segLabel(d));
+    labels.push(segLabel(d)); segAdd(seg, [d]);
     if (needIn) {
       if (d.m === 2) { needIn = false; inHit = true; } else continue;
     }
@@ -254,12 +254,16 @@ function evalDarts(rem, detail, needIn = false) {
     if (tgt) { dblAtt++; dd[tgt] = dd[tgt] || [0, 0]; dd[tgt][0]++; if (d.m === 2 && d.n === tgt) dd[tgt][1]++; }
     if (r > 99) { sc[0]++; if (d.m === 3) sc[1]++; if (d.m === 3 && d.n === 20) sc[2]++; }
     const nr = r - v;
-    if (nr === 0 && d.m === 2) return { score: rem, finished: true, dartsUsed: i + 1, dblAtt, darts: labels, dstat: { dd, sc }, inHit, done: true };
-    if (nr < 2 && !(nr === 0 && d.m === 2)) return { score: 0, bust: true, dblAtt, darts: labels, dstat: { dd, sc }, done: true };
+    if (nr === 0 && d.m === 2) return { score: rem, finished: true, dartsUsed: i + 1, dblAtt, darts: labels, dstat: { dd, sc, seg }, inHit, done: true };
+    if (nr < 2 && !(nr === 0 && d.m === 2)) return { score: 0, bust: true, dblAtt, darts: labels, dstat: { dd, sc, seg }, done: true };
     r = nr;
   }
-  return { score: rem - r, dblAtt, darts: labels, dstat: { dd, sc }, inHit, done: detail.length >= 3 };
+  return { score: rem - r, dblAtt, darts: labels, dstat: { dd, sc, seg }, inHit, done: detail.length >= 3 };
 }
+// Trefferbild: Zähler pro Feld (S20, T20, D20, SB = 25, DB = Bull, M = daneben)
+function segKey(d) { if (!d || !d.m || !d.n) return 'M'; if (d.n === 25) return d.m === 2 ? 'DB' : 'SB'; return ['', 'S', 'D', 'T'][d.m] + d.n; }
+function segAdd(into, darts) { into = into || {}; for (const d of darts || []) { const k = segKey(d); into[k] = (into[k] || 0) + 1; } return into; }
+function segMerge(into, seg) { into = into || {}; for (const [k, v] of Object.entries(seg || {})) into[k] = (into[k] || 0) + v; return into; }
 function mergeDd(into, dd) { for (const [k, v] of Object.entries(dd || {})) { into[k] = into[k] || [0, 0]; into[k][0] += v[0]; into[k][1] += v[1]; } return into; }
 
 /* ---------------- Match-Logik (gemeinsam für Spieler & Simulation) ---------------- */
@@ -298,7 +302,7 @@ function applyVisit(M, i, v) {
   if (pts === 180) st.s180++; else if (pts >= 140) st.s140++; else if (pts >= 100) st.s100++;
   if (pts > st.hiScore) st.hiScore = pts;
   st.coAtt += v.dblAtt || 0;
-  if (v.dstat) { st.dd = mergeDd(st.dd || {}, v.dstat.dd); st.sc = (st.sc || [0, 0, 0]).map((x, k) => x + v.dstat.sc[k]); }
+  if (v.dstat) { st.dd = mergeDd(st.dd || {}, v.dstat.dd); st.sc = (st.sc || [0, 0, 0]).map((x, k) => x + v.dstat.sc[k]); if (v.dstat.seg) st.seg = segMerge(st.seg, v.dstat.seg); }
   if (M.fmt.din && !v.bust && (v.inHit || pts > 0)) M.inOk[i] = true;
   M.legDarts[i] += darts;
   M.rem[i] = before - pts;

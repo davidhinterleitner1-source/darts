@@ -1197,6 +1197,7 @@ function recordUserMatch(M, kind, oppId) {
     if (st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
     C.hiAvg = Math.max(C.hiAvg, avg);
     C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
+    if (st.seg) C.seg = segMerge(C.seg, st.seg);
   }
   if (st.darts >= 9) S.recentAvgs.push(+avg.toFixed(2));
   if (S.recentAvgs.length > 30) S.recentAvgs.shift();

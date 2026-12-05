@@ -72,8 +72,9 @@ function recordLocalMatch(M) {
     if (st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
     C.hiAvg = Math.max(C.hiAvg, avg);
     C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
+    if (st.seg) C.seg = segMerge(C.seg, st.seg);
     if (st.darts >= 9) {
-      P_.avgs.push({ a: +avg.toFixed(1), w: won, at: Date.now() });
+      P_.avgs.push({ a: +avg.toFixed(1), w: won, at: Date.now(), f9: +statF9(st).toFixed(1), co: [st.coHit, st.coAtt] });
       if (P_.avgs.length > 200) P_.avgs.shift();
       // Hauptprofil: fließt in den Form-Average der Karriere ein
       if (typeof S !== 'undefined' && S && pl.pid === APP.main) {

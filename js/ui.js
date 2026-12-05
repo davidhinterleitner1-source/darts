@@ -813,6 +813,7 @@ function hubStats() {
     <div class="bigstat"><div><span class="kicker">3-Dart-Average</span><div class="huge">${f1(avg)}</div></div>${ringGauge(avg)}</div>
     <div class="stat-grid">${tiles}</div>`;
   h += dblStatsHTML(C);
+  if (typeof heatSectionHTML === 'function' && C.seg) h += heatSectionHTML(C.seg);
   const hist = S.avgHistory.filter(x => sub === 'career' || x.s === S.season).slice(-40);
   if (hist.length > 1) h += `<div class="sec">Average-Verlauf</div><div class="card">${avgChart(hist)}</div>`;
   const rh = (S.rankHist || []).filter(x => sub === 'career' || x.y === seasonYear());

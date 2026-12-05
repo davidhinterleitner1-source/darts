@@ -105,6 +105,7 @@ function pgApplyVisit(G, i, darts) {
     G.rr[i][G.round - 1] = { s: res.s, h: res.halved, sh: res.sh };
   }
   st.darts += used; st.visits++;
+  if (!G.players[i].bot) st.seg = segAdd(st.seg, darts.slice(0, used));
   G.log.push(res); if (G.log.length > 60) G.log.shift();
   if (!G.done) pgNextTurn(G);
   return res;
@@ -409,6 +410,7 @@ function recordParty(G) {
     const P_ = ps.party || (ps.party = {});
     const R_ = P_[G.game] || (P_[G.game] = { games: 0, wins: 0, best: null, hist: [] });
     R_.games++; if (won) R_.wins++;
+    if (G.stats[i].seg) P_.seg = segMerge(P_.seg, G.stats[i].seg);
     if (G.game !== 'killer') { R_.best = R_.best == null ? G.pts[i] : Math.max(R_.best, G.pts[i]); R_.hist.push({ v: G.pts[i], w: won, at: Date.now() }); if (R_.hist.length > 50) R_.hist.shift(); }
     else { R_.kills = (R_.kills || 0) + G.kills[i]; }
     if (typeof planEvent === 'function') planEvent(p.pid, { kind: 'party', game: G.game, won });

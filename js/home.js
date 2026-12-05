@@ -201,7 +201,9 @@ function renderAppStats() {
     [C.s180, '180'], [C.s140, '140+'], [C.s100, '100+'],
     [C.hiCo || '–', 'High Finish'], [C.bestLeg || '–', 'Bestes Leg'], [C.hiScore || '–', 'Höchster Score'],
   ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
-  let h = sel + `<div class="bigstat"><div><span class="kicker">X01-Average · ${esc(pr?.name || '')}</span><div class="huge">${f1(avg)}</div><span class="mut small">${C.matches} Matches</span></div>${ringGauge(avg)}</div>
+  const tabBody = typeof statsTabBody === 'function' ? statsTabBody(pid) : null;
+  if (tabBody != null) return shell(pageTop('Statistik', 'Lokale Spiele und Training'), sel + statsTabsHTML() + tabBody);
+  let h = sel + (typeof statsTabsHTML === 'function' ? statsTabsHTML() : '') + `<div class="bigstat"><div><span class="kicker">X01-Average · ${esc(pr?.name || '')}</span><div class="huge">${f1(avg)}</div><span class="mut small">${C.matches} Matches</span></div>${ringGauge(avg)}</div>
     <div class="stat-grid">${tiles}</div>`;
   if (ps.avgs.length > 1) h += `<div class="sec">Average-Verlauf</div><div class="card">${avgChart(ps.avgs.slice(-40))}</div>`;
   h += dblStatsHTML(C);
