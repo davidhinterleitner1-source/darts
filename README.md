@@ -35,6 +35,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Legs oder Sets, Checkout-Wege, Darts aufs Doppel, Rücknahme, Pause, Caller-Sprachausgabe
 - **Spracheingabe**: Score ansagen („hundertvierzig“, „Check“, „zurück“) oder einzelne Darts („Triple zwanzig, Doppel acht“) – auch in Cricket und Training
 - **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)
+- **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil
 - **Großanzeige** für die Distanz vom Oche und **Bildschirm bleibt an** während des Matches
 - **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
 - **2 gegen 2** im X01: Partner werfen abwechselnd, Statistik zählt für jeden Spieler einzeln, auch mit Bot als Partner
@@ -124,6 +125,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/paths.js` – Karriere-Wege: Amateur-Start, Szenarien, Hardcore-Modus, TV-Experte und Trainer nach dem Karriereende
 - `js/brand.js` – Eigene Marke: Manager, Showkämpfe, Merch, Signature-Darts, Akademie
 - `js/extras.js` – Nations-Cup-Partner, Talente-Radar mit Werdegang und Wunderkindern, Rituale vor dem Match
+- `js/board.js` – Dartboard-Anzeige: zeigt, wo die Pfeile stecken (bei Score-Eingabe geschätzt)
 - `js/storage.js` – Spielstände klein halten, Speicheranzeige, Notfall-Speichern
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation

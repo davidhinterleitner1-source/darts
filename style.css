@@ -1166,3 +1166,25 @@ small.inl { display: inline !important; color: var(--mut); font-weight: 400; }
 /* ---------- Speicherplatz ---------- */
 .store-bar { height: 6px; border-radius: 3px; background: var(--surf3); overflow: hidden; margin: 4px 0 10px; }
 .store-bar i { display: block; height: 100%; background: var(--green); }
+
+/* Dartboard-Anzeige */
+.dboard { display: block; width: 100%; height: auto; }
+.dboard .bn { fill: #e9e9e9; font: 700 19px var(--ui); text-anchor: middle; dominant-baseline: central; }
+.bdart .sh { stroke: rgba(0,0,0,.45); stroke-width: 4; stroke-linecap: round; }
+.bdart .bo { stroke: #111; stroke-width: 5.4; stroke-linecap: round; }
+.bdart .br { stroke: #cfd3d8; stroke-width: 3; stroke-linecap: round; }
+.bdart .tip { fill: #fff; stroke: #111; stroke-width: 1.4; }
+.bdart .fl { fill: #3d8bfd; stroke: #0b1f3a; stroke-width: 1; }
+.bdart.opp .fl { fill: var(--accent); stroke: #3a0b0b; }
+.bdart.guess .fl { fill: #f2b233; stroke: #3a2a0b; }
+.bdart.new { animation: dland .28s cubic-bezier(.2,1.3,.4,1); transform-origin: 0 0; }
+@keyframes dland { from { opacity: 0; transform: scale(1.9); } to { opacity: 1; transform: scale(1); } }
+.ai-throw .aib { width: 176px; }
+.ai-throw { gap: 10px; }
+.ai-throw .aib ~ .darts span { width: 70px; height: 50px; font-size: 26px; }
+#bflash { position: fixed; inset: 0; z-index: 59; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .2s; }
+#bflash.show { opacity: 1; pointer-events: auto; }
+#bflash .bf { width: min(64vw, 260px); background: rgba(14,14,14,.92); border: 1px solid var(--line); border-radius: 10px; padding: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: pop .25s; }
+#bflash .bfl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; }
+#bflash .bfl b { font-family: var(--disp); font-stretch: 85%; font-size: 30px; line-height: 1; }
+#bflash .bfl span { font-size: 13px; color: var(--mut); font-weight: 600; }

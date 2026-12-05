@@ -250,6 +250,7 @@ function renderMatch() {
   else {
     const cur = thrower(M);
     input = `<div class="input"><div class="ai-throw" id="aiz"><div class="sum">${M.done ? 'Match beendet' : esc(cur.name) + ' ist am Oche …'}</div>
+      ${typeof boardOn === 'function' && boardOn() && !M.done ? `<div class="aib" id="aib">${hitBoardSVG([], { cls: 'opp' })}</div>` : ''}
       <div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div></div></div>`;
   }
   show(`<div class="match ${big ? 'bigview' : ''}">
@@ -407,7 +408,12 @@ function commit(v) {
   const ev = applyVisit(AM.M, i, v);
   sfx('dart');
   callScore(ev, i);
-  afterVisit(ev, i, pre);
+  let flashed = false;
+  if (typeof boardFlash === 'function' && !ev.leg && !ev.match && !ev.nine && !v.bust) {
+    const darts = v.darts || guessDarts(v.score, v.finished, v.dartsUsed);
+    flashed = boardFlash(darts, String(ev.score === 180 ? '180!' : v.score), v.darts ? '' : 'guess');
+  }
+  afterVisit(ev, i, pre, flashed);
 }
 function undo() {
   if (busy || !AM || !AM.undo.length) return;
@@ -432,12 +438,12 @@ function callScore(ev, i) {
   const th = thrower(M, nx);
   if (!ev.leg && !M.done && nx !== i && !th.bot && canFinish(M.rem[nx]) && !(M.fmt.din && !M.inOk[nx])) speak(`${firstName(th.name)}, you require ${M.rem[nx]}`);
 }
-function afterVisit(ev, i, pre) {
+function afterVisit(ev, i, pre, flashed) {
   const M = AM.M;
   if (pre && typeof tvAfterVisit === 'function') tvAfterVisit(ev, i, pre);
   persist();
   renderMatch();
-  if (ev.score === 180) banner('180', 'max', 1200);
+  if (ev.score === 180 && !flashed) banner('180', 'max', 1200);
   if (ev.nine) banner('NEUN-DARTER', 'max', 2500);
   const p = M.p[i], cls = p.bot ? 'opp' : '';
   const who = isCareerCtx(AM.ctx) && i === 0 ? (p.team ? esc(p.name) : 'Du') : esc(sideLabel(p));
@@ -450,7 +456,7 @@ function afterVisit(ev, i, pre) {
   }
   if (ev.set) banner(`SET – ${who}<small>Sets ${M.sets.join(':')}</small>`, cls, 1500);
   else if (ev.leg) banner(`LEG – ${who}<small>${ev.legDarts} Darts · ${ev.score} Checkout</small>`, cls, 1500);
-  maybeAI(ev.leg ? 1700 : 150);
+  maybeAI(ev.leg ? 1700 : flashed ? 1100 : 150);
 }
 
 /* ---------------- Bots ---------------- */
@@ -475,6 +481,7 @@ function aiTurn() {
     if (k < v.darts.length) {
       const lab = v.darts[k];
       if (spans[k]) { spans[k].textContent = lab; spans[k].classList.remove('e'); }
+      const bd = $('#aib'); if (bd && typeof hitBoardSVG === 'function') bd.innerHTML = hitBoardSVG(v.darts.slice(0, k + 1), { cls: 'opp', newLast: true, seed: M.log.length });
       sum += labelVal(lab);
       const s = $('#aisum'); if (s) s.textContent = `= ${sum}`;
       sfx('dart');
