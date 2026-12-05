@@ -1646,3 +1646,42 @@ html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 
 .a-low .at-bar i { background: linear-gradient(90deg, var(--accent), #ff8a5c); } .a-low b { color: var(--accent); }
 .at-row.na { opacity: .5; }
 @media (max-width: 360px) { .attrs { gap: 10px; padding: 12px; } .at-ovr { width: 60px; height: 60px; } .at-ovr b { font-size: 29px; } .at-row { grid-template-columns: 72px minmax(0, 1fr) 22px; gap: 6px; font-size: 12px; } }
+
+/* Werte-Duell im Walk-on */
+.wo-cmp { width: 100%; max-width: 380px; margin: 18px 0 4px; padding: 10px 12px; border-radius: var(--rs); background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); display: grid; gap: 5px; animation: fadein .6s .4s both; }
+.wc-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 76px minmax(0, 1fr) 22px; align-items: center; gap: 7px; font-size: 11.5px; }
+.wc-row span { text-align: center; color: var(--mut); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 10px; white-space: nowrap; }
+.wc-row b { font-family: var(--disp); font-size: 15px; color: var(--mut); font-variant-numeric: tabular-nums; }
+.wc-row .wl { text-align: left; } .wc-row .wr { text-align: right; }
+.wc-row.wl .wl, .wc-row.wr .wr { color: #fff; }
+.wc-bar { display: flex; height: 5px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.wc-bar.l { justify-content: flex-end; }
+.wc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--mut); }
+.wc-bar i.a-top { background: var(--gold-grad); } .wc-bar i.a-good { background: linear-gradient(90deg, #2f9e63, #5fd08f); }
+.wc-bar i.a-mid { background: linear-gradient(90deg, #c99a2e, #e8c25a); } .wc-bar i.a-low { background: linear-gradient(90deg, var(--accent), #ff8a5c); }
+.wc-row.tot { padding-bottom: 5px; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.wc-row.tot b { font-size: 19px; } .wc-row.tot span { color: #fff; }
+.wc-row.tot .wc-bar { height: 7px; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@media (max-height: 700px) { .wo-cmp { margin: 10px 0 2px; padding: 7px 10px; gap: 3px; } .wc-row b { font-size: 13px; } .wc-row.tot b { font-size: 16px; } }
+@media (max-height: 600px) { .wo-cmp .wc-row:not(.tot) { display: none; } .wc-row.tot { border: 0; padding: 0; margin: 0; } }
+/* Walk-on: nie oben abschneiden – zentriert, bei Bedarf scrollbar */
+.walkon { overflow-y: auto; justify-content: flex-start; }
+.walkon > .intro:not(.sub) { margin-top: auto; }
+.walkon > .actions { margin-bottom: auto; }
+.walkon:has(.wo-cmp) .vs { margin: 12px 0; }
+.walkon:has(.wo-cmp) .actions { margin-top: 16px; }
+.walkon:has(.wo-cmp) .intro.sub { margin-bottom: 16px; }
+.wo-cmp { margin: 14px 0 0; padding: 8px 12px; gap: 3px; }
+.wc-row b { font-size: 14px; line-height: 1.2; }
+.wc-row.tot { padding-bottom: 4px; }
+@media (max-height: 760px) {
+  .wo-cmp { grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 2px; padding: 7px 10px; margin-top: 10px; }
+  .wo-cmp .wc-row.tot { grid-column: 1 / -1; }
+  .wo-cmp .wc-row:not(.tot) { grid-template-columns: 18px minmax(0, 1fr) 18px; gap: 4px; }
+  .wo-cmp .wc-row:not(.tot) .wc-bar { display: none; }
+  .wo-cmp .wc-row:not(.tot) span { font-size: 9.5px; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; }
+  .wo-cmp .wc-row:not(.tot) b { font-size: 13px; }
+  .walkon:has(.wo-cmp) .vs { margin: 8px 0; }
+}
+@media (max-height: 600px) { .wo-cmp .wc-row:not(.tot) { display: none; } }

@@ -128,6 +128,7 @@ function showWalkon(players, ctx, cb) {
     <div class="intro sub">${esc(ctx.sub)}</div>
     ${ctx.story ? `<div class="wo-story">${esc(ctx.story)}</div>` : ''}
     ${stage}
+    ${typeof attrsDuelHTML === 'function' ? attrsDuelHTML(players, ctx) : ''}
     <div class="actions">
       ${typeof ritualHTML === 'function' ? ritualHTML(ctx) : ''}
       ${bullOff ? '<div class="bulloff" id="bulloff"></div>' : `<div class="small mut">${players.length === 2 ? 'Ausbullen am Board – wer war näher am Bull?' : 'Wer beginnt?'}</div>

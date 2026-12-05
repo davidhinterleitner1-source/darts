@@ -100,3 +100,17 @@ function attrsEditHTML(p) {
   return [['dbl', 'Doppel'], ['men', 'Mentalität'], ['kon', 'Konstanz']].map(([k, t]) =>
     `<label>${t}: <b id="e_${k}v">${a[k]}</b>/20</label><input id="e_${k}" type="range" min="1" max="20" step="1" value="${a[k]}" oninput="e_${k}v.textContent=this.value">`).join('');
 }
+
+// Werte-Duell vor dem Match (Walk-on): links der Gegner, rechts du
+function attrsDuelHTML(players, ctx) {
+  if (!S || players.length !== 2 || !isCareerCtx(ctx)) return '';
+  const bot = players.find(p => p.bot && !p.team && p.id != null && P(p.id)), me = players.find(p => !p.bot && !p.team);
+  if (!bot || !me) return '';
+  const A = playerAttrs(P(bot.id)), B = playerAttrs(U());
+  const row = (k, t, cls = '') => {
+    const a = A[k], b = B[k], w = a != null && b != null ? (a > b ? 'l' : b > a ? 'r' : '') : '';
+    const bar = (v, side) => `<i class="wc-bar ${side}"><i class="${v != null ? attrCls(v) : ''}" style="width:${v != null ? v / 20 * 100 : 0}%"></i></i>`;
+    return `<div class="wc-row ${cls} ${w ? 'w' + w : ''}"><b class="wl">${a ?? '–'}</b>${bar(a, 'l')}<span>${t}</span>${bar(b, 'r')}<b class="wr">${b ?? '–'}</b></div>`;
+  };
+  return `<div class="wo-cmp">${row('ovr', 'Gesamt', 'tot')}${ATTRS.map(([k, t]) => row(k, t)).join('')}</div>`;
+}
