@@ -68,10 +68,15 @@ function renderPlay() {
     const G = APP.activeCricket;
     h += `<div class="resume-bar" onclick="resumeCricket()"><div><span class="kicker">Pausiert · Cricket ${CR_VARIANTS[G.opts.variant]}</span><b>${esc(G.players.map(p => firstName(p.name)).join(' – '))} · ${G.legs.join('–')}</b></div>${ic('play', 20)}</div>`;
   }
+  if (APP.activeParty) {
+    const G = APP.activeParty;
+    h += `<div class="resume-bar" onclick="resumeParty()"><div><span class="kicker">Pausiert · ${PARTY[G.game].name}</span><b>${esc(G.players.map(p => firstName(p.name)).join(' – '))}${G.game === 'killer' ? '' : ' · Runde ' + Math.min(G.round, G.total) + '/' + G.total}</b></div>${ic('play', 20)}</div>`;
+  }
   const meta = readMeta(), li = meta.last && meta[meta.last] && hasSlot(meta.last) ? meta[meta.last] : null;
   if (li) h += `<button class="career-cont" onclick="openSlot(${meta.last})">
       <div class="cc-rank"><span>Welt</span><b>${li.rank || '–'}</b></div>
       <div class="cc-text"><span class="kicker">Karriere fortsetzen · Saison ${li.year}</span><b>${esc(li.name)}</b><small>Als Nächstes: ${esc(li.next || '')}</small></div>${ic('play', 22)}</button>`;
+  if (typeof backupReminderHTML === 'function') h += backupReminderHTML();
   const avg = profileAvg(APP.main);
   h += `<button class="feature" onclick="quickBot()">
       <div class="f-text"><span class="kicker">Schnellstart</span><b>501 gegen Bot</b><small>Bot-Stärke nach deinem Average${avg ? ' (Ø ' + f1(avg) + ')' : ''}</small></div>
@@ -81,7 +86,10 @@ function renderPlay() {
       <button onclick="openSetup(false,'cricket')"><b>Cricket</b><small>15–20 & Bull<br>3 Varianten</small>${ic('grid', 22)}</button>
       <button onclick="go('train')"><b>Training</b><small>5 Übungen<br>mit Rekorden</small>${ic('train', 22)}</button>
       <button onclick="renderCareerMenu()"><b>Karriere</b><small>Q-School bis WM<br>3 Spielstände</small>${ic('trophy', 22)}</button>
-    </div>`;
+    </div>
+    ${planMiniHTML(APP.main)}
+    <div class="sec">Partyspiele <span>bis 8 Spieler</span></div>
+    <div class="partygrid">${Object.entries(PARTY).map(([k, t]) => `<button onclick="openSetup(false,'party','${k}')"><b>${t.name}</b><small>${t.short}</small></button>`).join('')}</div>`;
   if (APP.lastSetup) h += `<button class="rowbtn" onclick="SETUP=JSON.parse(JSON.stringify(APP.lastSetup));startLocal()">${ic('undo', 18)}<span>Letztes Match wiederholen</span><small>${esc(setupSummary(APP.lastSetup))}</small></button>`;
   const hist = APP.history.slice(0, 8);
   h += `<div class="sec">Letzte Spiele</div><div class="list">${hist.length ? hist.map(histRow).join('') : '<div class="li mut small">Noch keine Spiele.</div>'}</div>`;
@@ -89,6 +97,9 @@ function renderPlay() {
 }
 function histRow(x) {
   const d = new Date(x.at);
+  if (x.kind === 'party') return `<div class="li"><div class="kw">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.</div>
+    <div class="nmc"><b>${x.players.map(p => `<span class="${p.won ? 'wname' : ''}">${esc(firstName(p.name))}</span>`).join(' – ')}</b><small>${esc(x.start)} · ${esc(x.fmt)}</small></div>
+    <div class="val">${esc(x.score)}</div></div>`;
   return `<div class="li"><div class="kw">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.</div>
     <div class="nmc"><b>${x.players.map(p => `<span class="${p.won ? 'wname' : ''}">${esc(firstName(p.name))}</span>`).join(' – ')}</b><small>${x.start} · ${esc(x.fmt)} · ${x.players.filter(p => !p.bot).map(p => esc(firstName(p.name)) + (x.kind === 'cricket' ? ' MPR ' + (+p.a).toFixed(2) : ' Ø ' + f1(p.a))).join(', ')}</small></div>
     <div class="val">${esc(x.score)}</div></div>`;
@@ -97,17 +108,18 @@ function histRow(x) {
 /* ---------------- Match-Setup ---------------- */
 function setupSummary(s) {
   const names = s.players.map(pl => pl.t === 'p' ? (profile(pl.pid)?.name || '?') : pl.t === 'b' ? `Bot ${pl.avg}` : (pl.name || 'Gast')).map(firstName);
-  return `${s.game === 'cricket' ? 'Cricket' : s.start} · ${names.join(' – ')}`;
+  return `${s.game === 'cricket' ? 'Cricket' : s.game === 'party' ? PARTY[s.pgame || 'killer'].name : s.start} · ${names.join(' – ')}`;
 }
 function quickBot() {
   const avg = Math.round(profileAvg(APP.main) || (S ? userRating() : 50)) || 50;
   SETUP = { game: 'x01', start: 501, mode: 'legs', to: 3, variant: 'std', rounds: 20, players: [{ t: 'p', pid: APP.main }, { t: 'b', avg }] };
   renderSetup();
 }
-function openSetup(withBot, game) {
+function openSetup(withBot, game, pgame) {
   SETUP = Object.assign({ game: 'x01', start: 501, mode: 'legs', to: 3, variant: 'std', rounds: 20, players: [{ t: 'p', pid: APP.main }, withBot ? { t: 'b', avg: 50 } : { t: 'g', name: 'Gast' }] },
     APP.lastSetup ? JSON.parse(JSON.stringify(APP.lastSetup)) : {});
   if (game) SETUP.game = game;
+  if (pgame) SETUP.pgame = pgame;
   renderSetup();
 }
 function renderSetup() {
@@ -125,14 +137,14 @@ function renderSetup() {
   };
   const chip = (cur, val, label, set) => `<button class="chip ${cur === val ? 'on' : ''}" onclick="${set}=${JSON.stringify(val).replace(/"/g, '&quot;')};renderSetup()">${label}</button>`;
   show(`<div class="page">
-    <div class="pagehead"><button class="iconbtn" onclick="go('play')">${ic('back')}</button><div class="t"><span class="kicker">Lokales Spiel</span><h1>${S_.game === 'cricket' ? 'Cricket' : 'X01'}</h1></div></div>
-    <div class="seg">${[['x01', 'X01'], ['cricket', 'Cricket']].map(([k, t]) => `<button class="${S_.game === k ? 'on' : ''}" onclick="SETUP.game='${k}';renderSetup()">${t}</button>`).join('')}</div>
-    <div class="sec">Spieler</div>
+    <div class="pagehead"><button class="iconbtn" onclick="go('play')">${ic('back')}</button><div class="t"><span class="kicker">Lokales Spiel</span><h1>${S_.game === 'cricket' ? 'Cricket' : S_.game === 'party' ? PARTY[S_.pgame || 'killer'].name : 'X01'}</h1></div></div>
+    <div class="seg">${[['x01', 'X01'], ['cricket', 'Cricket'], ['party', 'Party']].map(([k, t]) => `<button class="${S_.game === k ? 'on' : ''}" onclick="SETUP.game='${k}';renderSetup()">${t}</button>`).join('')}</div>
+    <div class="sec">Spieler${S_.game === 'party' ? ' <span>bis 8</span>' : ''}</div>
     <div class="card">${S_.players.map(slot).join('')}
-      ${S_.players.length < 4 ? `<button class="btn block sm" style="margin-top:10px" onclick="SETUP.players.push({t:'g',name:'Gast ${S_.players.length}'});renderSetup()">${ic('plus', 16)} Spieler hinzufügen</button>` : ''}</div>
+      ${S_.players.length < (S_.game === 'party' ? 8 : 4) ? `<button class="btn block sm" style="margin-top:10px" onclick="SETUP.players.push({t:'g',name:'Gast ${S_.players.length}'});renderSetup()">${ic('plus', 16)} Spieler hinzufügen</button>` : ''}</div>
     <div class="sec">Regeln</div>
     <div class="card">
-      ${S_.game === 'cricket' ? `
+      ${S_.game === 'party' ? partySetupHTML(S_, chip) : S_.game === 'cricket' ? `
       <div class="chips">${Object.entries(CR_VARIANTS).map(([k, t]) => chip(S_.variant, k, t, 'SETUP.variant')).join('')}</div>
       <p class="hint">${{ std: 'Schließe 15–20 und Bull. Treffer auf deine geschlossenen Zahlen bringen Punkte, solange ein Gegner sie noch offen hat.', cut: 'Wie Standard, aber deine Punkte bekommen die Gegner. Es gewinnt, wer am wenigsten hat.', noscore: 'Nur schließen: Wer zuerst alle Zahlen zu hat, gewinnt.' }[S_.variant]}</p>
       <label>Rundenlimit</label>
@@ -142,8 +154,8 @@ function renderSetup() {
       <div class="chips">${chip(S_.mode, 'legs', 'Legs', 'SETUP.mode')}${chip(S_.mode, 'sets', 'Sets (Set = FT 3 Legs)', 'SETUP.mode')}</div>
       <label>Start</label>
       <div class="chips">${chip(!!S_.din, false, 'Straight In', 'SETUP.din')}${chip(!!S_.din, true, 'Double-In', 'SETUP.din')}</div>`}
-      <div class="stepper"><span>First to</span><button onclick="SETUP.to=Math.max(1,SETUP.to-1);renderSetup()">${ic('minus', 18)}</button><b>${S_.to}</b><button onclick="SETUP.to=Math.min(15,SETUP.to+1);renderSetup()">${ic('plus', 18)}</button><span class="mut">${S_.mode === 'sets' && S_.game !== 'cricket' ? 'Sets' : 'Legs'}</span></div>
-      ${S_.game !== 'cricket' ? '<p class="hint">Double Out · Checkout-Wege und Caller inklusive.</p>' : ''}</div>
+      ${S_.game === 'party' ? '' : `<div class="stepper"><span>First to</span><button onclick="SETUP.to=Math.max(1,SETUP.to-1);renderSetup()">${ic('minus', 18)}</button><b>${S_.to}</b><button onclick="SETUP.to=Math.min(15,SETUP.to+1);renderSetup()">${ic('plus', 18)}</button><span class="mut">${S_.mode === 'sets' && S_.game !== 'cricket' ? 'Sets' : 'Legs'}</span></div>`}
+      ${S_.game === 'x01' || !S_.game ? '<p class="hint">Double Out · Checkout-Wege und Caller inklusive.</p>' : ''}</div>
     <button class="btn primary block lg" onclick="startLocal()">Spiel starten</button>
   </div>`);
 }
@@ -166,7 +178,9 @@ function startLocal() {
     return { name: (pl.name || '').trim() || `Gast ${i}` };
   });
   if (players.every(p => p.bot)) return toast('Mindestens ein Mensch muss mitspielen');
+  if (s.game !== 'party' && players.length > 4) return toast('X01 und Cricket: höchstens 4 Spieler');
   APP.lastSetup = JSON.parse(JSON.stringify(s)); saveApp();
+  if (s.game === 'party') return beginParty(players, s.pgame || 'killer', s.popts && s.popts[s.pgame || 'killer']);
   if (s.game === 'cricket') return beginCricket(players, { variant: s.variant || 'std', legs: s.to, maxRounds: s.rounds || 0 });
   const fmt = s.mode === 'sets' ? { sets: s.to, legs: 3 } : { legs: s.to, sets: 0 };
   if (s.din) fmt.din = true;
@@ -200,6 +214,7 @@ function renderAppStats() {
       <div class="stat"><b>${CC.s9}</b><span>9 Marks</span></div>
       <div class="stat"><b>${pct(CC.wins, CC.games)}</b><span>Siegquote</span></div></div>`
     : '<p class="hint">Noch kein Cricket gespielt.</p>'}`;
+  h += partyStatsHTML(pid);
   h += `<div class="sec">Trainingsrekorde</div><div class="list">${Object.entries(TRAININGS).map(([k, t]) => {
     const r = APP.records[pid]?.[k];
     return `<div class="li click" onclick="NAV='train';trainPid=${pid};trainSetup('${k}')"><div class="nmc"><b>${t.name}</b><small>${r ? `${r.plays}× gespielt · zuletzt ${fmtRec(k, r.last)}` : 'Noch nicht gespielt'}</small></div><div class="val">${r ? fmtRec(k, r.best) : '–'}<small>${t.unit}</small></div></div>`;
@@ -227,14 +242,10 @@ function renderProfilePage() {
       <label>Tempo der Bot-Würfe</label><select onchange="APP.settings.speed=this.value;saveApp()">
         ${[['fast', 'Schnell'], ['normal', 'Normal'], ['slow', 'Langsam']].map(([k, t]) => `<option value="${k}" ${st.speed === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
     </div>
-    <div class="sec">Daten</div><div class="card">
-      <button class="btn block" onclick="exportAll()">${ic('save', 16)} Alles sichern</button>
-      <button class="btn block" onclick="$('#impall').click()">Sicherung laden</button>
-      <input id="impall" type="file" accept=".json,application/json" class="hidden" onchange="importAll(this.files[0])">
-      <p class="hint">Profile, Statistiken, alle drei Karriere-Spielstände und Fotos liegen nur auf diesem Gerät. Mit einer Sicherung nimmst du sie auf ein anderes Gerät mit.</p>
-    </div>
-    <p class="center tiny mut">Darts · Version 3.0</p>`;
+    ${typeof dataSectionHTML === 'function' ? dataSectionHTML() : ''}
+    <p class="center tiny mut">Darts · Version 3.1</p>`;
   shell(pageTop('Profil', 'Spieler und Einstellungen'), h);
+  if (typeof fillDataSection === 'function') fillDataSection();
 }
 let profPhoto;
 let editProfilePid = null;
@@ -265,30 +276,6 @@ function saveProfile(pid) {
   if (songPick.pp_song) saveWalkon('walkon_p' + p.pid, songPick.pp_song).then(() => toast('Walk-on-Song gespeichert'));
   saveApp(); closeModal(); go('profile');
 }
-function exportAll() {
-  if (S) save();
-  const d = new Date();
-  const slots = {};
-  for (let i = 1; i <= SLOT_COUNT; i++) { const t = localStorage.getItem(SLOT_KEY(i)); if (t) slots[i] = JSON.parse(t); }
-  downloadJSON({ _type: 'darts-app', v: 3, app: { ...APP, activeMatch: null, activeCricket: null }, slots, meta: readMeta(), photos: PHOTOS },
-    `darts-sicherung-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}.json`);
-}
-function importAll(file) {
-  if (!file) return;
-  file.text().then(t => {
-    try {
-      const d = JSON.parse(t);
-      if (d._type !== 'darts-app') throw new Error();
-      if (!confirm('Alle aktuellen Daten durch die Sicherung ersetzen?')) return;
-      APP = Object.assign(defaultApp(), d.app); saveApp();
-      PHOTOS = d.photos || {}; savePhotos();
-      unloadCareer();
-      for (let i = 1; i <= SLOT_COUNT; i++) localStorage.removeItem(SLOT_KEY(i));
-      if (d.slots) for (const [i, sv] of Object.entries(d.slots)) localStorage.setItem(SLOT_KEY(i), JSON.stringify(sv));
-      else if (d.career) localStorage.setItem(SLOT_KEY(1), JSON.stringify(d.career));
-      writeMeta(d.meta || {});
-      for (let i = 1; i <= SLOT_COUNT; i++) if (hasSlot(i) && loadSlot(i)) { save(); unloadCareer(); }
-      toast('Sicherung geladen'); go('play');
-    } catch (e) { toast('Ungültige Datei'); }
-  });
-}
+// Sicherung: Logik in backup.js (teilen, automatische Sicherungen, Online-Abgleich)
+function exportAll() { return shareBackup(); }
+function importAll(file) { return importBackupFile(file); }

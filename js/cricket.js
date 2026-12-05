@@ -111,7 +111,7 @@ function crBotDart(G, i) {
 
 /* ---------------- Start ---------------- */
 function beginCricket(players, opts) {
-  if (APP.activeCricket || activeMatchAny()) { toast('Es läuft bereits ein Spiel'); return APP.activeCricket ? resumeCricket() : null; }
+  if (anyGameRunning()) { toast('Es läuft bereits ein Spiel'); return APP.activeCricket ? resumeCricket() : APP.activeParty ? resumeParty() : resumeMatch(APP.activeMatch ? 'app' : 'career'); }
   const ctx = { kind: 'local', title: 'Cricket', sub: `${CR_VARIANTS[opts.variant]} · First to ${opts.legs} Leg${opts.legs > 1 ? 's' : ''}` };
   showWalkon(players, ctx, starter => {
     CG = crNewGame(players, opts, starter);
@@ -319,6 +319,7 @@ function recordCricket(G) {
     const s = G.stats[i], m = s.visits ? +(s.marks / s.visits).toFixed(2) : 0;
     entry.players.push({ name: p.name, pid: p.pid ?? null, bot: !!p.bot, a: m, won: G.winner === i });
     if (p.bot || p.pid == null) return;
+    if (typeof planEvent === 'function') planEvent(p.pid, { kind: 'cricket', won: G.winner === i });
     const ps = pStats(p.pid);
     const C = ps.cricket || (ps.cricket = { games: 0, wins: 0, marks: 0, visits: 0, bestMpr: 0, bestVisit: 0, s9: 0, hist: [] });
     C.games++; if (G.winner === i) C.wins++;

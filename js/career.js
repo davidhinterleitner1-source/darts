@@ -222,7 +222,7 @@ function makeAI(tier) {
     nick: freeNicks.length ? R.pick(freeNicks) : R.pick(NICKNAMES),
     country, age, avg: +avg.toFixed(1), dbl: +R.normal(0, 0.025).toFixed(3),
     card: tier === 'card', cardUntil: tier === 'card' ? R.int(0, 1) : 0, retired: false,
-    talent: age < 24 ? +R.normal(1.2, 0.8).toFixed(2) : 0, ...blankRecord()
+    talent: age < 24 ? +R.normal(1.2, 0.8).toFixed(2) : 0, clutch: +clamp(R.normal(0, 0.45), -1, 1).toFixed(2), ...blankRecord()
   };
   S.players.push(p);
   return p;
@@ -293,7 +293,7 @@ function loadSlot(n) {
     const t = localStorage.getItem(SLOT_KEY(n));
     if (!t) return false;
     S = JSON.parse(t); SLOT = n;
-    upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5();
+    upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); upgradeV6();
     return true;
   } catch (e) { S = null; SLOT = null; return false; }
 }
@@ -314,7 +314,7 @@ function migrateOldSave() {
       localStorage.setItem(SLOT_KEY(1), old);
       for (const k of Object.keys(PHOTOS)) if (/^\d+$/.test(k)) { PHOTOS['c1_' + k] = PHOTOS[k]; delete PHOTOS[k]; }
       savePhotos();
-      SLOT = 1; S = JSON.parse(old); upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); save(); unloadCareer();
+      SLOT = 1; S = JSON.parse(old); upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); upgradeV6(); save(); unloadCareer();
     }
     localStorage.removeItem('dartsCareer_v1');
   } catch (e) { }
@@ -349,6 +349,17 @@ function upgradeV5() {
   }
   S.v = 5;
 }
+// v6: Popularität, Rivalitäten, Interviews, Nervenstärke
+function upgradeV6() {
+  if (S.v >= 6) return;
+  for (const p of S.players) if (p.clutch == null) p.clutch = +clamp(R.normal(0, 0.45), -1, 1).toFixed(2);
+  const rk = oom(U()) > 0 ? rankOf(0) : 400;
+  S.pop = +clamp(55 - Math.log2(rk) * 6.5 + S.titles.filter(t => t.major).length * 3, 3, 80).toFixed(1);
+  S.popStart = S.pop;
+  S.rivals = S.rivals || {}; S.mlog = S.mlog || []; S.motive = S.motive || {}; S.sponsorMood = S.sponsorMood || 0;
+  S.ivSeason = S.ivSeason || { c: 0, h: 0, p: 0 }; S.ivLog = S.ivLog || []; S.provSeason = S.provSeason || 0;
+  S.v = 6;
+}
 function upgradeV4() {
   if (S.v >= 4) return;
   S.inbox = S.inbox || [];
@@ -365,13 +376,14 @@ function newCareer(o, slot) {
   SLOT = slot;
   for (const k of Object.keys(PHOTOS)) if (k.startsWith('c' + slot + '_')) delete PHOTOS[k];
   S = {
-    v: 5, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null,
+    v: 6, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null,
     user: { name: o.name, nick: o.nick, country: o.country, home: o.home, walkon: o.walkon, walkonStart: o.walkonStart || 0, birth: o.birth, arm: o.arm, estAvg: o.estAvg, startCard: o.startCard },
     settings: { diff: o.diff },
     players: [], calendar: [], evIdx: 0, news: [], qsPts: {}, pl: null, rankPrev: null,
     career: newCareerStats(), seasonStats: {}, titles: [], history: [], achievements: {}, h2h: {}, h2hLog: {},
     recentAvgs: [], avgHistory: [], money: 0, earnings: 0, sponsors: [], inbox: [], sponsorNames: (o.roster && o.roster.sponsors) || null,
-    activeTour: null, activeMatch: null, flags: {}, seasonSummaries: [], ledger: [], honours: {}, awards: [], rankHist: [], goals: null
+    activeTour: null, activeMatch: null, flags: {}, seasonSummaries: [], ledger: [], honours: {}, awards: [], rankHist: [], goals: null,
+    pop: 6, popStart: 6, rivals: {}, mlog: [], motive: {}, sponsorMood: 0, ivSeason: { c: 0, h: 0, p: 0 }, ivLog: [], provSeason: 0
   };
   S.players.push({ id: 0, user: true, name: o.name, nick: o.nick, country: o.country, age: o.age || 25, arm: o.arm, born: o.birth ? +o.birth.slice(0, 4) : null, avg: o.estAvg, dbl: 0,
     card: false, cardUntil: 0, retired: false, ...blankRecord() });
@@ -483,7 +495,7 @@ function selectPL() {
   const cards = activePlayers().filter(p => p.card).sort((a, b) => oom(b) - oom(a) || b.avg - a.avg);
   const top4 = cards.slice(0, 4);
   const yPrev = seasonYear() - 1;
-  const score = p => p.prize[1] + (p.titleList || []).filter(t => t.y === yPrev && t.major).length * 150000
+  const score = p => (p.user ? (S.pop || 0) * 2500 : 0) + p.prize[1] + (p.titleList || []).filter(t => t.y === yPrev && t.major).length * 150000
     + (p.titleList || []).filter(t => t.y === yPrev).length * 20000 + (p.age <= 23 ? 60000 : 0) + Math.min(p.titles || 0, 20) * 3000 + R.int(0, 90000);
   const wild = cards.slice(4, 30).map(p => [p, score(p)]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
   const players = top4.concat(wild).map(p => p.id);
@@ -607,9 +619,24 @@ function createTour(evIdx, field, slots) {
   return T;
 }
 function aiSkill(p) { return makeSkill(p.avg * (1 + R.normal(0, 0.03)), p.dbl); }
+// Nervenstärke: Veranlagung + Erfahrung aus gewonnenen Majors
+function clutchOf(p) { return p ? clamp((p.clutch || 0) + Math.min(0.3, (p.majors || 0) * 0.06), -1, 1) : 0; }
+// Grund-Druck eines Matches: große Bühne + späte Runde
+const TV_TYPES = ['wc', 'masters', 'open', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'pl', 'plo', 'ws', 'wsf', 'wcup'];
+function isTv(type) { return TV_TYPES.includes(type); }
+function pressureBase(T) {
+  const e = EV[T.type] || {};
+  let p = e.major ? 0.35 : isTv(T.type) ? 0.25 : 0.08;
+  if (T.type === 'wc') p += 0.1;
+  if (T.stage === 'groups' || T.stage === 'qual' || !T.rounds) return p;
+  const left = T.rounds - T.round;
+  if (left === 0) p += 0.45; else if (left === 1) p += 0.25; else if (left === 2) p += 0.1;
+  return +clamp(p, 0, 1).toFixed(2);
+}
 let SILENT = false;
-function simPair(a, b, fmt) {
-  const M = simMatch(aiSkill(P(a)), aiSkill(P(b)), fmt);
+function simPair(a, b, fmt, pr = 0) {
+  const press = pr >= 0.2 ? { base: pr, c: [clutchOf(P(a)), clutchOf(P(b))] } : null;
+  const M = simMatch(aiSkill(P(a)), aiSkill(P(b)), fmt, press);
   trackStats(a, M.stats[0], statAvg(M.stats[0])); trackStats(b, M.stats[1], statAvg(M.stats[1]));
   const w = M.winner === 0 ? a : b;
   const r = { a, b, w, sa: M.fmt.sets ? M.sets[0] : M.legs[0], sb: M.fmt.sets ? M.sets[1] : M.legs[1],
@@ -636,7 +663,7 @@ function playRound(T) {
     if (a == null && b == null) { res.push({ a, b, w: null, bye: true }); continue; }
     if (a == null || b == null) { res.push({ a, b, w: a ?? b, bye: true }); continue; }
     if (a === 0 || b === 0) { res.push({ a, b, w: null, user: true }); T.pending = res.length - 1; continue; }
-    const x = simPair(a, b, fmt);
+    const x = simPair(a, b, fmt, pressureBase(T));
     res.push(x);
     T.elim[x.w === a ? b : a] = r;
   }
@@ -914,11 +941,12 @@ function finishTour(T, silent) {
     }
   }
   rollRanking(weekNo(ev.kw));
+  if (!silent && typeof storyAfterTour === 'function') storyAfterTour(T, ev, all.has(0));
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
     const r = oom(U()) > 0 ? rankOf(0) : null;
-    if (r && !(last && last.y === seasonYear() && last.kw === ev.kw)) { S.rankHist.push({ y: seasonYear(), kw: ev.kw, r }); if (S.rankHist.length > 300) S.rankHist.shift(); }
+    if (r && !(last && last.y === seasonYear() && last.kw === ev.kw)) { S.rankHist.push({ y: seasonYear(), kw: ev.kw, r, p: Math.round(S.pop || 0) }); if (S.rankHist.length > 300) S.rankHist.shift(); }
   }
   if (!silent) {
     expireOffers();
@@ -985,6 +1013,7 @@ function goalStatus(g) {
 function seasonOver() { return S.evIdx >= S.calendar.length; }
 function endSeason(silent = false) {
   const u = U();
+  const review = !silent && typeof buildReview === 'function' ? buildReview() : null;
   const summary = { season: S.season, year: seasonYear(), rank: rankOf(0), earnings: u.prize[0], titles: S.titles.filter(t => t.season === S.season).length,
     record: `${u.sw}–${u.sl}`, avg: seasonAvg(u), events: [] };
   // Saison-Awards
@@ -999,6 +1028,7 @@ function endSeason(silent = false) {
   S.awards.unshift({ y: seasonYear(), poy: poy?.id, newc: newc?.id, avg: bavg?.id, avgV: bavg ? +proAvg(bavg).toFixed(2) : 0, m180: m180?.id, n180: m180?.s180 || 0 });
   if (S.awards.length > 30) S.awards.length = 30;
   summary.awards = S.awards[0];
+  if (review) { review.awards = S.awards[0]; summary.review = review; }
   // Saisonziele auswerten
   if (!silent && S.goals && S.goals.season === S.season) {
     summary.goals = S.goals.list.map(g => ({ ...g, done: goalStatus(g).done }));
@@ -1059,6 +1089,7 @@ function endSeason(silent = false) {
       return true;
     });
     maybeSponsorMail('start');
+    if (typeof storySeasonEnd === 'function') storySeasonEnd(summary);
     const A = summary.awards;
     if (A.poy != null) addNews(`Spieler des Jahres ${A.y}: ${P(A.poy).user ? 'Du!' : P(A.poy).name}. Newcomer: ${A.newc != null ? P(A.newc).name : '–'}.`, 'big');
     S.goals = makeGoals();
@@ -1095,6 +1126,8 @@ function sponsorPool(cat) {
   const list = priv && priv[cat];
   return list && list.length ? list : FICT_SPONSORS[cat];
 }
+// Popularität macht Sponsoren großzügiger: 0 → ×0,8 · 25 → ×1 · 100 → ×1,6
+function popFactor() { return 0.8 + (S.pop || 0) / 100 * 0.8; }
 function sponsorBase() {
   const rk = oom(U()) > 0 ? rankOf(0) : 999, card = U().card;
   const tier = !card ? 0 : rk <= 8 ? 5 : rk <= 16 ? 4 : rk <= 32 ? 3 : rk <= 64 ? 2 : 1;
@@ -1103,7 +1136,7 @@ function sponsorBase() {
 }
 function activeSponsor(cat) { return (S.sponsors || []).find(c => c.cat === cat); }
 function makeOffer(cat, renew) {
-  const base = sponsorBase() * { darts: 0.6, main: 1, partner: 0.3 }[cat] * (0.85 + Math.random() * 0.35);
+  const base = sponsorBase() * { darts: 0.6, main: 1, partner: 0.3 }[cat] * (0.85 + Math.random() * 0.35) * popFactor();
   const taken = new Set((S.sponsors || []).map(c => c.name));
   const pool = sponsorPool(cat).filter(n => !taken.has(n));
   const name = renew ? renew.name : R.pick(pool.length ? pool : sponsorPool(cat));
@@ -1129,7 +1162,7 @@ function maybeSponsorMail(trigger) {
   const cats = Object.keys(SPONSOR_CATS).filter(c => !activeSponsor(c) && !open.has(c));
   if (!cats.length) return;
   const cat = trigger === 'start' ? (cats.includes('main') ? 'main' : cats[0]) : R.pick(cats);
-  if (!R.chance(pTrig * (cat === 'partner' ? 1.2 : 1))) return;
+  if (!R.chance(pTrig * (cat === 'partner' ? 1.2 : 1) * (trigger === 'start' ? 1 : 0.7 + (S.pop || 0) / 100 * 0.8))) return;
   sponsorMail(makeOffer(cat));
 }
 function answerOffer(mailId, accept) {
@@ -1179,6 +1212,9 @@ function recordUserMatch(M, kind, oppId) {
     if (log.length > 10) log.length = 10;
     if (won) (S.sponsors || []).forEach(c => c.winBonus && book(`Siegprämie ${c.name}`, c.winBonus));
   }
+  if (typeof storyAfterMatch === 'function') storyAfterMatch(M, kind, oppId);
+  // Karriere-Matches zählen auch für den Trainingsplan des eigenen Profils
+  if (typeof planEvent === 'function' && typeof APP !== 'undefined' && APP && !(M.p && M.p[0] && M.p[0].team)) planEvent(APP.main, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
   if (st.s180 >= 3) addNews(`${st.s180} × 180 in einem Match.`, 'good');
   if (st.hiCo >= 150) addNews(`High Finish: ${st.hiCo} ausgecheckt.`, 'good');
   if (st.nine) addNews('NEUN-DARTER!', 'big');

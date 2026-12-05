@@ -245,6 +245,7 @@ function boot() {
   if (!APP.profiles.length) return renderOnboarding();
   if (APP.activeMatch) return resumeMatch('app');
   if (APP.activeCricket) return resumeCricket();
+  if (APP.activeParty) return resumeParty();
   const m = readMeta();
   if (m.last && m[m.last] && m[m.last].inMatch && loadSlot(m.last) && S.activeMatch) return resumeMatch('career');
   go('play');
@@ -448,6 +449,7 @@ function renderHub() {
   else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
   flushAchievements();
+  if (S.ivPending && $('#modal').classList.contains('hidden')) setTimeout(showInterview, 300);
 }
 function careerMenu() {
   modal(`<h2>Karriere-Menü</h2>
@@ -467,7 +469,7 @@ function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
   let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h += nextEventCard() + goalsHTML();
+  h += nextEventCard() + popCardHTML() + goalsHTML();
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
   const lastM = S.avgHistory.slice(-10);
   const u = U();
@@ -616,18 +618,17 @@ function fmtStep(k, d) {
 }
 function doEndSeason() {
   const sum = endSeason(false);
-  modal(`<span class="kicker">Saisonbilanz</span><h2>${sum.year}</h2>
-    <div class="statline" style="margin:14px 0">
-      <div><b>#${sum.rank}</b><span>Ranking</span></div><div><b>${shortMoney(sum.earnings)}</b><span>Ranglisten-Geld</span></div>
-      <div><b>${sum.titles}</b><span>Titel</span></div><div><b>${sum.record}</b><span>Matches</span></div></div>
-    ${sum.events.map(e => `<p>${esc(e)}</p>`).join('')}
+  show(`<div class="page review"><div class="pagehead"><div class="t"><span class="kicker">Saisonrückblick</span><h1>${sum.year}</h1></div></div>
+    ${reviewHTML(sum.review, sum)}
+    ${sum.events.length ? `<div class="sec">Tour Card</div>${sum.events.map(e => `<p class="hint">${esc(e)}</p>`).join('')}` : ''}
     ${sum.goals ? `<div class="sec">Saisonziele</div><div class="list">${sum.goals.map(g => `<div class="li"><i class="ach-mark ${g.done ? 'ok' : ''}">${g.done ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(g.t)}</b></div><div class="val ${g.done ? 'green' : 'mut'}">${g.done ? '+' + shortMoney(g.reward) : '–'}</div></div>`).join('')}</div>` : ''}
     ${sum.awards ? `<div class="sec">Auszeichnungen ${sum.year}</div><div class="list">
       <div class="li"><div class="nmc"><b>Spieler des Jahres</b></div><div class="val">${P(sum.awards.poy).user ? 'Du' : esc(P(sum.awards.poy).name)}</div></div>
       ${sum.awards.newc != null ? `<div class="li"><div class="nmc"><b>Newcomer des Jahres</b></div><div class="val">${P(sum.awards.newc).user ? 'Du' : esc(P(sum.awards.newc).name)}</div></div>` : ''}
       ${sum.awards.m180 != null ? `<div class="li"><div class="nmc"><b>Meiste 180er</b></div><div class="val">${P(sum.awards.m180).user ? 'Du' : esc(P(sum.awards.m180).name)} (${sum.awards.n180})</div></div>` : ''}</div>` : ''}
-    <p class="mut small">Die Saison ${seasonYear()} beginnt. Spieler sind älter geworden, Talente rücken nach, das Preisgeld von ${sum.year - 1} fällt aus der Rangliste.</p>
-    <button class="btn primary block" onclick="closeModal();TAB='home';renderHub()">Weiter</button>`);
+    <p class="mut small">Die Saison ${seasonYear()} beginnt. Spieler sind älter geworden, Talente rücken nach, Preisgeld, das älter als zwei Jahre ist, fällt aus der Rangliste.</p>
+    <button class="btn primary block lg" onclick="TAB='home';renderHub()">Weiter in die Saison ${seasonYear()}</button></div>`);
+  if (sum.titles) confetti();
 }
 
 /* ================= Kalender (nach KW) ================= */
@@ -748,6 +749,7 @@ function showProfile(id) {
     <div class="statline">
       <div><b>${p.s180 || 0}</b><span>180er ${seasonYear()}</span></div><div><b>${p.s180c || 0}</b><span>180er gesamt</span></div>
       <div><b>${p.hiCo || '–'}</b><span>High Finish</span></div><div><b>${p.nineC || 0}</b><span>Neun-Darter</span></div></div>
+    ${!p.user ? `<p class="hint">Nervenstärke: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
     ${p.titleList && p.titleList.length ? `<div class="sec">Titel</div><div class="list">${p.titleList.slice(0, 8).map(t => `<div class="li"><div class="kw">${t.y}</div><div class="nmc"><b>${esc(t.n)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>` : ''}
@@ -795,8 +797,10 @@ function saveEdit(id) {
 /* ================= Statistik ================= */
 function hubStats() {
   const sub = SUBTAB.stats;
-  const seg = [['season', 'Saison ' + seasonYear()], ['career', 'Karriere']]
+  const seg = [['season', 'Saison ' + seasonYear()], ['career', 'Karriere'], ['fans', 'Fans']]
     .map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.stats='${k}';renderHub()">${t}</button>`).join('');
+  const trophyBtn = `<button class="rowbtn trophybtn" onclick="renderTrophies()">${trophySVG(S.titles.some(t => t.type === 'wc') ? 'wc' : S.titles.some(t => t.major) ? 'matchplay' : 'pc', 34)}<span>Trophäenschrank</span><small>${S.titles.length ? S.titles.length + ' Pokal' + (S.titles.length > 1 ? 'e' : '') : 'noch leer'}</small></button>`;
+  if (sub === 'fans') return `<div class="seg">${seg}</div>${trophyBtn}${fansStatsHTML()}`;
   const C = sub === 'career' ? S.career : seasonStatsObj();
   const avg = C.darts ? C.points / C.darts * 3 : 0;
   const tiles = [
@@ -805,7 +809,7 @@ function hubStats() {
     [C.s180, '180'], [C.s140, '140+'], [C.s100, '100+'],
     [C.hiCo || '–', 'High Finish'], [C.bestLeg || '–', 'Bestes Leg'], [C.hiScore || '–', 'Höchster Score'],
   ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
-  let h = `<div class="seg">${seg}</div>
+  let h = `<div class="seg">${seg}</div>${trophyBtn}
     <div class="bigstat"><div><span class="kicker">3-Dart-Average</span><div class="huge">${f1(avg)}</div></div>${ringGauge(avg)}</div>
     <div class="stat-grid">${tiles}</div>`;
   h += dblStatsHTML(C);
@@ -817,7 +821,7 @@ function hubStats() {
   h += `<div class="sec">Turnierergebnisse</div><div class="list">${hs.length ? hs.map(x => `<div class="li"><div class="kw">KW<b>${x.kw ?? ''}</b></div><i class="bar t-${tierCls(x.type)}"></i><div class="nmc"><b>${esc(x.name)}</b><small>${x.year || ''} · ${esc(x.res)}</small></div><div class="val small">${x.prize ? money(x.prize) : ''}</div></div>`).join('') : '<div class="li mut small">Noch keine Turniere gespielt.</div>'}</div>`;
   if (S.titles.length) h += `<div class="sec">Titel (${S.titles.length})</div><div class="list">${S.titles.map(t => `<div class="li"><div class="kw">${t.year || ''}</div><div class="nmc"><b>${esc(t.name)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>`;
   if (S.seasonSummaries?.length && sub === 'career') {
-    h += `<div class="sec">Saisons</div><div class="list">${S.seasonSummaries.map(s => `<div class="li"><div class="kw">${s.year || s.season}</div><div class="nmc"><b>Platz ${s.rank}</b><small>${s.titles} Titel · ${s.record || ''}</small></div><div class="val">${shortMoney(s.earnings)}</div></div>`).join('')}</div>`;
+    h += `<div class="sec">Saisons</div><div class="list">${S.seasonSummaries.map((s, i) => `<div class="li ${s.review ? 'click' : ''}" ${s.review ? `onclick="showReview(${i})"` : ''}><div class="kw">${s.year || s.season}</div><div class="nmc"><b>Platz ${s.rank}</b><small>${s.titles} Titel · ${s.record || ''}${s.review ? ' · Rückblick ansehen' : ''}</small></div><div class="val">${shortMoney(s.earnings)}</div></div>`).join('')}</div>`;
   }
   return h;
 }
@@ -851,10 +855,10 @@ function dblStatsHTML(C) {
     <div class="dblgrid">${dd.sort((a, b) => +a[0] - +b[0]).map(([n, v]) => `<div class="${fav && fav[0] === n ? 'fav' : ''}"><b>${label(n)}</b><span>${v[1]}/${v[0]}</span><i style="width:${Math.round(v[1] / v[0] * 100)}%"></i></div>`).join('')}</div>
     <p class="hint">Ab 30 Würfen auf Doppel schlägt dir das Spiel Checkout-Wege über deine stärksten Doppel vor (gelb markiert im Match).</p>`;
 }
-function ringGauge(v) {
-  const r = 30, c = 2 * Math.PI * r, f = clamp(v / 110, 0, 1);
+function ringGauge(v, max = 110, color = 'var(--accent)') {
+  const r = 30, c = 2 * Math.PI * r, f = clamp(v / max, 0, 1);
   return `<svg width="76" height="76" viewBox="0 0 78 78"><circle cx="39" cy="39" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/>
-    <circle cx="39" cy="39" r="${r}" fill="none" stroke="var(--accent)" stroke-width="7" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 39 39)"/></svg>`;
+    <circle cx="39" cy="39" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 39 39)"/></svg>`;
 }
 function avgChart(hist) {
   const W = 320, H = 130, pad = 22;
@@ -1040,7 +1044,8 @@ function vsCard(a, b, T) {
   return `<div class="vs-card"><div>${avatar(pa, 72)}<div class="n">${esc(pa.name)}${seed(a)}</div><div class="k"><span class="fl">${flagOf(pa.country)}</span> Form-Ø ${f1(displayAvg(pa))}</div></div>
     <div class="vs">vs</div>
     <div onclick="showProfile(${b})" style="cursor:pointer">${avatar(pb, 72)}<div class="n">${esc(pb.name)}${seed(b)}</div><div class="k">${pb.nick ? '„' + esc(pb.nick) + '“<br>' : ''}<span class="fl">${flagOf(pb.country)}</span> #${rankOf(b)} · Ø ${f1(sa ? sa * diffFactor() : displayAvg(pb))}</div></div></div>
-    <p class="vs-foot">${h ? `Bilanz gegen ${esc(pb.name.split(' ').slice(-1)[0])}: ${h.w}:${h.l}` : 'Erstes Duell'}${pb.recent && pb.recent.length ? ` · Form: ${pb.recent.slice(0, 5).map(r => r.r).join(' ')}` : ''}</p>`;
+    <p class="vs-foot">${h ? `Bilanz gegen ${esc(pb.name.split(' ').slice(-1)[0])}: ${h.w}:${h.l}` : 'Erstes Duell'}${pb.recent && pb.recent.length ? ` · Form: ${pb.recent.slice(0, 5).map(r => r.r).join(' ')}` : ''}</p>
+    ${(() => { const r = rivalOf(b), ls = storyLines(b, T); return (r && r.ann ? `<div class="rival-tag">${heatLabel(r.heat)}</div>` : '') + (ls.length ? `<div class="story">${ls.map(l => `<span>${esc(l)}</span>`).join('')}</div>` : ''); })()}`;
 }
 function matchRow(x) {
   if (x.user && x.w == null) return `<div class="match-row me"><div class="a">${pname(x.a)}</div><div class="sc">–</div><div>${pname(x.b)}</div></div>`;

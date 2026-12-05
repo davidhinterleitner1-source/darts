@@ -16,7 +16,7 @@ function trainingMenu() {
   trainPid = pid;
   const sel = APP.profiles.length > 1
     ? `<div class="card tight"><div class="lbl">Wer trainiert?</div><div class="chips" style="margin:0">${APP.profiles.map(p => `<button class="chip ${p.pid === pid ? 'on' : ''}" onclick="trainPid=${p.pid};go('train')">${esc(p.name)}</button>`).join('')}</div></div>` : '';
-  return sel + Object.entries(TRAININGS).map(([k, t]) => {
+  return sel + (typeof planCardHTML === 'function' ? planCardHTML(pid) : '') + '<div class="sec">Übungen</div>' + Object.entries(TRAININGS).map(([k, t]) => {
     const r = APP.records[pid]?.[k];
     return `<div class="tcard" onclick="trainSetup('${k}')"><div class="ticon">${t.icon}</div>
       <div class="nmc"><b>${t.name}</b><small>${t.desc}</small></div>

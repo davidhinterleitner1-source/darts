@@ -333,14 +333,39 @@ function statAvg(st) { return st.darts ? st.points / st.darts * 3 : 0; }
 function statF9(st) { return st.f9d ? st.f9p / st.f9d * 3 : 0; }
 function statCo(st) { return st.coAtt ? st.coHit / st.coAtt * 100 : 0; }
 
-// Komplettes Match KI gegen KI simulieren
-function simMatch(skA, skB, fmt) {
+/* ---------------- Druck: Matchdarts, Entscheidungsleg, große Bühne ---------------- */
+// Gewinnt Spieler i mit diesem Leg das Match?
+function legWinsMatch(M, i) {
+  const f = M.fmt;
+  return f.sets ? (M.sets[i] === f.sets - 1 && M.legs[i] === f.legs - 1) : M.legs[i] === f.legs - 1;
+}
+// Hat Spieler i gerade Matchdarts (Rest auscheckbar, Leg entscheidet das Match)?
+function onMatchDart(M, i) {
+  return legWinsMatch(M, i) && !(M.fmt.din && !M.inOk[i]) && M.rem[i] <= 170 && canFinish(M.rem[i]);
+}
+function isDecider(M) { return M.p.every((_, j) => legWinsMatch(M, j)); }
+// Druck in einer Situation: Grundwert des Turniers/der Runde + Matchdarts + Entscheidungsleg
+function pressureAt(M, i, base) {
+  let pr = base || 0;
+  if (onMatchDart(M, i)) pr += 0.5;
+  if (isDecider(M)) pr += 0.2;
+  return pr;
+}
+// clutch: -1 (nervös) … +1 (nervenstark). Wirkt vor allem aufs Doppel, etwas aufs Scoring.
+function pressSkill(sk, clutch, pr) {
+  if (!pr || !clutch) return sk;
+  const f = clamp(clutch, -1, 1) * pr;
+  return { ...sk, d: clamp(sk.d * (1 + 0.45 * f), 0.03, 0.62), t: clamp(sk.t * (1 + 0.15 * f), 0.02, 0.66), s: clamp(sk.s * (1 + 0.04 * f), 0.3, 0.97) };
+}
+// Komplettes Match KI gegen KI simulieren. press = {base, c: [clutchA, clutchB]} (optional)
+function simMatch(skA, skB, fmt, press) {
   const M = newMatch([{}, {}], fmt, R.chance(0.5) ? 0 : 1);
   const sk = [skA, skB];
   let guard = 0;
   while (!M.done && guard++ < 20000) {
     const i = M.turn;
-    applyVisit(M, i, aiVisit(sk[i], M.rem[i], M.fmt.din && !M.inOk[i]));
+    const s = press ? pressSkill(sk[i], press.c[i], pressureAt(M, i, press.base)) : sk[i];
+    applyVisit(M, i, aiVisit(s, M.rem[i], M.fmt.din && !M.inOk[i]));
   }
   return M;
 }
@@ -355,4 +380,4 @@ function scoreText(M, i = 0) {
   return `${arr[i]}–${arr[1 - i]}`;
 }
 
-if (typeof module !== 'undefined') module.exports = { R, clamp, makeSkill, aiVisit, evalDarts, personalCO, simMatch, statAvg, statCo, checkoutText, checkoutRoute, canFinish, minDarts, newMatch, applyVisit, COUNTRIES, NICKNAMES, weightedCountry };
+if (typeof module !== 'undefined') module.exports = { R, clamp, makeSkill, aiVisit, evalDarts, personalCO, simMatch, pressSkill, onMatchDart, pressureAt, statAvg, statCo, checkoutText, checkoutRoute, canFinish, minDarts, newMatch, applyVisit, COUNTRIES, NICKNAMES, weightedCountry };

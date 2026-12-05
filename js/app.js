@@ -13,7 +13,8 @@ function defaultApp() {
     records: {},      // pid → {spiel: {best, plays, last, hist: []}}
     history: [],      // letzte lokale Matches
     settings: { caller: true, sounds: true, speed: 'normal', dblTrack: true, wake: true, bigView: false, dartInput: false, voice: false },
-    activeMatch: null, activeCricket: null, lastSetup: null
+    activeMatch: null, activeCricket: null, activeParty: null, lastSetup: null,
+    plan: {}          // pid → täglicher Trainingsplan & Serie
   };
 }
 function loadApp() {
@@ -62,6 +63,7 @@ function recordLocalMatch(M) {
     if (pl.bot || pl.pid == null) return;
     const P_ = pStats(pl.pid), C = P_.x01;
     const won = M.winner === i;
+    if (typeof planEvent === 'function') planEvent(pl.pid, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
     C.matches++; if (won) C.wins++;
     C.legs += M.legWinners.length; C.legsWon += st.legsWon;
     for (const k of ['points', 'darts', 'f9p', 'f9d', 's100', 's140', 's180', 'coHit', 'coAtt', 'nine']) C[k] += st[k];
@@ -106,6 +108,7 @@ function recordTraining(pid, game, value, detail) {
   r.hist.push({ v: value, at: Date.now(), d: detail || '' });
   if (r.hist.length > 100) r.hist.shift();
   saveApp();
+  if (typeof planEvent === 'function') planEvent(pid, { kind: 'train', game, value });
   return isBest;
 }
 
@@ -235,6 +238,7 @@ function voiceDispatch(alts) {
       if (b) { b.click(); ok = true; }
     } else if (typeof AM !== 'undefined' && AM) ok = x01Voice(t);
     else if (typeof CG !== 'undefined' && CG) ok = cricketVoice(t);
+    else if (typeof PG !== 'undefined' && PG) ok = partyVoice(t);
     else if (typeof TR !== 'undefined' && TR) ok = trainingVoice(t);
     if (ok) { voiceHeard(t, true); return; }
   }

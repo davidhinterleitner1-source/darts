@@ -180,7 +180,7 @@ function startWcupMatch() {
   const userA = tie.a === T.userTeam;
   const [ra, rb] = rubberPlayers(T, tie, kind);
   const mine = userA ? ra : rb, theirs = userA ? rb : ra;
-  const botOf = id => { const o = P(id); return { id, name: o.name, nick: o.nick, country: o.country, avg: +(o.avg * diffFactor() * (1 + R.normal(0, 0.035))).toFixed(1), dbl: o.dbl, bot: true }; };
+  const botOf = id => { const o = P(id); return { id, name: o.name, nick: o.nick, country: o.country, avg: +(o.avg * diffFactor() * (1 + R.normal(0, 0.035))).toFixed(1), dbl: o.dbl, bot: true, clutch: clutchOf(o) }; };
   const me = { id: 0, name: U().name, nick: U().nick, country: U().country, walkon: S.user.walkon, walkonKey: 'walkon_c' + SLOT, walkonStart: S.user.walkonStart || 0 };
   const myTeam = userA ? tie.a : tie.b, oppTeam = userA ? tie.b : tie.a;
   let players;
@@ -193,7 +193,7 @@ function startWcupMatch() {
   } else players = [me, botOf(theirs[0])];
   const fmt = wcupFmt(T);
   beginMatch(players, fmt, { kind: 'wcup', oppId: kind === 'd' ? null : theirs[0], title: T.name, start: (T.ucfg && T.ucfg.start) || 501,
-    venue: S.calendar[T.evIdx].city, sub: `${roundName(T.rounds, T.round)} · ${RUBBER_LABEL[kind]} · ${fmtText(fmt)}`, type: 'wcup' });
+    venue: S.calendar[T.evIdx].city, sub: `${roundName(T.rounds, T.round)} · ${RUBBER_LABEL[kind]} · ${fmtText(fmt)}`, type: 'wcup', pressure: pressureBase(T) });
 }
 function tieLine(T, tie, big) {
   const side = ti => ti == null ? '<span class="mut">Freilos</span>' : `<span class="fl">${teamFlag(T, ti)}</span> ${esc(teamName(T, ti))}`;

@@ -30,8 +30,13 @@
 <script src="js/training.js"></script>
 <script src="js/cricket.js"></script>
 <script src="js/wcup.js"></script>
+<script src="js/story.js"></script>
+<script src="js/party.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/backup.js"></script>
 <script>
   boot();
+  if (typeof backupInit === 'function') backupInit();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

@@ -59,7 +59,7 @@ function thrower(M, i = M.turn) { const s = M.p[i]; return s && s.team ? s.team[
 
 /* ---------------- Match starten ---------------- */
 function activeMatchAny() { return (APP && APP.activeMatch) || (S && S.activeMatch) || null; }
-function anyGameRunning() { return activeMatchAny() || (APP && APP.activeCricket); }
+function anyGameRunning() { return activeMatchAny() || (APP && (APP.activeCricket || APP.activeParty)); }
 function startTourMatch() {
   if (S.activeMatch) return resumeMatch('career');
   const T = S.activeTour;
@@ -69,13 +69,16 @@ function startTourMatch() {
   else if (T.stage === 'groups') { oppId = userOpponent(T); fmt = groupFmt(true); sub = `Gruppe ${'ABCD'[T.gm[T.pending].g]} · Spieltag ${T.md}`; }
   else { oppId = userOpponent(T); fmt = userRoundFmt(T, T.round); sub = roundName(T.rounds, T.round); }
   const o = P(oppId);
-  const eff = o.avg * diffFactor() * (1 + R.normal(0, 0.035));
-  const opp = { id: oppId, name: o.name, nick: o.nick, country: o.country, avg: +eff.toFixed(1), dbl: o.dbl, bot: true };
+  const motive = typeof motiveFactor === 'function' ? motiveFactor(oppId) : 1;
+  const eff = o.avg * diffFactor() * motive * (1 + R.normal(0, 0.035));
+  const opp = { id: oppId, name: o.name, nick: o.nick, country: o.country, avg: +eff.toFixed(1), dbl: o.dbl, bot: true, clutch: clutchOf(o) };
+  const story = T.stage !== 'qual' && typeof storyLines === 'function' ? storyLines(oppId, T)[0] : '';
   const me = { id: 0, name: U().name, nick: U().nick, country: U().country, walkon: S.user.walkon, walkonKey: 'walkon_c' + SLOT, walkonStart: S.user.walkonStart || 0 };
-  beginMatch([me, opp], fmt, { kind: T.stage === 'qual' ? 'qual' : 'tour', oppId, title: T.name, start: (T.ucfg && T.ucfg.start) || 501, venue: S.calendar[T.evIdx].city, sub: sub + ' · ' + fmtText(fmt), type: T.type });
+  beginMatch([me, opp], fmt, { kind: T.stage === 'qual' ? 'qual' : 'tour', oppId, title: T.name, start: (T.ucfg && T.ucfg.start) || 501, venue: S.calendar[T.evIdx].city, sub: sub + ' · ' + fmtText(fmt), type: T.type, pressure: pressureBase(T), story });
 }
 function beginMatch(players, fmt, ctx) {
   if (APP.activeCricket) { toast('Es läuft noch ein Cricket-Spiel'); return resumeCricket(); }
+  if (APP.activeParty) { toast('Es läuft noch ein Partyspiel'); return resumeParty(); }
   if (activeMatchAny()) { toast('Es läuft bereits ein Match'); return resumeMatch(APP.activeMatch ? 'app' : 'career'); }
   showWalkon(players, ctx, starter => {
     const M = newMatch(players, fmt, starter, ctx.start || 501);
@@ -96,17 +99,19 @@ function showWalkon(players, ctx, cb) {
     const order = players[0].bot ? [0, 1] : [1, 0];
     stage = card(players[order[0]], 'opp') + '<div class="vs">VS</div>' + card(players[order[1]], 'me');
   } else {
-    stage = `<div class="wo-list">${players.map(p => `<div class="wo-row">${avatar(p, 48, 'ring' + (p.bot ? ' red' : ''))}<b>${esc(p.name)}</b><span class="mut small">${p.bot ? 'Ø ' + f1(p.avg) : ''}</span></div>`).join('')}</div>`;
+    stage = `<div class="wo-list ${players.length > 4 ? 'many' : ''}">${players.map(p => `<div class="wo-row">${avatar(p, players.length > 4 ? 34 : 48, 'ring' + (p.bot ? ' red' : ''))}<b>${esc(p.name)}</b><span class="mut small">${p.bot ? 'Ø ' + f1(p.avg) : ''}</span></div>`).join('')}</div>`;
   }
-  const btns = players.map((p, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-s="${i}">${isCareerCtx(ctx) ? (i === 0 ? (p.team ? 'Wir beginnen' : 'Ich beginne') : 'Gegner beginnt') : esc(firstName(p.name)) + ' beginnt'}</button>`).join('');
+  const fn = players.map(p => firstName(p.name)), label = i => fn.filter(x => x === fn[i]).length > 1 ? players[i].name : fn[i];
+  const btns = players.map((p, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-s="${i}">${isCareerCtx(ctx) ? (i === 0 ? (p.team ? 'Wir beginnen' : 'Ich beginne') : 'Gegner beginnt') : esc(label(i)) + ' beginnt'}</button>`).join('');
   const back = isCareerCtx(ctx) ? 'renderTour()' : 'go(\'play\')';
   show(`<div class="walkon ${big ? 'major' : ''}">
     <div class="intro">${esc(ctx.title)}${ctx.venue ? ' · ' + esc(ctx.venue) : ''}</div>
     <div class="intro sub">${esc(ctx.sub)}</div>
+    ${ctx.story ? `<div class="wo-story">${esc(ctx.story)}</div>` : ''}
     ${stage}
     <div class="actions">
       <div class="small mut">${players.length === 2 ? 'Ausbullen – wer beginnt das erste Leg?' : 'Wer beginnt?'}</div>
-      <div class="${players.length === 2 ? 'row' : 'col'}">${btns}</div>
+      <div class="${players.length === 2 ? 'row' : players.length > 4 ? 'col many' : 'col'}">${btns}</div>
       <button class="btn" data-s="r">Zufall</button>
       <button class="btn ghost" onclick="stopWalkon(true);${back}">Zurück</button>
     </div></div>`);
@@ -174,7 +179,7 @@ function renderMatch() {
       <div class="last">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
       <div class="pn">${side.team ? `<span class="fl">${flagOf(side.country)}</span>` : avatar(side, 26)}<span class="nmx">${esc(side.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
       ${side.team ? `<div class="thrower">Am Wurf: <b>${esc(firstName(th.name))}</b></div>` : ''}
-      <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}</div>
+      <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}${!M.done && onMatchDart(M, i) ? '<span class="mdart">Matchdarts</span>' : ''}</div>
       <div class="rem">${rem}</div>
       <div class="co ${co.mine ? 'mine' : ''}">${co.text}</div>
       <div class="ps"><span>Ø <b>${f1(statAvg(st))}</b></span><span>Darts <b>${M.legDarts[i]}</b></span></div>
@@ -396,7 +401,9 @@ function aiTurn() {
   if (!AM) return;
   const M = AM.M;
   const i = M.turn, p = thrower(M);
-  const v = aiVisit(makeSkill(p.avg, p.dbl || 0), M.rem[i], M.fmt.din && !M.inOk[i]);
+  let sk = makeSkill(p.avg, p.dbl || 0);
+  if (AM.ctx.pressure != null && p.clutch) sk = pressSkill(sk, p.clutch, pressureAt(M, i, AM.ctx.pressure));
+  const v = aiVisit(sk, M.rem[i], M.fmt.din && !M.inOk[i]);
   const step = speedMs();
   let k = 0, sum = 0;
   const next = () => {
@@ -532,8 +539,9 @@ function finishMatch() {
   }
   recordUserMatch(A.M, A.ctx.kind, A.ctx.oppId);
   if (A.ctx.kind === 'qual') { qualifierDone(A.M.winner === 0); tourViewRound = null; return renderTour(); }
+  const ivc = typeof interviewContext === 'function' ? interviewContext(A) : null;
   const T = S.activeTour;
-  if (T.stage === 'groups') { groupSetUserResult(T, A.M); save(); tourViewRound = null; renderTour(); return flushAchievements(); }
+  if (T.stage === 'groups') { groupSetUserResult(T, A.M); save(); tourViewRound = null; renderTour(); flushAchievements(); return ivc && maybeInterview(ivc); }
   setUserResult(T, A.M);
   if (A.M.winner === 0) {
     advanceTour(T);
@@ -541,11 +549,13 @@ function finishMatch() {
       finishTour(T, false);
       lastTourResult = T;
       save();
-      return renderTourResult();
+      renderTourResult();
+      return ivc && maybeInterview(ivc);
     }
   }
   save();
   tourViewRound = null;
   renderTour();
   flushAchievements();
+  if (ivc) maybeInterview(ivc);
 }

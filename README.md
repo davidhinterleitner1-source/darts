@@ -36,10 +36,12 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)
 - **Großanzeige** für die Distanz vom Oche und **Bildschirm bleibt an** während des Matches
 - **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
+- **Partyspiele** für bis zu 8 Spieler: Killer (3/5 Leben, Doppel- oder Segment-Modus), Shanghai (Sofortsieg), Halve-It und Bermuda – mit Bots, Spracheingabe und Statistik
 
 **Training**
 - Around the Clock (Singles/Doppel/Triple), Bob's 27, Checkout-Leiter (61/81/121), Scoring (10/20/33 Aufnahmen), Doppel-Training
 - Persönliche Rekorde pro Profil
+- **Täglicher Trainingsplan**: drei Aufgaben pro Tag passend zum Niveau, mit Serie (Streak) und Wochenübersicht
 
 **Karriere (eigener Modus, 3 Speicherplätze)**
 - Karriere-Erstellung mit Geburtsdatum, Wurfarm, Nation (mit Flagge), Walk-on-Song als Audiodatei (MP3 u. a., inkl. Startzeit) und CPU-Schwierigkeit in Average-Stufen (Beginner 30–40 bis Weltklasse 90–100, Realistisch, Dynamisch)
@@ -59,10 +61,24 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Bestenliste der Saison (Average, 180er, High Finish, Siege, Neun-Darter) und Ehrentafel mit Siegerlisten aller Majors
 - Weltranglisten-Verlauf als Diagramm, Turnierbaum, Austragungsorte
 - Finanzen: Preisgeld, Sponsor-Zahlungen, Reise- und Hotelkosten, Startgeld – mit Kontoauszug
+- **Popularität & Follower**: wirken auf Sponsoren, Fanartikel-Einnahmen und die Elite-League-Nominierung
+- **Interviews** nach Matches (selbstbewusst / bescheiden / provokant) mit Folgen für Fans, Sponsoren und Gegner
+- **Rivalitäten & Storylines** mit Schlagzeilen; **Druck** bei Matchdarts und in Finals (Nervenstärke je Spieler)
+- **Trophäenschrank** und **Saisonrückblick** mit Highlights, bestem Match und Ranglisten-Verlauf
 
 **Profil & Statistik**
 - Mehrere Spielerprofile mit Foto, X01-Statistiken, Average-Verlauf, Trainings-Rekorde
-- Komplette Sicherung (Profile, Statistiken, Karriere, Fotos) als Datei
+- Komplette Sicherung (Profile, Statistiken, Karriere, Fotos) als Datei – auf dem iPhone über „Teilen → In Dateien sichern“
+- **Automatische Sicherungen** im Gerätespeicher mit Wiederherstellen
+- **Online-Abgleich Handy ↔ PC**: verschlüsselt (PBKDF2 + AES-GCM) in einem geheimen Gist deines GitHub-Kontos
+
+## Online-Abgleich einrichten
+1. Kostenloses Konto auf github.com anlegen.
+2. Token erstellen: [github.com/settings/tokens/new?scopes=gist](https://github.com/settings/tokens/new?scopes=gist&description=Darts-Abgleich) – nur „gist“ anhaken, „Generate token“, Token kopieren. Alternativ ein Fine-grained Token mit „Gists: Read and write“.
+3. In der App: **Profil → Daten → Online-Abgleich → Abgleich einrichten**, Token und ein eigenes Passwort eingeben.
+4. Auf dem zweiten Gerät dasselbe mit **demselben Token und Passwort**. Beim ersten Verbinden fragt die App, welcher Stand gelten soll.
+
+Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. Der Token liegt nur auf deinen Geräten. Walk-on-Songs (Audiodateien) werden nicht mit abgeglichen.
 
 ## Code
 - `js/core.js` – Checkouts, KI-Wurfmodell, Match-Logik
@@ -74,5 +90,9 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - `js/ui.js` – Karriere-Hub, Ranglisten, Spieler-Editor, Turnieransicht, Hilfsfunktionen
 - `js/match.js` – X01-Match-Bildschirm (2–4 Spieler, Paare), Einzeldart-Eingabe, Großanzeige, Bots, Caller
 - `js/wcup.js` – Nations Cup (Team-Turnier der Nationen)
+- `js/story.js` – Popularität, Interviews, Rivalitäten, Storylines, Trophäenschrank, Saisonrückblick
+- `js/party.js` – Partyspiele (Killer, Shanghai, Halve-It, Bermuda)
+- `js/plan.js` – Täglicher Trainingsplan mit Serie
+- `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons
