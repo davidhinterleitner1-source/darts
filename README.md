@@ -35,6 +35,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Legs oder Sets, Checkout-Wege, Darts aufs Doppel, Rücknahme, Pause, Caller-Sprachausgabe
 - **Spracheingabe**: Score ansagen („hundertvierzig“, „Check“, „zurück“) oder einzelne Darts („Triple zwanzig, Doppel acht“) – auch in Cricket und Training
 - **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)
+- **Design „Arena“**: dunkles Bühnenlicht, schwebende Navigation, große Tasten; passt auch auf kleine Handys (iPhone SE) ohne Verrutschen oder Scrollen im Match
 - **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil
 - **Großanzeige** für die Distanz vom Oche und **Bildschirm bleibt an** während des Matches
 - **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
