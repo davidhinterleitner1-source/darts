@@ -31,6 +31,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 **Spielen**
 - X01 (301/501/701, Double Out, optional Double-In) mit 2–4 Spielern: eigene Profile, Gäste und Bots (Stärke frei einstellbar) in beliebiger Mischung
 - „Gegen Bot“ mit einem Tipp; der Bot passt sich deinem Average an
+- **Ausbullen** vor dem Match: gegen Bots meldest du, wo dein Dart gelandet ist (Bullseye, Single Bull, knapp oder weit daneben), der Bot wirft je nach Stärke – der Nähere beginnt, beide im Bull heißt neu werfen
 - Legs oder Sets, Checkout-Wege, Darts aufs Doppel, Rücknahme, Pause, Caller-Sprachausgabe
 - **Spracheingabe**: Score ansagen („hundertvierzig“, „Check“, „zurück“) oder einzelne Darts („Triple zwanzig, Doppel acht“) – auch in Cricket und Training
 - **Eingabe pro Aufnahme oder Dart für Dart**; mit Einzeldarts gibt es Trefferquote je Doppel, Triple-Quote, Lieblingsdoppel und persönliche Checkout-Wege (★)

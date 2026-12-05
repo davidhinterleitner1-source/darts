@@ -120,6 +120,8 @@ function showWalkon(players, ctx, cb) {
   }
   const fn = players.map(sideLabel), label = i => fn.filter(x => x === fn[i]).length > 1 ? players[i].name : fn[i];
   const btns = players.map((p, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-s="${i}">${isCareerCtx(ctx) ? (i === 0 ? (p.team ? 'Wir beginnen' : 'Ich beginne') : 'Gegner beginnt') : esc(label(i)) + ' beginnt'}</button>`).join('');
+  const hum = players.findIndex(p => !p.bot), botI = players.findIndex(p => p.bot);
+  const bullOff = players.length === 2 && hum >= 0 && botI >= 0;
   const back = isCareerCtx(ctx) ? 'renderTour()' : ctx.cup ? 'renderCup()' : ctx.backTo ? ctx.backTo : ctx.spar ? "TAB='home';renderHub()" : 'go(\'play\')';
   show(`<div class="walkon ${big ? 'major' : ''}">
     <div class="intro">${esc(ctx.title)}${ctx.venue ? ' · ' + esc(ctx.venue) : ''}</div>
@@ -128,20 +130,57 @@ function showWalkon(players, ctx, cb) {
     ${stage}
     <div class="actions">
       ${typeof ritualHTML === 'function' ? ritualHTML(ctx) : ''}
-      <div class="small mut">${players.length === 2 ? 'Ausbullen – wer beginnt das erste Leg?' : 'Wer beginnt?'}</div>
-      <div class="${players.length === 2 ? 'row' : players.length > 4 ? 'col many' : 'col'}">${btns}</div>
-      <button class="btn" data-s="r">Zufall</button>
+      ${bullOff ? '<div class="bulloff" id="bulloff"></div>' : `<div class="small mut">${players.length === 2 ? 'Ausbullen am Board – wer war näher am Bull?' : 'Wer beginnt?'}</div>
+      <div class="${players.length === 2 ? 'row' : players.length > 4 ? 'col many' : 'col'}">${btns}</div>`}
+      <button class="btn ${bullOff ? 'ghost' : ''}" data-s="r">${bullOff ? 'Ohne Ausbullen (Zufall)' : 'Zufall'}</button>
       <button class="btn ghost" onclick="stopWalkon(true);${back}">Zurück</button>
     </div></div>`);
   const songP = players.find(p => !p.bot && p.walkonKey && AUDIO_URLS[p.walkonKey]);
   const playing = songP ? playWalkon(songP.walkonKey, songP.walkonStart) : false;
   if (big && !playing) setTimeout(() => sfx('win'), 100);
   if (players.length === 2 && !playing) speak(`Ladies and gentlemen! ${players.map(p => (p.nick ? p.nick + '! ' : '') + p.name).join('. Versus. ')}!`);
+  if (bullOff) bullOffRound(players, ctx, hum, botI, label, cb);
   document.querySelectorAll('.walkon [data-s]').forEach(b => b.onclick = () => {
     let s = b.dataset.s;
     if (s === 'r') { s = R.int(0, players.length - 1); toast(`${esc(players[s].name)} beginnt`); }
     stopWalkon();
     cb(+s);
+  });
+}
+/* ---------------- Ausbullen gegen den Bot ---------------- */
+const BULL_RES = ['Bullseye', 'Single Bull', 'knapp daneben', 'weit daneben'];
+// Bot wirft einen Dart aufs Bull – je stärker, desto näher
+function botBull(avg) {
+  const t = clamp(((avg || 50) - 30) / 70, 0, 1);
+  const w = [0.03 + t * 0.11, 0.12 + t * 0.18, 0.45, 0.4 - t * 0.29];
+  let x = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 4; i++) { if ((x -= w[i]) < 0) return i; }
+  return 3;
+}
+function bullOffRound(players, ctx, hum, botI, label, cb, note) {
+  const el = $('#bulloff'); if (!el) return;
+  const me = isCareerCtx(ctx) ? (players[hum].team ? 'Ihr' : 'Du') : label(hum);
+  el.innerHTML = `${note ? `<div class="bo-note">${note}</div>` : ''}<div class="small mut">Ausbullen: ${esc(me === 'Du' ? 'Wirf deinen Dart' : me === 'Ihr' ? 'Werft euren Dart' : me + ' wirft')} aufs Bull – wo ist er gelandet?</div>
+    <div class="bo-grid">${BULL_RES.map((t, i) => `<button class="btn ${i < 2 ? 'primary' : ''}" data-b="${i}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`;
+  el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+    const u = +b.dataset.b;
+    const bp = players[botI], bavg = bp.team ? bp.team.reduce((a, x) => a + (x.avg || 50), 0) / bp.team.length : bp.avg;
+    const o = botBull(bavg);
+    if (typeof sfx === 'function') sfx('dart');
+    const oName = bp.team ? 'Gegner' : firstName(bp.name);
+    const line = `<div class="bo-res"><div><span>${esc(me)}</span><b>${BULL_RES[u]}</b></div><div><span>${esc(oName)}</span><b>${BULL_RES[o]}</b></div></div>`;
+    // beide im selben Bull-Feld: neu werfen (wie im Regelwerk); beide daneben: der nähere Dart gewinnt
+    if (u === o && u <= 1) {
+      speak('Both in the bull! Throw again.');
+      return bullOffRound(players, ctx, hum, botI, label, cb, line + `<div class="bo-tie">Beide im ${BULL_RES[u]} – noch einmal werfen!</div>`);
+    }
+    const st = u === o ? (Math.random() < 0.5 ? hum : botI) : u < o ? hum : botI;
+    const close = u === o ? `<div class="bo-tie">Nachgemessen: ${st === hum ? (me === 'Du' ? 'dein' : me === 'Ihr' ? 'euer' : esc(me) + 's') + ' Dart' : 'der Dart von ' + esc(oName)} ist näher am Bull.</div>` : '';
+    const who = st === hum ? (me === 'Du' ? 'Du beginnst!' : me === 'Ihr' ? 'Ihr beginnt!' : me + ' beginnt!') : `${oName} beginnt.`;
+    el.innerHTML = line + close + `<div class="bo-win ${st === hum ? 'me' : ''}">${esc(who)}</div>`;
+    speak(st === hum ? 'You have won the bull.' : `${bp.team ? 'Opponents' : bp.name} to throw first.`);
+    el.closest('.actions').querySelectorAll('[data-s="r"]').forEach(x => x.remove());
+    setTimeout(() => { if (!$('#bulloff')) return; stopWalkon(); cb(st); }, 1800);
   });
 }
 function resumeMatch(src = 'career') {
