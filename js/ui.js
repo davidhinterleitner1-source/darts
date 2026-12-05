@@ -277,6 +277,7 @@ function renderCareerMenu() {
     <p class="lead">Von der Q-School bis zum WM-Titel. Du spielst jedes Match am echten Board, der Rest der Tour läuft drumherum.</p>
     <div class="sec">Spielstände</div>
     ${[1, 2, 3].map(slot).join('')}
+    <button class="rowbtn" onclick="renderHallOfFame('menu')">${ic('trophy', 20)}<span>Hall of Fame</span><small>${(APP.hof || []).length ? (APP.hof || []).length + ' abgeschlossene Karriere' + ((APP.hof || []).length > 1 ? 'n' : '') : 'noch leer'}</small></button>
     <div class="sec">Saisonablauf</div>
     <div class="facts">
       <div><b>80</b><span>Turniere pro Saison, nach Kalenderwoche</span></div>
@@ -416,12 +417,13 @@ async function doCreate() {
 
 /* ================= Karriere-Hub (eigene Navigation) ================= */
 function careerNav() {
-  const items = [['home', 'home', 'Übersicht'], ['cal', 'cal', 'Kalender'], ['rank', 'list', 'Tabellen'], ['stats', 'chart', 'Statistik'], ['more', 'more', 'Mehr']];
+  const items = [['home', 'home', 'Übersicht'], ['cal', 'cal', 'Kalender'], ['rank', 'list', 'Tabellen'], ['pro', 'target', 'Profi'], ['stats', 'chart', 'Statistik'], ['more', 'more', 'Mehr']];
   return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
 }
 function renderHub() {
   if (!S) return renderCareerMenu();
   NAV = 'career';
+  if (typeof proOnHub === 'function') proOnHub();
   const u = U();
   const rk = rankOf(0), mv = rankMove(0);
   const ev = currentEvent();
@@ -446,10 +448,12 @@ function renderHub() {
   else if (TAB === 'rank') body = hubRankings();
   else if (TAB === 'stats') body = hubStats();
   else if (TAB === 'more') body = hubMore();
+  else if (TAB === 'pro') body = typeof hubPro === 'function' ? hubPro() : '';
   else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
   flushAchievements();
   if (S.ivPending && $('#modal').classList.contains('hidden')) setTimeout(showInterview, 300);
+  else if (S.pressPending && $('#modal').classList.contains('hidden')) setTimeout(showPress, 300);
 }
 function careerMenu() {
   modal(`<h2>Karriere-Menü</h2>
@@ -469,7 +473,7 @@ function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
   let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h += nextEventCard() + popCardHTML() + goalsHTML();
+  h += nextEventCard() + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + goalsHTML();
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
   const lastM = S.avgHistory.slice(-10);
   const u = U();
@@ -505,6 +509,7 @@ function nextEventCard() {
       <div class="meta">${T.stage === 'qual' ? 'Qualifikation' : T.stage === 'groups' ? 'Gruppenphase · Spieltag ' + T.md : roundName(T.rounds, T.round)}</div>
       <button class="btn primary block" onclick="renderTour()">Zum Turnier</button></div>`;
   }
+  if (S.ended) return `<div class="hero t-wm"><div class="hero-top"><span class="tag">Karriereende</span></div><div class="evname">Karriere beendet</div><div class="meta">${S.ended.tier ? 'Hall of Fame: ' + esc(S.ended.tier) : 'Ehrengalerie'} · ${S.ended.score} Punkte · ${S.ended.y}</div><button class="btn primary block" onclick="renderHallOfFame()">Hall of Fame</button></div>`;
   if (seasonOver()) {
     return `<div class="hero t-wm"><div class="hero-top"><span class="tag">Saisonende</span></div><div class="evname">Saison ${seasonYear()} beendet</div>
       <div class="meta">Alle Turniere sind gespielt.</div>
@@ -519,7 +524,8 @@ function nextEventCard() {
   const first = ev.type === 'gs' ? `Gruppen FT ${groupFmt(true).legs}` : fmtText(roundFmt(ev.type, rounds, 1, true)).replace('First to ', 'FT ');
   const fin = fmtText(roundFmt(ev.type, rounds, rounds, true)).replace('First to ', 'FT ');
   let action;
-  if (el === 'yes') action = `<div class="row"><button class="btn primary lg" onclick="enterEvent()">Antreten</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
+  if (el !== 'no' && typeof proRest === 'function' && proRest(ev)) action = `<p class="meta">Hier hast du eine Pause eingeplant.</p><div class="row"><button class="btn primary lg" onclick="simUntilMine()">Pause einlegen</button><button class="btn" style="flex:.6" onclick="enterEvent()">Doch antreten</button></div>`;
+  else if (el === 'yes') action = `<div class="row"><button class="btn primary lg" onclick="enterEvent()">Antreten</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
   else if (el === 'qual') action = `<p class="meta">Nicht gesetzt – du musst durch die Qualifikation (1 Match).</p>
       <div class="row"><button class="btn primary lg" onclick="enterEvent()">Qualifikation</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
   else action = `<p class="meta">${notEligibleText(ev)}</p>
@@ -538,6 +544,7 @@ function nextEventCard() {
     ${action}</div>`;
 }
 function notEligibleText(ev) {
+  if (typeof proOut === 'function' && proOut(ev)) return proOutText();
   const t = ev.type;
   if (t === 'qs') return 'Du hast bereits eine Tour Card.';
   if (t === 'ct') return 'Die Challenge Tour ist nur für Spieler ohne Tour Card.';
@@ -565,17 +572,19 @@ function simUntilMine() {
   let n = 0;
   show(`<div class="loading">${boardSVG(80)}<b>Simuliere Turniere …</b></div>`);
   setTimeout(() => {
-    while (!seasonOver() && eligibility(currentEvent()) === 'no' && n < 80) { skipEvent(); n++; }
+    while (!seasonOver() && (eligibility(currentEvent()) === 'no' || (typeof proRest === 'function' && proRest(currentEvent()))) && n < 80) { skipEvent(); n++; }
     toast(`${n} Turnier${n === 1 ? '' : 'e'} simuliert`);
     renderHub();
   }, 30);
 }
 function enterEvent() {
+  if (S.ended) return toast('Deine Karriere ist beendet');
   const T = startUserEvent();
   T.ucfg = T.ucfg || defaultUcfg(T, S.lastLen || 'normal', S.lastStart || 501);
   save();
   tourViewRound = null; renderTour();
   if (T.stage === 'qual') tourSetup(true);
+  else if (typeof maybePress === 'function') maybePress(T);
 }
 // Format-Dialog: 301/501, Länge und Legs/Sets pro Runde
 let TS_FIRST = false;

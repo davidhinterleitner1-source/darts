@@ -479,6 +479,7 @@ function fieldFor(ev, withUser) {
 }
 // 'yes' | 'qual' | 'no'
 function eligibility(ev) {
+  if (typeof proOut === 'function' && proOut(ev)) return 'no';
   if (ev.type === 'et') {
     if (!U().card) return 'no';
     return fieldFor(ev, true).includes(0) ? 'yes' : 'qual';
@@ -942,6 +943,7 @@ function finishTour(T, silent) {
   }
   rollRanking(weekNo(ev.kw));
   if (!silent && typeof storyAfterTour === 'function') storyAfterTour(T, ev, all.has(0));
+  if (!silent && typeof proWeek === 'function') proWeek(T, ev, all.has(0));
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
@@ -1064,6 +1066,7 @@ function endSeason(silent = false) {
     const retireChance = p.age >= 38 ? (p.age - 37) * 0.06 * (p.avg >= 88 ? 0.3 : 1) : (!p.card && p.age > 30 && p.avg < 70 ? 0.12 : 0);
     if (R.chance(retireChance)) {
       p.retired = true; p.card = false;
+      if (typeof proRetireAI === 'function') proRetireAI(p);
       if (!silent && p.titles > 2) addNews(`${p.name} beendet mit ${p.age} Jahren seine Karriere (${p.titles} Titel).`, 'info');
     }
   }
@@ -1090,6 +1093,7 @@ function endSeason(silent = false) {
     });
     maybeSponsorMail('start');
     if (typeof storySeasonEnd === 'function') storySeasonEnd(summary);
+    if (typeof proSeasonEnd === 'function') proSeasonEnd(summary);
     const A = summary.awards;
     if (A.poy != null) addNews(`Spieler des Jahres ${A.y}: ${P(A.poy).user ? 'Du!' : P(A.poy).name}. Newcomer: ${A.newc != null ? P(A.newc).name : '–'}.`, 'big');
     S.goals = makeGoals();
@@ -1214,6 +1218,7 @@ function recordUserMatch(M, kind, oppId) {
     if (won) (S.sponsors || []).forEach(c => c.winBonus && book(`Siegprämie ${c.name}`, c.winBonus));
   }
   if (typeof storyAfterMatch === 'function') storyAfterMatch(M, kind, oppId);
+  if (typeof proAfterMatch === 'function') proAfterMatch(M, kind, oppId);
   // Karriere-Matches zählen auch für den Trainingsplan des eigenen Profils
   if (typeof planEvent === 'function' && typeof APP !== 'undefined' && APP && !(M.p && M.p[0] && M.p[0].team)) planEvent(APP.main, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
   if (st.s180 >= 3) addNews(`${st.s180} × 180 in einem Match.`, 'good');

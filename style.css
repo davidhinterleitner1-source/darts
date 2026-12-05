@@ -913,3 +913,84 @@ h2 { font-size: 26px; margin-bottom: 6px; }
 .tvm-bar em { display: block; height: 100%; background: var(--mut); border-radius: 4px; }
 .tvm-bar.m em { background: var(--accent); }
 .tvm-bar b { text-align: right; color: var(--txt); font-variant-numeric: tabular-nums; }
+
+/* ---------- Profi-Leben: Form, Frische, Coach, Feed, Hall of Fame ---------- */
+.prostrip { display: grid; grid-template-columns: 1.3fr 1fr .9fr; gap: 10px; width: 100%; text-align: left; background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 11px 14px; margin-bottom: 8px; color: var(--txt); }
+.prostrip:active { background: var(--surf2); }
+.prostrip .kicker { margin-bottom: 2px; font-size: 10px; }
+.prostrip b { font-family: var(--disp); font-stretch: 85%; font-size: 19px; text-transform: uppercase; line-height: 1.05; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fbar { display: block; height: 4px; border-radius: 2px; background: var(--surf3); margin-top: 5px; overflow: hidden; }
+.fbar em { display: block; height: 100%; background: var(--green); border-radius: 2px; }
+.fbar.sm { height: 3px; margin-top: 4px; max-width: 140px; }
+.pwarn { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 8px; background: var(--surf); margin-bottom: 8px; font-size: 12.5px; color: var(--mut); line-height: 1.4; }
+.pwarn.bad { border-left-color: var(--accent); }
+.pwarn.good { border-left-color: var(--green); }
+.pwarn .ic { flex: none; margin-top: 2px; }
+.pwarn b { display: block; color: var(--txt); font-size: 13.5px; }
+.fstack { min-width: 130px; text-align: right; }
+.fstack span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.fstack b { font-family: var(--disp); font-stretch: 85%; font-size: 34px; line-height: 1; }
+.fstack small { display: block; color: var(--mut); font-size: 12px; margin-top: 4px; }
+.fgauge { position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) 0%, #6b3a2a 30%, var(--surf3) 50%, #275c40 70%, var(--green) 100%); margin: 2px 2px 4px; }
+.fgauge i { position: absolute; top: -5px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--txt); box-shadow: 0 0 0 2px var(--bg); }
+.fg-lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--mut); margin: 0 2px 4px; }
+.coachcard .cc-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.coachcard .cc-top > div:nth-child(2) { flex: 1; min-width: 0; }
+.coachcard .cc-top small { display: block; color: var(--mut); font-size: 12px; }
+.mail-av { flex: none; }
+.eqcard { padding: 12px 14px; }
+.eq { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.eq:first-of-type { border-top: 0; }
+.eq .nmc { flex: 1; min-width: 0; }
+.eq .nmc b { display: block; font-size: 14px; font-weight: 600; }
+.eq .nmc small { display: block; color: var(--mut); font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.eq.on .nmc b { color: var(--txt); }
+.eq:not(.on) .nmc b { color: var(--mut); }
+.vision { background: var(--surf); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: var(--r); padding: 12px 14px; margin-bottom: 10px; }
+.vision b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 22px; text-transform: uppercase; line-height: 1.05; }
+.vision small { display: block; color: var(--mut); font-size: 12px; margin-top: 6px; }
+.vis-years { display: flex; gap: 4px; margin-top: 8px; }
+.vis-years i { flex: 1; font-style: normal; text-align: center; font-size: 11px; font-weight: 700; padding: 4px 0; border-radius: 4px; background: var(--surf3); color: var(--mut); }
+.vis-years i.past { background: #3a3220; color: var(--gold); }
+.vis-years i.now { background: var(--gold); color: #1a1406; }
+.rowbtn.visbtn, .postopts .rowbtn { flex-direction: column; align-items: flex-start; gap: 3px; margin-bottom: 8px; background: var(--surf); }
+.rowbtn.visbtn small, .postopts .rowbtn small { margin-left: 0; white-space: normal; line-height: 1.35; }
+.rowbtn.visbtn { border-style: dashed; border-color: var(--gold); }
+.postopts .rowbtn:disabled { opacity: .45; }
+.vis-opt { width: 100%; text-align: left; color: var(--txt); background: none; }
+.feed { margin-bottom: 10px; }
+.post { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surf); margin-bottom: 8px; }
+.post.me { border-left: 3px solid var(--accent); }
+.post.rival { border-left: 3px solid var(--pink); }
+.post.sponsor { border-left: 3px solid var(--gold); }
+.post.media, .post.tour { border-left: 3px solid var(--blue); }
+.post-b { flex: 1; min-width: 0; }
+.post-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.post-h .mut { font-size: 11.5px; }
+.post-h .tag { font-size: 9px; padding: 2px 5px; }
+.post p { margin: 5px 0 6px; font-size: 14px; line-height: 1.45; }
+.post-f { display: flex; gap: 16px; font-size: 12px; color: var(--mut); }
+.post-f span { display: inline-flex; align-items: center; gap: 4px; }
+.hofcard { background: var(--surf); border: 1px solid var(--line); border-top: 3px solid var(--mut); border-radius: var(--r); padding: 12px 14px; margin-bottom: 10px; }
+.hofcard.t-legende { border-top-color: var(--gold); background: linear-gradient(180deg, #221c0e, var(--surf) 60%); }
+.hofcard.t-halloffame { border-top-color: var(--accent); }
+.hofcard.t-ehrenmitglied { border-top-color: var(--blue); }
+.hof-top { display: flex; align-items: center; gap: 10px; }
+.hof-top .fl { font-size: 26px; }
+.hof-top > div { flex: 1; min-width: 0; }
+.hof-top b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 22px; text-transform: uppercase; line-height: 1.05; }
+.hof-top small { color: var(--mut); font-size: 12px; }
+.hof-tier { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; background: var(--surf3); white-space: nowrap; }
+.t-legende .hof-tier { background: var(--gold); color: #1a1406; }
+.t-halloffame .hof-tier { background: var(--accent); color: #fff; }
+.t-ehrenmitglied .hof-tier { background: var(--blue); color: #fff; }
+.hof-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; margin-top: 12px; text-align: center; }
+.hof-grid b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 20px; line-height: 1.1; }
+.hof-grid span { font-size: 10.5px; color: var(--mut); }
+.hof-majors { font-size: 12px; color: var(--gold); margin: 10px 0 0; line-height: 1.45; }
+.hof-hero { text-align: center; padding: 20px 0 10px; }
+.hof-hero h1 { font-family: var(--disp); font-stretch: 85%; font-size: 44px; text-transform: uppercase; margin: 4px 0 6px; line-height: 1; }
+.career-menu .rowbtn { margin: 4px 0 6px; }
+.wrapl .li .nmc b, .wrapl .li .nmc small { white-space: normal; line-height: 1.35; }
+.wrapl .li .btn { flex: none; }
+.hof-grid b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

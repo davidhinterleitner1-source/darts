@@ -43,6 +43,12 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - Persönliche Rekorde pro Profil
 - **Täglicher Trainingsplan**: drei Aufgaben pro Tag passend zum Niveau, mit Serie (Streak) und Wochenübersicht
 - **Statistik zum eigenen Spiel**: Trefferbild auf der Scheibe, Fortschritt nach Woche/Monat, Training gegen Match und eine Schwächen-Analyse mit passenden Übungen
+- **Profi-Leben in der Karriere** (Reiter „Profi“):
+  - Karriere-Form und Frische: echtes Training in der App hebt die Form, Turniere kosten Kraft, Pausen bringen sie zurück
+  - Coach (drei Stufen) mit Trainingstipps aus deiner Schwächen-Analyse, Trainingslager mit echten Trainingseinheiten
+  - Verletzungen mit Zwangspausen, Formkrisen, Turnierplanung mit Frische-Prognose
+  - Ausrüstung mit kleinen Effekten, Pressekonferenzen vor TV-Turnieren, Social-Media-Feed mit eigenen Posts
+  - Karriere-Vision (mehrjährige Ziele) und Hall of Fame beim Karriereende
 
 **Karriere (eigener Modus, 3 Speicherplätze)**
 - Karriere-Erstellung mit Geburtsdatum, Wurfarm, Nation (mit Flagge), Walk-on-Song als Audiodatei (MP3 u. a., inkl. Startzeit) und CPU-Schwierigkeit in Average-Stufen (Beginner 30–40 bis Weltklasse 90–100, Realistisch, Dynamisch)
@@ -95,6 +101,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/party.js` – Partyspiele (Killer, Shanghai, Halve-It, Bermuda)
 - `js/plan.js` – Täglicher Trainingsplan mit Serie
 - `js/insights.js` – Trefferbild, Fortschritt, Training gegen Match, Schwächen-Analyse
+- `js/pro.js` – Profi-Leben: Form, Frische, Coach, Trainingslager, Verletzungen, Ausrüstung, Presse, Feed, Vision, Hall of Fame
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons

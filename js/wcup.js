@@ -165,6 +165,7 @@ function finishWcup(T, silent) {
         addNews(`TITEL! ${teamName(T, T.winner)} gewinnt ${T.name} – mit dir und ${names.find(n => n !== U().name)}.`, 'big');
       } else addNews(`${T.name}: ${teamName(T, T.userTeam)} scheidet aus (${res}). Sieger: ${teamName(T, T.winner)}.`, 'info');
     } else addNews(`${teamName(T, T.winner)} (${names.join(' & ')}) gewinnt ${T.name}.`, 'big');
+    if (typeof proWeek === 'function') proWeek(T, ev, !!T.userIn);
   }
   S.evIdx = S.calendar.indexOf(ev) + 1;
   if (S.activeTour && S.activeTour.evIdx === T.evIdx) S.activeTour = null;
@@ -180,7 +181,7 @@ function startWcupMatch() {
   const userA = tie.a === T.userTeam;
   const [ra, rb] = rubberPlayers(T, tie, kind);
   const mine = userA ? ra : rb, theirs = userA ? rb : ra;
-  const botOf = id => { const o = P(id); return { id, name: o.name, nick: o.nick, country: o.country, avg: +(o.avg * diffFactor() * (1 + R.normal(0, 0.035))).toFixed(1), dbl: o.dbl, bot: true, clutch: clutchOf(o) }; };
+  const botOf = id => { const o = P(id); return { id, name: o.name, nick: o.nick, country: o.country, avg: +(o.avg * diffFactor() * (typeof proEdge === 'function' ? proEdge() : 1) * (1 + R.normal(0, 0.035))).toFixed(1), dbl: o.dbl, bot: true, clutch: clutchOf(o) }; };
   const me = { id: 0, name: U().name, nick: U().nick, country: U().country, walkon: S.user.walkon, walkonKey: 'walkon_c' + SLOT, walkonStart: S.user.walkonStart || 0 };
   const myTeam = userA ? tie.a : tie.b, oppTeam = userA ? tie.b : tie.a;
   let players;

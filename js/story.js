@@ -19,6 +19,7 @@ function popLabel(p = popOf()) {
 }
 // Änderung mit abnehmendem Zuwachs nach oben; gibt die echte Änderung zurück
 function popAdd(d) {
+  if (d > 0 && typeof proPopMult === 'function') d *= proPopMult();
   const old = popOf();
   const eff = d > 0 ? d * (1 - old / 125) : d;
   S.pop = +clamp(old + eff, 0, 100).toFixed(2);
