@@ -713,23 +713,44 @@ function hubRankings() {
   else if (sub === 'pc') { list = pcRanking(); valFn = p => shortMoney(p.pc); note = `Players Series ${seasonYear()}. Top 64 spielen die Series Finals.`; }
   else if (sub === 'et') { list = etRanking(); valFn = p => shortMoney(p.et); note = `Euro Tour ${seasonYear()}. Top 32 spielen die Euro Championship.`; }
   else { list = ctRanking(); valFn = p => shortMoney(p.ct); note = 'Nur Spieler ohne Tour Card. Top 2 erhalten eine Tour Card, Top 24 spielen die WM.'; }
+  const numFn = { oom: p => oom(p), dt: p => p.dt || 0, ws: p => p.ws || 0, pc: p => p.pc || 0, et: p => p.et || 0 }[sub] || (p => p.ct || 0);
+  const cuts = { oom: { 16: 'Top 16', 32: 'Top 32', 64: 'Tour-Card-Grenze' }, pc: { 64: 'Series Finals' }, et: { 32: 'Euro Championship' }, ws: { 24: 'Global Series Finals' },
+    ct: { 2: 'Tour Card', 24: 'WM-Startplatz' }, dt: { 2: 'Tour Card', 4: 'WM-Startplatz' } }[sub] || {};
   const myIdx = list.findIndex(p => p.user);
   const lim = RANK_SHOW[sub] || 100;
-  let rows = list.slice(0, lim).map((p, i) => rankRow(p, i + 1, valFn, sub === 'oom')).join('');
-  if (myIdx >= lim) rows += `<div class="li center mut small">…</div>` + rankRow(list[myIdx], myIdx + 1, valFn, sub === 'oom');
-  if (list.length > lim) rows += `<div class="li rank-more"><button class="btn sm" onclick="RANK_SHOW['${sub}']=${lim + 100};renderHub()">Weitere 100 anzeigen</button><button class="btn sm" onclick="RANK_SHOW['${sub}']=${list.length};renderHub()">Alle ${list.length}</button></div>`;
+  const top = numFn(list[0] || {}) || 1;
+  const podium = list.length >= 3 && numFn(list[2]) > 0;
+  let rows = '';
+  list.forEach((p, i) => {
+    if (podium && i < 3) return;
+    const hidden = i >= lim && !p.user;
+    rows += rankRow(p, i + 1, valFn, sub === 'oom', numFn(p) / top, hidden);
+    if (cuts[i + 1] && i + 1 < list.length) rows += `<div class="rk-cut ${i >= lim ? 'xh' : ''}"><span>${cuts[i + 1]}</span></div>`;
+  });
+  if (list.length > lim) rows += `<div class="li rank-more"><button class="btn sm" onclick="RANK_SHOW['${sub}']=${lim + 100};renderHub()">Weitere 100</button><button class="btn sm" onclick="RANK_SHOW['${sub}']=${list.length};renderHub()">Alle ${list.length}</button></div>`;
   if (myIdx < 0 && sub !== 'oom') rows = `<div class="li mut small">Du bist in dieser Wertung nicht geführt.</div>` + rows;
-  return `<div class="seg">${seg}</div><p class="hint">${note}</p>
-    <div class="thead"><span>#</span><span>Spieler (${list.length})</span><span>Ø ${seasonYear()}</span><span>Geld</span></div><div class="list table">${rows}</div>`;
+  const pod = podium ? `<div class="podium">${[1, 0, 2].map(k => { const p = list[k]; return `<button class="pod p${k + 1} ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})">
+      ${avatar(p, k === 0 ? 62 : 50)}<i class="medal">${k + 1}</i><b>${esc(p.name)}</b><small><span class="fl">${flagOf(p.country)}</span> ${valFn(p)}</small><div class="step"></div></button>`; }).join('')}</div>` : '';
+  const me = myIdx >= 0 ? `<button class="chip" onclick="document.querySelector('.rklist .me')?.scrollIntoView({block:'center',behavior:'smooth'})">${ic('user', 14)} Mein Platz: ${myIdx + 1}</button>` : '';
+  return `<div class="seg">${seg}</div>${pod}
+    <div class="rk-tools"><input class="rk-search" type="search" placeholder="Spieler suchen …" oninput="rankSearch(this.value)">${me}</div>
+    <div class="list table rklist">${rows}</div><p class="hint">${note}</p>`;
 }
 const RANK_SHOW = {}; // wie viele Plätze je Rangliste sichtbar sind
-function rankRow(p, r, valFn, showMove) {
+function rankSearch(q) {
+  const L = document.querySelector('.rklist'); if (!L) return;
+  q = q.trim().toLowerCase();
+  L.classList.toggle('searching', !!q);
+  const pod = document.querySelector('.podium'); if (pod) pod.style.display = q ? 'none' : '';
+  L.querySelectorAll('.li[data-n]').forEach(r => r.classList.toggle('nm', !!q && !r.dataset.n.includes(q)));
+}
+function rankRow(p, r, valFn, showMove, share = 0, hidden = false) {
   const mv = showMove ? rankMove(p.id) : 0;
   const sa = seasonAvg(p);
-  return `<div class="li click ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})"><div class="rk">${r}${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'}</i>` : ''}</div>
-    <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${p.sw + p.sl ? p.sw + '–' + p.sl : 'noch ohne Match'}</small></div>
-    <div class="avgc">${sa ? f1(p.user ? sa : sa * diffFactor()) : '–'}</div>
-    <div class="val">${valFn(p)}</div></div>`;
+  return `<div class="li click rkrow ${p.user ? 'me' : ''} ${hidden ? 'xh' : ''}" data-n="${esc(p.name.toLowerCase())}" onclick="showProfile(${p.id})">
+    <div class="rk">${r}</div>${avatar(p, 34)}
+    <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> ${esc(p.name)}</b><small>${mv ? `<em class="mv ${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</em>` : ''}${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${sa ? 'Ø ' + f1(p.user ? sa : sa * diffFactor()) : 'noch ohne Match'}</small></div>
+    <div class="val">${valFn(p)}<i class="vbar"><i style="width:${Math.max(2, Math.round(share * 100))}%"></i></i></div></div>`;
 }
 function leadersHTML() {
   const act = activePlayers();

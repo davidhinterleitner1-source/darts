@@ -1474,3 +1474,46 @@ html[data-theme="light"] .dgrid button { background: linear-gradient(180deg, #ff
 .tro-detail h2 { position: relative; }
 html[data-theme="light"] .cabinet { background: linear-gradient(180deg, #2a2c33, #1b1c21); }
 html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 0%, rgba(214,166,52,.25), transparent 70%), linear-gradient(180deg, #fff7e3, var(--surf) 70%); }
+.cabinet.mini .cab-grid { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 2px 4px; }
+.cabinet.mini .tr-cup { height: 60px; }
+.cabinet.mini .tr-light { width: 60px; height: 70px; }
+.cabinet.mini .tr-lock { top: 36px; width: 22px; height: 22px; }
+.cabinet.mini .tr-plaque { padding: 3px 4px; }
+.cabinet.mini .tr-plaque b { font-size: 10px; }
+.cabinet.mini .tr-plaque small { font-size: 9px; }
+
+/* ---------- Ranglisten v2 ---------- */
+.podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 8px; margin: 4px 0 14px; }
+.pod { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; padding: 0 2px; }
+.pod .av { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #c9ccd2; position: relative; z-index: 1; }
+.pod.p1 .av { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--gold), 0 0 26px rgba(214,166,52,.45); }
+.pod.p3 .av { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #c58a52; }
+.pod .medal { position: relative; z-index: 2; margin-top: -11px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 12px; color: #1a1406; background: linear-gradient(135deg, #f1f2f4, #9da2aa); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.pod.p1 .medal { background: var(--gold-grad); }
+.pod.p3 .medal { background: linear-gradient(135deg, #f0b885, #9a5f2c); }
+.pod b { margin-top: 6px; font-size: 12.5px; line-height: 1.2; font-weight: 700; width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pod small { color: var(--mut); font-size: 12px; margin-top: 2px; font-weight: 600; }
+.pod .step { width: 100%; margin-top: 8px; border-radius: 12px 12px 4px 4px; background: linear-gradient(180deg, var(--surf3), var(--surf)); box-shadow: var(--hl); height: 34px; }
+.pod.p1 .step { height: 52px; background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 45%, var(--surf2)), var(--surf)); }
+.pod.p3 .step { height: 24px; }
+.pod.me b { color: var(--accent); }
+.rk-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.rk-search { flex: 1; min-height: 42px; padding: 8px 12px; border-radius: 999px; font-size: 16px; }
+.rk-tools .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.rklist .rkrow { gap: 10px; padding: 9px 12px; min-height: 58px; }
+.rklist .rk { width: 30px; font-size: 20px; color: var(--txt); }
+.rklist .nmc small { display: flex; align-items: center; gap: 4px; }
+.rklist .val { font-family: var(--disp); font-stretch: 85%; font-size: 19px; min-width: 64px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.vbar { display: block; width: 56px; height: 4px; border-radius: 2px; background: var(--surf3); overflow: hidden; }
+.vbar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), #ff8a5c); }
+.rklist .me .vbar i { background: var(--gold-grad); }
+.mv { font-style: normal; font-weight: 800; font-size: 10.5px; padding: 1px 5px; border-radius: 6px; margin-right: 2px; }
+.mv.up { color: var(--green); background: rgba(47,158,99,.14); }
+.mv.dn { color: var(--accent); background: rgba(239,59,45,.14); }
+.rk-cut { position: relative; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--surf2); border-bottom: 1px solid var(--line); }
+.rk-cut::before { content: ''; position: absolute; left: 12px; right: 12px; top: 50%; border-top: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
+.rk-cut span { position: relative; padding: 0 10px; background: var(--surf2); font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.rklist .xh { display: none; }
+.rklist.searching .xh { display: flex; }
+.rklist.searching .rk-cut, .rklist.searching .rank-more { display: none; }
+.rklist .nm { display: none !important; }
