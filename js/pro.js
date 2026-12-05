@@ -691,13 +691,14 @@ function proStripHTML() {
 function hubPro() {
   const P = pro();
   if (S.ended) return `<div class="hero t-wm"><div class="evname">Karriere beendet</div><div class="meta">${S.ended.tier ? 'Hall of Fame: ' + S.ended.tier : 'Ehrengalerie'} · ${S.ended.score} Punkte</div>
-    <button class="btn primary block" onclick="renderHallOfFame()">Hall of Fame ansehen</button></div>`;
+    <button class="btn primary block" onclick="renderHallOfFame()">Hall of Fame ansehen</button></div>${typeof brandRowHTML === 'function' ? '<div class="sec">Geschäfte</div>' + brandRowHTML() : ''}`;
   const c = coachOf(), tip = coachTip();
   let h = `<div class="bigstat"><div><span class="kicker">Karriere-Form</span><div class="huge">${P.form >= 0 ? '+' : '−'}${f1(Math.abs(P.form)).replace('.', ',')}</div><span class="mut small">${formLabel()}</span></div>
     <div class="fstack"><div><span>Frische</span><b>${Math.round(P.fresh)} %</b><i class="fbar"><em style="width:${P.fresh}%"></em></i><small>${freshLabel(P.fresh)}</small></div></div></div>
     ${formGaugeHTML(P.form)}
     <p class="hint">${esc(edgeText())} Form steigt durch echtes Training in der App, Siege, Trainingslager und gute Auftritte vor der Presse. Frische sinkt mit jedem Turnier und kommt in Pausen zurück.</p>
-    ${proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '')}`;
+    ${proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '')}
+    ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}`;
   // Coach
   h += `<div class="sec">Coach</div>`;
   h += c ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(c.n)},30%,30%)">${esc(initials(c.n))}</div><div><b>${esc(c.n)}</b><small>${c.role} · ${money(c.fee)} pro Woche</small></div><button class="btn sm" onclick="fireCoach()">Trennen</button></div>

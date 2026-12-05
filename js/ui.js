@@ -423,7 +423,7 @@ async function doCreate() {
 /* ================= Karriere-Hub (eigene Navigation) ================= */
 function careerNav() {
   const items = [['home', 'home', 'Übersicht'], ['cal', 'cal', 'Kalender'], ['rank', 'list', 'Tabellen'], ['pro', 'target', 'Profi'], ['stats', 'chart', 'Statistik'], ['more', 'more', 'Mehr']];
-  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
+  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k || (k === 'pro' && TAB === 'brand') ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
 }
 function renderHub() {
   if (!S) return renderCareerMenu();
@@ -455,6 +455,7 @@ function renderHub() {
   else if (TAB === 'stats') body = hubStats();
   else if (TAB === 'more') body = hubMore();
   else if (TAB === 'pro') body = typeof hubPro === 'function' ? hubPro() : '';
+  else if (TAB === 'brand') body = typeof hubBrand === 'function' ? hubBrand() : '';
   else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
   flushAchievements();
@@ -479,7 +480,7 @@ function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
   let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h += nextEventCard() + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML());
+  h += nextEventCard() + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML());
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
   const lastM = S.avgHistory.slice(-10);
   const u = U();

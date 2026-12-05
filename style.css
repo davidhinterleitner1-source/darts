@@ -1134,3 +1134,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .scn-card.won { border-left-color: var(--green); } .scn-card.lost { border-left-color: var(--red, #e3342b); }
 .post-pick { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .post-pick .rowbtn { background: var(--surf2, transparent); }
+
+/* ---------- Eigene Marke ---------- */
+.brandbtn { margin-top: 12px; }
+.brandbtn.hl { border-color: var(--gold); }
+.show-li .row .btn { flex: none; }

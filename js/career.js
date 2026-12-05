@@ -478,7 +478,7 @@ function fieldFor(ev, withUser) {
       break;
     }
     case 'pl': f = R.shuffle(plPlayers().map(P).filter(p => withUser || !p.user)); break;
-    case 'plo': f = plTable().slice(0, 4).map(r => P(r.id)); break;
+    case 'plo': f = plTable().map(r => P(r.id)).filter(p => p && !p.retired && (withUser || !p.user)).slice(0, 4); break;
   }
   return f.map(p => p.id);
 }
@@ -955,6 +955,7 @@ function finishTour(T, silent) {
   if (!silent && typeof proWeek === 'function') proWeek(T, ev, all.has(0));
   if (!silent && typeof paperAfterTour === 'function') paperAfterTour(T, ev, all.has(0));
   if (typeof careerPathAfterTour === 'function') careerPathAfterTour(T, ev, silent);
+  if (!silent && typeof brandWeek === 'function') brandWeek(T, ev, all.has(0));
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
@@ -989,6 +990,7 @@ function book(what, amt) {
   S.ledger = S.ledger || [];
   S.ledger.unshift({ y: seasonYear(), kw: curKw(), what, amt });
   if (S.ledger.length > 200) S.ledger.length = 200;
+  if (amt > 0 && typeof brandCommission === 'function') brandCommission(what, amt);
 }
 function ledgerSum(year) {
   const l = (S.ledger || []).filter(x => x.y === year);
@@ -1065,6 +1067,7 @@ function endSeason(silent = false) {
     if (p.user) { S.flags.card = true; summary.events.push('Als Top 2 der Challenge Tour bekommst du eine Tour Card.'); }
   }
   if (!silent && typeof pathSummaryEvents === 'function') pathSummaryEvents(summary);
+  if (!silent && typeof brandSeasonEnd === 'function') brandSeasonEnd(summary);
   for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.dt = 0; p.ws = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
   for (const p of activePlayers()) {
     p.age++;
@@ -1153,7 +1156,7 @@ function sponsorBase() {
 }
 function activeSponsor(cat) { return (S.sponsors || []).find(c => c.cat === cat); }
 function makeOffer(cat, renew) {
-  const base = sponsorBase() * { darts: 0.6, main: 1, partner: 0.3 }[cat] * (0.85 + Math.random() * 0.35) * popFactor();
+  const base = sponsorBase() * { darts: 0.6, main: 1, partner: 0.3 }[cat] * (0.85 + Math.random() * 0.35) * popFactor() * (typeof brandOfferBoost === 'function' ? brandOfferBoost() : 1);
   const taken = new Set((S.sponsors || []).map(c => c.name));
   const pool = sponsorPool(cat).filter(n => !taken.has(n));
   const name = renew ? renew.name : R.pick(pool.length ? pool : sponsorPool(cat));
@@ -1179,7 +1182,7 @@ function maybeSponsorMail(trigger) {
   const cats = Object.keys(SPONSOR_CATS).filter(c => !activeSponsor(c) && !open.has(c));
   if (!cats.length) return;
   const cat = trigger === 'start' ? (cats.includes('main') ? 'main' : cats[0]) : R.pick(cats);
-  if (!R.chance(pTrig * (cat === 'partner' ? 1.2 : 1) * (trigger === 'start' ? 1 : 0.7 + (S.pop || 0) / 100 * 0.8))) return;
+  if (!R.chance(pTrig * (cat === 'partner' ? 1.2 : 1) * (trigger === 'start' ? 1 : (0.7 + (S.pop || 0) / 100 * 0.8) * (typeof brandReach === 'function' ? brandReach() : 1)))) return;
   sponsorMail(makeOffer(cat));
 }
 function answerOffer(mailId, accept) {

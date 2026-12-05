@@ -55,6 +55,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
   - Wöchentliche Darts-Zeitung mit Schlagzeilen, Sensationen, Weltrangliste, Zahl der Woche und Vorschau
   - Rekordbuch mit Allzeit-Rekorden der Karriere-Welt, die du selbst brechen kannst
   - Karriere-Vision (mehrjährige Ziele) und Hall of Fame beim Karriereende
+  - **Eigene Marke**: Manager (verhandelt bessere Sponsorenverträge, bringt Showkämpfe, kassiert 8–20 % Provision), Showkämpfe (Gage gegen Frische, auf Wunsch live am Board), Merch in drei Stufen, eigene Signature-Darts und eine eigene Akademie, die jedes Jahr Talente auf die Tour schickt
 
 **Karriere (eigener Modus, 3 Speicherplätze)**
 - **Karriere-Wege**: ganz unten in der Kneipenliga mit Amateur Opens starten (Top 2 der Amateur-Rangliste oder ein Open-Sieg führen zur Q-School), klassisch über die Q-School oder direkt mit Tour Card
@@ -116,6 +117,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/cup.js` – Turnier mit Freunden (K.-o. oder Liga)
 - `js/tv.js` – TV-Feeling: Kommentator, Publikum, andere Boards, Darts-Kurier, Rekordbuch
 - `js/paths.js` – Karriere-Wege: Amateur-Start, Szenarien, Hardcore-Modus, TV-Experte und Trainer nach dem Karriereende
+- `js/brand.js` – Eigene Marke: Manager, Showkämpfe, Merch, Signature-Darts, Akademie
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
 - `tools/make-icons.js` – erzeugt die App-Icons

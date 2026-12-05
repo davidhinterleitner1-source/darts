@@ -119,7 +119,7 @@ function showWalkon(players, ctx, cb) {
   }
   const fn = players.map(sideLabel), label = i => fn.filter(x => x === fn[i]).length > 1 ? players[i].name : fn[i];
   const btns = players.map((p, i) => `<button class="btn ${i === 0 ? 'primary' : ''}" data-s="${i}">${isCareerCtx(ctx) ? (i === 0 ? (p.team ? 'Wir beginnen' : 'Ich beginne') : 'Gegner beginnt') : esc(label(i)) + ' beginnt'}</button>`).join('');
-  const back = isCareerCtx(ctx) ? 'renderTour()' : ctx.cup ? 'renderCup()' : ctx.spar ? "TAB='home';renderHub()" :'go(\'play\')';
+  const back = isCareerCtx(ctx) ? 'renderTour()' : ctx.cup ? 'renderCup()' : ctx.backTo ? ctx.backTo : ctx.spar ? "TAB='home';renderHub()" : 'go(\'play\')';
   show(`<div class="walkon ${big ? 'major' : ''}">
     <div class="intro">${esc(ctx.title)}${ctx.venue ? ' · ' + esc(ctx.venue) : ''}</div>
     <div class="intro sub">${esc(ctx.sub)}</div>
@@ -557,6 +557,7 @@ function finishMatch() {
     recordLocalMatch(A.M);
     if (A.ctx.cup && typeof cupMatchDone === 'function') return cupMatchDone(A.ctx.cup, A.M);
     if (A.ctx.spar && typeof sparDone === 'function') return sparDone(A.ctx.spar, A.M);
+    if (A.ctx.brandShow && typeof brandShowDone === 'function') return brandShowDone(A.ctx.brandShow, A.M);
     return go('play');
   }
   if (A.ctx.kind === 'wcup') {
