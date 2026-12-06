@@ -769,40 +769,62 @@ function showSeasonReview(sum) {
 }
 
 /* ================= Kalender (nach KW) ================= */
+const MONTH_L = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+let CAL_F = 'all', CAL_PAST = false;
+function calBig(ev) { return isTv(ev.type) || !!(EV[ev.type] && EV[ev.type].major) || ev.type === 'wc'; }
+function calRowHTML(ev, i) {
+  const cur = i === S.evIdx, d = evDate(ev), curKw = currentEvent() ? currentEvent().kw : 99;
+  const mine = S.history.find(x => x.season === S.season && x.name === ev.name);
+  let right = '';
+  if (ev.done && mine) right = `<span class="resb ${RES_CLS(mine.res)}">${esc(RES_SHORT[mine.res] || mine.res)}</span>`;
+  else if (ev.done) right = `<div class="ce-win">${ev.winTeam ? `<span class="fl">${flagOf(ev.winTeam)}</span>` : ev.winner === 0 ? '<b class="gold">Du</b>' : esc((P(ev.winner) || { name: '–' }).name.split(' ').slice(-1)[0])}<small>Sieger</small></div>`;
+  else if (cur) right = `<span class="ce-next">Jetzt</span>`;
+  else { const w = ev.kw - curKw; right = `<span class="ce-in">${w <= 0 ? 'diese Wo.' : w === 1 ? 'nächste Wo.' : 'in ' + w + ' Wo.'}</span>`; }
+  return `<div class="cal-ev t-${tierCls(ev.type)} ${ev.done ? 'done' : ''} ${cur ? 'now' : ''} ${calBig(ev) ? 'big' : ''}">
+    <div class="ce-date"><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span></div>${emblem(ev.type, 34, ev)}
+    <div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''} · ${EV[ev.type].tier}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}</small></div>${right}</div>`;
+}
 function hubCalendar() {
-  const weeks = [];
-  S.calendar.forEach((ev, i) => {
-    let w = weeks[weeks.length - 1];
-    if (!w || w.kw !== ev.kw) weeks.push(w = { kw: ev.kw, evs: [] });
-    w.evs.push([ev, i]);
-  });
-  const curKwNo = currentEvent() ? currentEvent().kw : 99;
-  let h = `<div class="cal-legend">${['qs', 'ct', 'dt', 'tour', 'et', 'pl', 'ws', 'wcup', 'major', 'wm'].map(t => `<span><i class="dot t-${t}"></i>${{ qs: 'Q-School', ct: 'Challenge', dt: 'Development', tour: 'Players', et: 'Euro Tour', pl: 'Liga', ws: 'Global Series', wcup: 'Nations Cup', major: 'Major', wm: 'WM' }[t]}</span>`).join('')}</div>`;
-  for (const w of weeks) {
-    h += `<div class="kwhead ${w.kw === curKwNo ? 'now' : ''}"><b>KW ${w.kw}</b><span>${kwRange(w.kw)}</span></div><div class="list">`;
-    for (const [ev, i] of w.evs) {
-      const cur = i === S.evIdx;
-      const mine = S.history.find(x => x.season === S.season && x.name === ev.name);
-      let right = '';
-      if (ev.done) right = `<div class="val small">${ev.winTeam ? `<span class="fl">${flagOf(ev.winTeam)}</span> ${esc((COUNTRIES[ev.winTeam] || {}).name || ev.winTeam)}` : ev.winner === 0 ? '<b class="gold">Du</b>' : esc(P(ev.winner).name.split(' ').slice(-1)[0])}<small>Sieger</small></div>`;
-      else if (cur) right = `<span class="tag t-next">Als Nächstes</span>`;
-      h += `<div class="li ${ev.done ? 'done' : ''} ${cur ? 'cur' : ''}"><div class="date">${fmtD(evDate(ev)).replace(' ', '<br>')}</div>${emblem(ev.type, 30, ev)}
-        <div class="nmc"><b>${esc(ev.name)}</b><small>${ev.city ? esc(ev.city) + ' · ' : ''}${EV[ev.type].tier}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}${mine ? ' · Du: ' + esc(mine.res) : ''}</small></div>${right}</div>`;
-    }
-    h += '</div>';
-  }
+  const L = S.calendar, cur = Math.min(S.evIdx, L.length);
+  const keep = ([ev]) => CAL_F === 'big' ? calBig(ev) : CAL_F === 'done' ? ev.done : true;
+  let items = L.map((ev, i) => [ev, i]).filter(keep);
+  const past = items.filter(([, i]) => i < cur);
+  if (CAL_F === 'done') items = items.slice().reverse();
+  else if (!CAL_PAST) items = items.filter(([, i]) => i >= cur);
+  // Kopf: was als Nächstes kommt und das nächste große Turnier
+  const ev0 = L[cur], hl = L.slice(cur + 1).find(calBig), curKw = ev0 ? ev0.kw : 99;
+  const played = L.filter(e => e.done).length;
+  let h = ev0 && !S.ended ? `<div class="cal-next t-${tierCls(ev0.type)}"><div class="cn-top">${emblem(ev0.type, 54, ev0)}<div><span class="kicker">Als Nächstes · KW ${ev0.kw}</span><b>${esc(ev0.name)}</b><small>${fmtRange(ev0)}${ev0.city ? ' · ' + esc(ev0.city) : ''}</small></div></div>
+      ${hl ? `<div class="cn-hl">${emblem(hl.type, 26, hl)}<span>Nächstes Highlight</span><b>${esc(hl.name)}</b><em>${hl.kw - curKw <= 0 ? 'diese Wo.' : 'in ' + (hl.kw - curKw) + ' Wo.'}</em></div>` : ''}
+      <div class="cn-bar"><i style="width:${Math.round(played / L.length * 100)}%"></i></div><small class="cn-p">${played} von ${L.length} Turnieren gespielt</small></div>` : '';
+  const nBig = L.filter(calBig).length;
+  h += `<div class="cal-f">${[['all', 'Alle', L.length], ['big', 'Highlights', nBig], ['done', 'Ergebnisse', played]].map(([k, t, n]) => `<button class="${CAL_F === k ? 'on' : ''}" onclick="CAL_F='${k}';renderHub()">${t}<b>${n}</b></button>`).join('')}</div>`;
+  if (CAL_F !== 'done' && past.length) h += `<button class="cal-past" onclick="CAL_PAST=!CAL_PAST;renderHub()">${CAL_PAST ? 'Frühere Turniere ausblenden' : `Frühere Turniere einblenden (${past.length})`}</button>`;
+  if (!items.length) return h + `<p class="hint">${CAL_F === 'done' ? 'Noch keine Turniere gespielt.' : 'Keine Turniere mehr in dieser Saison.'}</p>`;
+  // nach Monaten gruppiert, mit Sprungleiste
+  const groups = [];
+  for (const it of items) { const m = evDate(it[0]).getMonth(); let g = groups[groups.length - 1]; if (!g || g.m !== m) groups.push(g = { m, list: [] }); g.list.push(it); }
+  if (groups.length > 2) h += `<div class="cal-months">${groups.map(g => `<button onclick="const e=document.getElementById('cm${g.m}');if(e)window.scrollTo({top:e.getBoundingClientRect().top+scrollY-120,behavior:'smooth'})">${MON[g.m]}</button>`).join('')}</div>`;
+  for (const g of groups) h += `<div class="cal-month" id="cm${g.m}"><b>${MONTH_L[g.m]}</b><span>${g.list.length} Turnier${g.list.length > 1 ? 'e' : ''}</span></div><div class="cal-list">${g.list.map(([ev, i]) => calRowHTML(ev, i)).join('')}</div>`;
   return h;
 }
 
 /* ================= Tabellen ================= */
+const RANK_MAIN = [['oom', 'Weltrangliste'], ['series', 'Serien'], ['pl', 'Liga'], ['best', 'Bestenliste'], ['tal', 'Talente'], ['hof', 'Ehrentafel']];
+const RANK_SERIES = [['pc', 'Players'], ['et', 'Euro Tour'], ['ws', 'Global'], ['dt', 'Dev Tour'], ['ct', 'Challenge']];
+function rankNav(k) {
+  SUBTAB.rank = k === 'series' ? (SUBTAB.ser || 'pc') : k;
+  if (RANK_SERIES.some(x => x[0] === SUBTAB.rank)) SUBTAB.ser = SUBTAB.rank;
+  renderHub(); window.scrollTo(0, 0);
+}
 function hubRankings() {
-  const sub = SUBTAB.rank;
-  const tabs = [['oom', 'Order of Merit'], ['tal', 'Talente'], ['pl', 'Liga'], ['best', 'Bestenliste'], ['hof', 'Ehrentafel'], ['pc', 'Players'], ['et', 'Euro Tour'], ['ws', 'Global S.'], ['dt', 'Development'], ['ct', 'Challenge']];
-  const seg = tabs.map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.rank='${k}';renderHub()">${t}</button>`).join('');
-  if (sub === 'best') return `<div class="seg">${seg}</div>${leadersHTML()}`;
-  if (sub === 'tal') return `<div class="seg">${seg}</div>${typeof talentsHTML === 'function' ? talentsHTML() : ''}`;
-  if (sub === 'hof') return `<div class="seg">${seg}</div>${honoursHTML()}`;
-  if (sub === 'pl') return `<div class="seg">${seg}</div>${S.pl && S.pl.season === S.season ? plTableHTML(false) : '<p class="hint">Die Elite League startet in KW 6. Dabei sind die Top 8 der Weltrangliste.</p>'}`;
+  const sub = SUBTAB.rank, isSer = RANK_SERIES.some(x => x[0] === sub);
+  const seg = `<div class="rk-nav">${RANK_MAIN.map(([k, t]) => `<button class="${(k === 'series' ? isSer : sub === k) ? 'on' : ''}" onclick="rankNav('${k}')">${t}</button>`).join('')}</div>`
+    + (isSer ? `<div class="rk-sub">${RANK_SERIES.map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="rankNav('${k}')">${t}</button>`).join('')}</div>` : '');
+  if (sub === 'best') return `${seg}${leadersHTML()}`;
+  if (sub === 'tal') return `${seg}${typeof talentsHTML === 'function' ? talentsHTML() : ''}`;
+  if (sub === 'hof') return `${seg}${honoursHTML()}`;
+  if (sub === 'pl') return `${seg}${S.pl && S.pl.season === S.season ? plTableHTML(false) : '<p class="hint">Die Elite League startet in KW 6. Dabei sind die Top 8 der Weltrangliste.</p>'}`;
   let list, valFn, note;
   if (sub === 'oom') {
     list = ranking().filter(p => oom(p) > 0 || p.user); valFn = p => shortMoney(oom(p)); // wie in echt: nur Spieler mit Ranglisten-Preisgeld
@@ -830,12 +852,21 @@ function hubRankings() {
   });
   if (list.length > lim) rows += `<div class="li rank-more"><button class="btn sm" onclick="RANK_SHOW['${sub}']=${lim + 100};renderHub()">Weitere 100</button><button class="btn sm" onclick="RANK_SHOW['${sub}']=${list.length};renderHub()">Alle ${list.length}</button></div>`;
   if (myIdx < 0 && sub !== 'oom') rows = `<div class="li mut small">Du bist in dieser Wertung nicht geführt.</div>` + rows;
+  if (!list.length) rows = `<div class="li mut small">Noch keine Ergebnisse – die Wertung startet mit dem ersten Turnier der Serie.</div>`;
   const pod = podium ? `<div class="podium">${[1, 0, 2].map(k => { const p = list[k]; return `<button class="pod p${k + 1} ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})">
       ${avatar(p, k === 0 ? 62 : 50)}<i class="medal">${k + 1}</i><b>${esc(p.name)}</b><small><span class="fl">${flagOf(p.country)}</span> ${valFn(p)}</small><div class="step"></div></button>`; }).join('')}</div>` : '';
-  const me = myIdx >= 0 ? `<button class="chip" onclick="document.querySelector('.rklist .me')?.scrollIntoView({block:'center',behavior:'smooth'})">${ic('user', 14)} Mein Platz: ${myIdx + 1}</button>` : '';
-  return `<div class="seg">${seg}</div>${pod}
-    <div class="rk-tools"><input class="rk-search" type="search" placeholder="Spieler suchen …" oninput="rankSearch(this.value)">${me}</div>
-    <div class="list table rklist">${rows}</div><p class="hint">${note}</p>`;
+  let me = '';
+  if (myIdx >= 0) {
+    const r = myIdx + 1, mine = numFn(list[myIdx]), above = myIdx > 0 ? list[myIdx - 1] : null, gap = above ? numFn(above) - mine : 0;
+    const cutK = Object.keys(cuts).map(Number).sort((a, b) => a - b), nr = !mine && sub === 'oom';
+    me = `<div class="rk-me"><div class="rm-top"><div class="rm-rank"><span>Dein Platz</span><b class="${nr ? 'nr' : ''}">${nr ? 'NR' : r}</b></div>
+      <div class="rm-mid"><b>${nr ? 'Noch ohne Preisgeld' : valFn(list[myIdx])}</b><small>${nr ? 'Ranglistenturniere spielen, um einzusteigen' : !mine ? 'Noch kein Preisgeld in dieser Wertung' : !above ? 'Ganz oben – Respekt!' : gap > 0 ? `noch ${shortMoney(gap)} bis Platz ${r - 1}` : `gleichauf mit Platz ${r - 1}`}</small></div>
+      ${nr ? '' : `<button class="btn sm" onclick="const m=document.querySelector('.rklist .me');if(m){m.classList.remove('xh');m.scrollIntoView({block:'center',behavior:'smooth'})}">Zu mir</button>`}</div>
+      ${cutK.length && !nr ? `<div class="rm-cuts">${cutK.map(c => `<span class="${r <= c ? 'ok' : ''}">${r <= c ? ic('check', 12) : ''}${cuts[c]}${r <= c ? '' : ` <em>${r - c} Pl.</em>`}</span>`).join('')}</div>` : ''}</div>`;
+  }
+  return `${seg}${me}${pod}
+    <div class="rk-tools" ${list.length ? '' : 'style="display:none"'}><input class="rk-search" type="search" placeholder="Spieler suchen …" oninput="rankSearch(this.value)"></div>
+    <div class="list table rklist">${rows}</div><details class="rk-info"><summary>So funktioniert die Wertung</summary><p>${note}</p></details>`;
 }
 const RANK_SHOW = {}; // wie viele Plätze je Rangliste sichtbar sind
 function rankSearch(q) {
