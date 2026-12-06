@@ -117,6 +117,28 @@ try {
   console.log('Pressekonferenz: ' + r.n + ' verschiedene Fragen in 60 Konferenzen');
 } catch (e) { errors.push('Presse: ' + e.message); }
 
+// ---------- Interviews nach dem Match: viele verschiedene Fragen, alle Platzhalter gefüllt ----------
+try {
+  const r = run(`(() => {
+    const bad = [], seen = new Set(), kinds = ['title', 'finalLoss', 'nine', 'rivalWin', 'rivalLoss', 'upset', 'bigAvg', 'tvWin', 'earlyLoss', 'win'];
+    const opp = ranking().find(p => !p.user);
+    const full = { won: true, event: 'Testturnier', opp: opp.name, orank: 3, avg: 91.2, round: 'Viertelfinale', next: 'Halbfinale', score: '6:4', n180: 4, hico: 121, co: 41, streak: 5, loss: 3, city: 'Teststadt' };
+    for (const [k, L] of Object.entries(IV)) L.forEach((e, i) => e.slice(0, 4).forEach(t => { const f = ivFill(t, full); if (/[{][a-zA-Z]+[}]|undefined|NaN/.test(f)) bad.push(k + ':' + i + ' ' + f); }));
+    S.ivSeen = [];
+    for (let n = 0; n < 60; n++) {
+      const kind = kinds[n % kinds.length], won = !['finalLoss', 'rivalLoss', 'earlyLoss'].includes(kind) && (kind !== 'nine' || n % 2);
+      const c = Object.assign({}, full, { kind, won, final: kind === 'title' || kind === 'finalLoss', type: ['wc', 'pc', 'et', 'matchplay', 'gp', 'ws', 'pl'][n % 7],
+        decider: n % 3 === 0, clean: n % 5 === 0, n180: n % 4, hico: 60 + n * 3, avg: 80 + n % 20, co: n % 2 ? 50 : 20, streak: n % 7, loss: n % 4, orank: 1 + n % 30 });
+      const E = ivPick(c); seen.add(S.ivSeen[0]);
+      if (E[4] && (E[4] === 'w') !== !!won) bad.push('Falsches Ergebnis: ' + S.ivSeen[0]);
+    }
+    return { n: seen.size, all: Object.values(IV).reduce((a, L) => a + L.length, 0), bad: bad.slice(0, 3) };
+  })()`);
+  check(r.bad.length === 0, 'Interviews: ' + r.bad.join(' | '));
+  check(r.n >= 50, 'Interviews zu wenig Abwechslung: ' + r.n);
+  console.log('Interviews: ' + r.all + ' Fragen, ' + r.n + ' verschiedene in 60 Interviews');
+} catch (e) { errors.push('Interviews: ' + e.message); }
+
 // ---------- Studio-Caller: jede feste Ansage hat einen Clip ----------
 try {
   const miss = run(`['Game on!', 'No score', 'One hundred and eighty!', 'Game shot, and the leg!', 'Game shot, and the set!', 'Game shot, and the match!', 'Game shot!',

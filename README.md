@@ -64,7 +64,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
   - Karriere-Form: echtes Training in der App hebt die Form
   - Coach (drei Stufen) mit Trainingstipps aus deiner Schwächen-Analyse, Trainingslager mit echten Trainingseinheiten
   - Formkrisen
-  - Ausrüstung mit kleinen Effekten, Pressekonferenzen vor TV-Turnieren, Social-Media-Feed mit eigenen Posts
+  - Ausrüstung mit kleinen Effekten, Pressekonferenzen vor TV-Turnieren (über 100 Fragen je nach Lage), Interviews nach dem Match (über 100 Fragen: Entscheidungsleg, 180er, Finish, Serien, Turnierart …), Social-Media-Feed mit eigenen Posts
   - TV-Feeling: Kommentator-Einblendungen (Finishes, Breaks, Matchdarts, Neun-Darter-Alarm), Publikum mit Jubel, Applaus und Raunen je nach Bühne und Heimvorteil, Ergebnisse von den anderen Boards
   - Wöchentliche Darts-Zeitung mit Schlagzeilen, Sensationen, Weltrangliste, Zahl der Woche und Vorschau
   - Rekordbuch mit Allzeit-Rekorden der Karriere-Welt, die du selbst brechen kannst
