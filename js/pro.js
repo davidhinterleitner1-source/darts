@@ -1,7 +1,7 @@
 /* ============================================================
    DARTS – Profi-Leben (Karriere vertiefen)
-   Form & Frische · echtes Training zählt · Coach · Trainingslager ·
-   Verletzungen & Formkrisen · Turnierplanung · Ausrüstung ·
+   Form · echtes Training zählt · Coach · Trainingslager ·
+   Formkrisen · Ausrüstung ·
    Pressekonferenzen · Social-Media-Feed · Karriere-Vision · Hall of Fame
    ============================================================ */
 
@@ -11,6 +11,11 @@ function pro() {
   if (!S.pro) S.pro = { form: 0, fresh: 90, inj: null, crisis: null, coach: null, equip: {}, camp: null, trainSync: Date.now(), trainDays: {},
     feed: [], press: {}, vision: null, visionDone: [], visionFail: 0, rest: {}, lastWk: null, playedWk: null, evMatches: 0, lossRun: 0, winRun: 0,
     postWk: null, sessions: 0, camps: 0, injuries: 0, crises: 0, pressN: 0, posts: 0 };
+  // Frische und Verletzungen gibt es nicht mehr: alte Spielstände werden still angepasst
+  if (S.pro.fresh !== 100) S.pro.fresh = 100;
+  if (S.pro.inj) S.pro.inj = null;
+  if (S.pro.rest && Object.keys(S.pro.rest).length) S.pro.rest = {};
+  if (S.pro.equip && S.pro.equip.fit && S.pro.equip.fit !== 'none') { S.pro.equip.fit = 'none'; if (S.pro.owned && S.pro.owned['fit:phys']) { delete S.pro.owned['fit:phys']; S.money += 950; } }
   return S.pro;
 }
 function wkNow() { return weekNo(curKw()); }
@@ -28,15 +33,6 @@ function formLabel(f = pro().form) {
   if (P.crisis) return 'Formkrise';
   return f >= 6 ? 'Topform' : f >= 2.5 ? 'Gute Form' : f > -2.5 ? 'Normale Form' : f > -6 ? 'Formtief' : 'Absolutes Formtief';
 }
-function freshMalus(x) { return Math.max(0, 55 - x) / 55 * 0.035; }
-// Kurzinfo für Turnierkarten: Frische und was sie kostet
-function freshNoteHTML(play) {
-  const P = S && S.pro; if (!P || S.ended) return '';
-  const m = freshMalus(P.fresh), lo = P.fresh < 35;
-  if (!m && !play) return '';
-  return `<div class="freshnote ${lo ? 'bad' : m ? 'warn' : ''}"><i class="fbar sm"><em style="width:${P.fresh}%"></em></i><span><b>Frische ${Math.round(P.fresh)} %</b> · ${m ? `${freshLabel(P.fresh)}: Gegner ca. ${f1(m * 100).replace('.', ',')} % stärker${lo ? ', erhöhtes Verletzungsrisiko' : ''}` : freshLabel(P.fresh)}</span></div>`;
-}
-function freshLabel(x) { return x >= 75 ? 'Ausgeruht' : x >= 50 ? 'Frisch' : x >= 30 ? 'Müde' : 'Erschöpft'; }
 
 /* ---------------- Ausrüstung ---------------- */
 const EQUIP = {
@@ -48,9 +44,6 @@ const EQUIP = {
     { id: 'std', n: 'Einfaches Heimboard', p: 0, d: 'Ein Board an der Wand.' },
     { id: 'pro', n: 'Turnierboard mit Ringlicht', p: 450, d: 'Training bringt 25 % mehr Form.', train: 1.25 },
     { id: 'arena', n: 'Trainingsraum mit Bühnen-Setup', p: 2600, d: 'Training bringt 50 % mehr Form, Formkrisen werden seltener.', train: 1.5, mental: 0.8 }] },
-  fit: { t: 'Fitness', items: [
-    { id: 'none', n: 'Kein Programm', p: 0, d: '' },
-    { id: 'phys', n: 'Fitness- und Physio-Programm', p: 950, d: 'Du erholst dich 40 % schneller, Turniere schlauchen weniger, Verletzungen werden seltener.', rec: 1.4, tire: 0.8, inj: 0.6 }] },
   mental: { t: 'Mentaltraining', items: [
     { id: 'none', n: 'Kein Mentaltraining', p: 0, d: '' },
     { id: 'mind', n: 'Mentaltrainer (10 Sitzungen)', p: 750, d: 'Formkrisen halb so oft und kürzer, Pressekonferenzen wirken stärker.', mental: 0.5, press: 1.5 }] },
@@ -84,7 +77,7 @@ function buyEquip(cat, id) {
 const COACHES = [
   { id: 'club', n: 'Uwe Kessler', role: 'Vereinstrainer', fee: 150, mult: 1.3, wk: 0.15, d: 'Ruhiger Typ aus dem Verein. Training bringt 30 % mehr Form.' },
   { id: 'expro', n: 'Dean Harlow', role: 'Ex-Profi', fee: 700, mult: 1.6, wk: 0.3, crisis: 0.7, press: 1.3, d: 'War selbst auf der Tour. 60 % mehr Form aus dem Training, kürzere Krisen, hilft vor der Presse.' },
-  { id: 'elite', n: 'Pieter Aalderink', role: 'Top-Coach', fee: 2200, mult: 2, wk: 0.5, crisis: 0.5, press: 1.5, inj: 0.8, d: 'Betreut Weltklasse-Spieler. Doppelte Form aus dem Training, Krisen halb so lang, Belastungssteuerung gegen Verletzungen.' },
+  { id: 'elite', n: 'Pieter Aalderink', role: 'Top-Coach', fee: 2200, mult: 2, wk: 0.5, crisis: 0.5, press: 1.5, d: 'Betreut Weltklasse-Spieler. Doppelte Form aus dem Training, Krisen halb so lang.' },
 ];
 function coachOf() { const P = pro(); return P && P.coach ? COACHES.find(c => c.id === P.coach.id) || null : null; }
 function hireCoach(id) {
@@ -105,8 +98,6 @@ function coachTip() {
   let w = null;
   try { if (typeof weaknessList === 'function' && APP && APP.main != null) w = weaknessList(APP.main).find(x => x.t === 'weak'); } catch (e) { }
   const P = pro();
-  if (P.inj && wkNow() < P.inj.until) return { t: 'Erst einmal gesund werden. Leichtes Training ja, Turniere nein.' };
-  if (P.fresh < 35) return { t: 'Du bist platt. Lass das nächste Turnier aus – ausgeruht gewinnst du mehr.' };
   if (P.crisis) return { t: 'Kopf frei kriegen: kurze, gezielte Einheiten und ein paar Siege, dann kommt das Selbstvertrauen zurück.', a: ['Scoring-Training', "trainSetup('scoring')"] };
   if (w) return { t: w.x, a: w.a };
   return { t: c ? 'Bleib dran: zwei, drei gute Einheiten pro Woche halten dich in Form.' : 'Trainiere regelmäßig – jede Einheit in der App zählt für deine Karriere-Form.', a: ['Training', "go('train')"] };
@@ -146,8 +137,8 @@ function proSync() {
 
 /* ---------------- Trainingslager ---------------- */
 const CAMPS = [
-  { id: 'short', n: 'Wochenend-Camp', p: 900, need: 3, days: 4, form: 3, fresh: 10, d: '3 Trainingseinheiten in 4 Tagen. Danach +3 Form und erholt.' },
-  { id: 'intense', n: 'Intensiv-Camp im Süden', p: 3200, need: 6, days: 10, form: 6, fresh: 30, crisis: true, d: '6 Einheiten in 10 Tagen mit Profi-Betreuung. +6 Form, viel Erholung, beendet eine Formkrise.' },
+  { id: 'short', n: 'Wochenend-Camp', p: 900, need: 3, days: 4, form: 3, d: '3 Trainingseinheiten in 4 Tagen. Danach +3 Form.' },
+  { id: 'intense', n: 'Intensiv-Camp im Süden', p: 3200, need: 6, days: 10, form: 6, crisis: true, d: '6 Einheiten in 10 Tagen mit Profi-Betreuung. +6 Form, beendet eine Formkrise.' },
 ];
 function bookCamp(id) {
   const c = CAMPS.find(x => x.id === id), P = pro();
@@ -165,7 +156,6 @@ function campCheck() {
   const c = CAMPS.find(x => x.id === P.camp.id);
   if (P.camp.done >= P.camp.need) {
     const g = formAdd(c.form * (coachOf() ? 1.15 : 1));
-    P.fresh = clamp(P.fresh + c.fresh, 0, 100);
     if (c.crisis && P.crisis) { P.crisis = null; P.crisisEnd = wkNow(); addNews('Das Trainingslager hat geholfen: Die Formkrise ist vorbei.', 'good'); }
     P.camp = null; P.camps++;
     addNews(`Trainingslager abgeschlossen (${c.n}): Form +${g.toFixed(1)}.`, 'good');
@@ -187,8 +177,6 @@ function campCheck() {
 function proEdge() {
   const P = S && S.pro; if (!P || S.ended) return 1;
   let f = 1 - P.form * 0.005 - eq('edge', 0);
-  if (P.inj && wkNow() < (P.inj.hurt || 0)) f += 0.025;
-  f += freshMalus(P.fresh); // müde: Gegner spielen gegen dich stärker (ab unter 55 % spürbar)
   return +clamp(f, 0.9, 1.1).toFixed(4);
 }
 function edgeText() {
@@ -198,36 +186,8 @@ function edgeText() {
 }
 function proPopMult() { return S && S.pro ? eq('pop') : 1; }
 
-/* ---------------- Verletzungen ---------------- */
-const INJURIES = [
-  ['Zerrung im Wurfarm', 1], ['Entzündung im Ellbogen', 2], ['Rückenprobleme', 2], ['Verletzung am Wurffinger', 1],
-  ['Schulterverletzung', 3], ['Sehnenreizung im Handgelenk', 2], ['Hexenschuss', 1], ['Grippe', 1],
-];
-function injuryRisk() {
-  const P = pro(), c = coachOf();
-  const r = 0.006 + Math.max(0, 45 - P.fresh) / 45 * 0.16;
-  return clamp(r * eq('inj') * (c && c.inj ? c.inj : 1), 0, 0.3);
-}
-function injure() {
-  const P = pro(), [n, base] = R.pick(INJURIES);
-  const roll = Math.random() + (P.fresh < 20 ? 0.2 : 0);
-  const sev = base === 3 || roll > 0.9 ? 3 : base === 2 || roll > 0.6 ? 2 : 1;
-  const out = sev === 1 ? 0 : sev === 2 ? R.int(2, 4) : R.int(5, 9);
-  const wk = wkNow();
-  P.inj = { n, sev, until: wk + 1 + out, hurt: wk + 1 + out + (sev === 1 ? 3 : 2), y: seasonYear(), kw: curKw() };
-  P.injuries++;
-  if (sev > 1) P.injWk = P.inj.until;
-  const cost = [0, 300, 1500, 4200][sev];
-  book(`Behandlung: ${n}`, -cost);
-  formAdd(-[0, 1.5, 3, 5][sev]);
-  const txt = sev === 1 ? `${n} – du spielst angeschlagen weiter (3 Wochen etwas schwächer).` : `${n}: ${out} Wochen Pause.`;
-  addNews(`Verletzung! ${txt}`, 'bad');
-  addMail({ type: 'info', from: 'Tour-Medizin', subject: sev === 1 ? `Befund: ${n}` : `Zwangspause: ${n}`, body: `Hallo ${U().name.split(' ')[0]},\n\nnach der Untersuchung steht fest: ${n}.\n\n${sev === 1 ? 'Du kannst weiterspielen, wirst aber die nächsten Wochen nicht bei 100 % sein. Gönn dir Pausen.' : `Du darfst ${out} Wochen nicht antreten. In der Zeit laufen die Turniere ohne dich – Ranglistenpunkte gehen verloren, aber Training in der App ist erlaubt und hilft beim Comeback.`}\n\nBehandlungskosten: ${money(cost)}.\n\nGute Besserung!\nDas medizinische Team` });
-  feedPost({ k: 'media', a: R.pick(MEDIA_OUTLETS), text: sev === 1 ? `${U().name} spielt trotz Beschwerden (${n}) weiter – wie fit ist der Körper wirklich?` : `Bittere Nachricht: ${U().name} fällt mit ${n} rund ${out} Wochen aus.` });
-  return P.inj;
-}
-function proOut(ev) { const P = S && S.pro; return !!(P && P.inj && ev && weekNo(ev.kw) < P.inj.until); }
-function proOutText() { const P = pro(); return `Verletzt (${P.inj.n}) – du darfst noch ${P.inj.until - wkNow()} Woche${P.inj.until - wkNow() === 1 ? '' : 'n'} nicht antreten.`; }
+// Verletzungen gibt es nicht mehr – du bist immer spielberechtigt
+function proOut() { return false; }
 
 /* ---------------- Formkrise ---------------- */
 function startCrisis(why) {
@@ -280,17 +240,11 @@ function proWeek(T, ev, userIn) {
   if (P.lastWk == null) P.lastWk = wk;
   if (userIn) {
     const c = coachOf();
-    let cost = 4 + Math.max(0, (ev.days || 1) - 1) * 2.5 + (isTv(type) ? 2 : 0) + (P.evMatches || 0) * 0.9;
-    const tp = typeof travelPlan === 'function' ? travelPlan(ev) : null;
-    if (tp && tp.km && !tp.sameTrip) cost += Math.min(5, tp.km / 900);
-    P.fresh = +clamp(P.fresh - cost * eq('tire'), 0, 100).toFixed(1);
     P.playedWk = wk;
-    if (R.chance(injuryRisk() * (1 + (P.evMatches || 0) * 0.1)) && !(P.inj && wk < P.inj.hurt)) injure();
     // Turnier-Ergebnis im Feed
     const mine = S.history.find(x => x.season === S.season && x.name === T.name);
     if (mine && type !== 'pl' && EV[type]) {
       const out = R.pick(MEDIA_OUTLETS);
-      if (mine.res === 'Sieger' && P.injWk && wk - P.injWk <= 12) P.cbTitle = true;
       if (mine.res === 'Sieger') feedPost({ k: 'media', a: out, text: `${U().name} gewinnt ${T.name}! ${EV[type].major ? 'Ein Major-Titel – der größte Moment der Karriere?' : 'Starke Woche auf der Tour.'}`, boost: EV[type].major ? 5 : 2 });
       else if (mine.res === 'Finalist' && isTv(type)) feedPost({ k: 'media', a: out, text: `Finale verloren, aber Herzen gewonnen: ${U().name} wird Zweiter bei ${T.name}.`, boost: 1.5 });
       else if (EV[type].major) feedPost({ k: 'media', a: out, text: `${T.name}: Für ${U().name} ist in der Runde „${mine.res}“ Schluss.` });
@@ -304,7 +258,6 @@ function proWeek(T, ev, userIn) {
   let steps = 0;
   while (P.lastWk < wk && steps < 12) {
     const w = P.lastWk; steps++;
-    if (P.playedWk !== w) P.fresh = +clamp(P.fresh + 15 * eq('rec'), 0, 100).toFixed(1);
     const c = coachOf();
     if (c) {
       if (S.money < c.fee) { P.coach = null; addNews(`${c.n} hat dich verlassen – du konntest ihn nicht mehr bezahlen.`, 'bad'); }
@@ -313,41 +266,16 @@ function proWeek(T, ev, userIn) {
     const target = P.crisis ? -6 : 0;
     P.form = clampForm(P.form + (target - P.form) * 0.1);
     if (P.crisis && w + 1 >= P.crisis.until) endCrisis('Die Formkrise ist vorbei – es geht wieder bergauf.');
-    if (!P.crisis && P.form < -2 && P.fresh < 40 && (P.crisisEnd == null || w - P.crisisEnd >= 10) && R.chance(0.05 * eq('mental'))) startCrisis('Müde, verunsichert, die Doppel wollen nicht.');
+    if (!P.crisis && P.form < -4 && (P.crisisEnd == null || w - P.crisisEnd >= 10) && R.chance(0.05 * eq('mental'))) startCrisis('Verunsichert – die Doppel wollen nicht.');
     P.lastWk++;
   }
   if (P.lastWk < wk) P.lastWk = wk;
-  if (P.inj && wk >= P.inj.hurt) { addNews(`${P.inj.n} ist ausgeheilt.`, 'good'); P.inj = null; }
-  else if (P.inj && wk === P.inj.until && P.inj.sev > 1) { addNews(`Comeback: Nach ${P.inj.n} bist du wieder spielberechtigt.`, 'good'); feedPost({ k: 'me', text: 'Ich bin zurück! Danke für all eure Nachrichten.' }); }
   if (P.camp) campCheck();
   visionCheck();
 }
 
-/* ---------------- Turnierplanung (Pausen) ---------------- */
-function restKey(ev) { return S.season + ':' + S.calendar.indexOf(ev); }
-function proRest(ev) { const P = S && S.pro; return !!(P && ev && P.rest[restKey(ev)]); }
-function toggleRest(idx) {
-  const P = pro(), ev = S.calendar[idx]; if (!ev) return;
-  const k = restKey(ev);
-  if (P.rest[k]) delete P.rest[k]; else P.rest[k] = 1;
-  for (const key of Object.keys(P.rest)) if (+key.split(':')[0] < S.season) delete P.rest[key];
-  save(); renderHub();
-}
-function planRows() {
-  const P = pro(), rows = [], cw = wkNow();
-  let fresh = P.fresh, prevWk = cw, prevPlayed = P.playedWk === cw, n = 0;
-  for (let i = S.evIdx; i < S.calendar.length && n < 12; i++) {
-    const ev = S.calendar[i], el = eligibility(ev);
-    if (el === 'no' && !proOut(ev)) continue;
-    const wk = weekNo(ev.kw);
-    if (wk > prevWk) { fresh = Math.min(100, fresh + 15 * eq('rec') * Math.max(0, wk - prevWk - (prevPlayed ? 1 : 0))); prevPlayed = false; }
-    const out = proOut(ev), rest = proRest(ev), play = !out && !rest;
-    if (play) { fresh = Math.max(0, fresh - (7 + Math.max(0, (ev.days || 1) - 1) * 2.5 + (isTv(ev.type) ? 2 : 0)) * eq('tire')); prevPlayed = true; }
-    rows.push({ ev, i, wk, out, rest, play, fresh: Math.round(fresh), el });
-    prevWk = wk; n++;
-  }
-  return rows;
-}
+// Geplante Pausen gibt es nicht mehr (sie gehörten zur Frische)
+function proRest() { return false; }
 
 /* ---------------- Pressekonferenz ---------------- */
 const PRESS_Q = {
@@ -357,7 +285,6 @@ const PRESS_Q = {
   under: { q: 'Kaum jemand hat dich auf dem Zettel. Was ist drin?', c: 'Unterschätzt mich ruhig. Umso schöner wird es.', h: 'Ich will mein bestes Darts zeigen – dann schauen wir.', p: 'Die Buchmacher werden sich noch wundern.' },
   formHi: { q: 'Du bist in Topform. Wie hältst du das Niveau?', c: 'Indem ich genau so weitermache. Ich fühl mich unschlagbar.', h: 'Viel Training, viel Ruhe – und ein bisschen Glück.', p: 'Das ist kein Hoch. Das ist mein neues Normal.' },
   formLo: { q: 'Die Ergebnisse zuletzt waren schwach. Was ist los?', c: 'Eine Delle. Diese Woche drehe ich das.', h: 'Ich bin selbst nicht zufrieden und arbeite hart daran.', p: 'Schwach? Schaut euch erst mal die anderen an.' },
-  comeback: { q: 'Du kommst gerade von einer Verletzung zurück. Bist du bei 100 %?', c: 'Mehr als das. Ich war nie hungriger.', h: 'Fast. Ich bin einfach froh, wieder dabei zu sein.', p: 'Für die meisten hier reichen auch 80 %.' },
   rival: { q: '{rival} ist auch im Feld. Freust du dich auf ein Wiedersehen?', c: 'Wenn wir uns treffen, weiß er, was ihn erwartet.', h: 'Großer Spieler, großer Respekt. Das wären tolle Matches.', p: 'Ich hoffe, er kommt so weit. Ich warte auf ihn.' },
   vision: { q: 'Du hast als Ziel „{vision}“ ausgegeben. Bleibt es dabei?', c: 'Absolut. Und dieses Turnier ist der nächste Schritt.', h: 'Das ist ein langer Weg. Heute zählt nur das erste Match.', p: 'Vielleicht war das Ziel sogar zu klein.' },
   money: { q: 'Es geht um {prize} für den Sieger. Denkst du daran?', c: 'Ich denke an den Pokal. Das Geld kommt dann von selbst.', h: 'Das Geld ist schön, aber die Ehre zählt mehr.', p: 'Das Konto ist schon eingeplant.' },
@@ -368,7 +295,6 @@ function pressQuestions(T) {
   const prevW = ((S.honours || {})[T.type] || [])[0];
   if (prevW && prevW.w === 0) qs.push('defend');
   else if (!S.history.some(h => h.name === T.name || (h.type === T.type && EV[T.type].major))) qs.push('debut');
-  if (P.inj && P.inj.sev > 1 && wkNow() < P.inj.hurt) qs.push('comeback');
   if (P.crisis) qs.push('crisis'); else if (P.form >= 5) qs.push('formHi'); else if (P.form <= -4) qs.push('formLo');
   const rk = oom(U()) > 0 ? rankOf(0) : 999;
   qs.push(rk <= 8 ? 'fav' : 'under');
@@ -413,7 +339,7 @@ function answerPress(tone) {
   const k = A.keys[A.i], c = coachOf(), m = eq('press') * (c && c.press ? c.press : 1);
   S.motive = S.motive || {};
   if (tone === 'c') { formAdd(0.5 * m); popAdd(0.7); S.motive.next = { f: 1.01 }; A.fx.push('c'); }
-  else if (tone === 'h') { formAdd(0.25 * m); popAdd(0.35); S.sponsorMood = (S.sponsorMood || 0) + 1; P.fresh = clamp(P.fresh + 2, 0, 100); A.fx.push('h'); }
+  else if (tone === 'h') { formAdd(0.25 * m); popAdd(0.35); S.sponsorMood = (S.sponsorMood || 0) + 1; A.fx.push('h'); }
   else {
     formAdd(0.35 * m); popAdd(1.8); S.sponsorMood = (S.sponsorMood || 0) - 1; S.motive.next = { f: 1.02 }; A.fx.push('p');
     if (k === 'rival' && A.rival != null) {
@@ -601,7 +527,6 @@ function proSeasonEnd(summary) {
     addNews(`Vision verfehlt: „${v.t}“. Zeit für ein neues Ziel.`, 'bad');
     summary.vision = { t: v.t, ok: false };
   }
-  P.fresh = clamp(P.fresh + 35, 0, 100); // Winterpause
   if (U().age >= 38 && !S.ended) addNews(`Mit ${U().age} Jahren: Wann ist der richtige Moment für den Abschied? (Mehr → Karriereende)`, 'info');
 }
 
@@ -685,15 +610,11 @@ function formGaugeHTML(f) {
 function proStripHTML() {
   const P = pro(); if (!P || S.ended) return '';
   const warn = [];
-  if (P.inj && wkNow() < P.inj.until) warn.push(`<div class="pwarn bad">${ic('close', 14)}<span><b>Verletzt: ${esc(P.inj.n)}</b>noch ${P.inj.until - wkNow()} Wo. Pause · Turniere laufen ohne dich</span></div>`);
-  else if (P.inj) warn.push(`<div class="pwarn">${ic('close', 14)}<span><b>Angeschlagen: ${esc(P.inj.n)}</b>Gegner etwas stärker, noch ${Math.max(1, P.inj.hurt - wkNow())} Wo.</span></div>`);
   if (P.crisis) warn.push(`<div class="pwarn bad">${ic('down', 14)}<span><b>Formkrise</b>${esc(P.crisis.why)} Siege, Training und ein Trainingslager helfen.</span></div>`);
   if (P.camp) warn.push(`<div class="pwarn good">${ic('train', 14)}<span><b>Trainingslager ${P.camp.done}/${P.camp.need}</b>noch ${Math.max(0, Math.ceil((P.camp.until - Date.now()) / 86400000))} Tage · jede Einheit in der App zählt</span></div>`);
-  const ev = currentEvent(), risk = injuryRisk();
-  if (!P.inj && ev && P.fresh < 45 && !seasonOver()) warn.push(`<div class="pwarn">${ic('plane', 14)}<span><b>Frische ${Math.round(P.fresh)} %</b>Verletzungsrisiko pro Turnier ca. ${Math.round(risk * 100)} % – eine Pause würde helfen.</span></div>`);
   return `<button class="prostrip" onclick="TAB='pro';renderHub()">
       <div><span class="kicker">Form</span><b class="${P.form >= 2.5 ? 'green' : P.form <= -2.5 || P.crisis ? 'redt' : ''}">${formLabel()}</b></div>
-      <div><span class="kicker">Frische</span><b>${Math.round(P.fresh)} %</b><i class="fbar"><em style="width:${P.fresh}%"></em></i></div>
+      <div><span class="kicker">Vorteil</span><b>${(() => { const d = (1 - proEdge()) * 100; return Math.abs(d) < 0.3 ? '±0 %' : (d > 0 ? '+' : '−') + f1(Math.abs(d)).replace('.', ',') + ' %'; })()}</b></div>
       <div><span class="kicker">Coach</span><b>${coachOf() ? esc(coachOf().n.split(' ').slice(-1)[0]) : '–'}</b></div></button>${warn.join('')}`;
 }
 function hubPro() {
@@ -702,9 +623,9 @@ function hubPro() {
     <button class="btn primary block" onclick="renderHallOfFame()">Hall of Fame ansehen</button></div>${typeof brandRowHTML === 'function' ? '<div class="sec">Geschäfte</div>' + brandRowHTML() : ''}`;
   const c = coachOf(), tip = coachTip();
   let h = `<div class="bigstat"><div><span class="kicker">Karriere-Form</span><div class="huge">${P.form >= 0 ? '+' : '−'}${f1(Math.abs(P.form)).replace('.', ',')}</div><span class="mut small">${formLabel()}</span></div>
-    <div class="fstack"><div><span>Frische</span><b>${Math.round(P.fresh)} %</b><i class="fbar"><em style="width:${P.fresh}%"></em></i><small>${freshLabel(P.fresh)}</small></div></div></div>
+</div>
     ${formGaugeHTML(P.form)}
-    <p class="hint">${esc(edgeText())} Form steigt durch echtes Training in der App, Siege, Trainingslager und gute Auftritte vor der Presse. Frische sinkt mit jedem Turnier und kommt in Pausen zurück.</p>
+    <p class="hint">${esc(edgeText())} Form steigt durch echtes Training in der App, Siege, Trainingslager und gute Auftritte vor der Presse.</p>
     ${proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '')}
     ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}`;
   // Coach
@@ -717,12 +638,6 @@ function hubPro() {
   if (P.camp) { const cc = CAMPS.find(x => x.id === P.camp.id); h += `<div class="card"><b>${esc(cc.n)}</b><div class="pc-bar"><i style="width:${P.camp.done / P.camp.need * 100}%"></i></div><p class="hint">${P.camp.done} von ${P.camp.need} Einheiten · noch ${Math.max(0, Math.ceil((P.camp.until - Date.now()) / 86400000))} Tage. Trainiere in der App (Training-Tab) – jede Einheit wird beim nächsten Öffnen der Karriere gezählt, höchstens 4 pro Tag.</p><button class="btn sm" onclick="NAV='train';trainPid=APP.main;go('train')">Zum Training</button></div>`; }
   else h += `<div class="list wrapl">${CAMPS.map(x => `<div class="li"><div class="nmc"><b>${esc(x.n)}</b><small>${esc(x.d)}</small></div><button class="btn sm" onclick="bookCamp('${x.id}')">${money(x.p)}</button></div>`).join('')}</div>
     <p class="hint">Im Trainingslager zählen echte Trainingseinheiten in der App (Around the Clock, Bob's 27, Checkout-Leiter, Scoring, Doppel). Einheiten, die das Ziel deines Niveaus schaffen, zählen fast doppelt. Höchstens 4 Einheiten pro Tag werden gewertet.</p>`;
-  // Turnierplanung
-  const rows = planRows();
-  h += `<div class="sec">Turnierplanung<span>Frische-Prognose</span></div><div class="list">${rows.length ? rows.map(r => `<div class="li ${r.i === S.evIdx ? 'cur' : ''}"><div class="kw">KW<b>${r.ev.kw}</b></div>${emblem(r.ev.type, 28, r.ev)}
-      <div class="nmc"><b>${esc(r.ev.name)}</b><small>${r.out ? 'verletzt' : r.rest ? 'Pause geplant' : r.el === 'qual' ? 'Qualifikation' : 'du spielst'} · danach ca. ${r.fresh} %</small><i class="fbar sm"><em style="width:${r.fresh}%;${r.fresh < 35 ? 'background:var(--accent)' : ''}"></em></i></div>
-      ${r.out ? '<span class="tag">Verletzt</span>' : `<button class="chip ${r.rest ? 'on' : ''}" onclick="toggleRest(${r.i})">${r.rest ? 'Pause' : 'Spielen'}</button>`}</div>`).join('') : '<div class="li mut small">Keine Turniere mehr, für die du qualifiziert bist.</div>'}</div>
-    <p class="hint">Geplante Pausen überspringt „Zum nächsten Turnier“ automatisch. In jeder Woche ohne Turnier erholst du dich.</p>`;
   // Ausrüstung
   h += `<div class="sec">Ausrüstung</div>${Object.entries(EQUIP).map(([cat, C]) => {
     const cur = equipOf(cat); P.owned = P.owned || {};
@@ -773,5 +688,4 @@ if (typeof ACHIEVEMENTS !== 'undefined') ACHIEVEMENTS.push(
   { id: 'pro_top', t: 'Topform', d: 'Erreiche Karriere-Form +6', c: s => !!(s.pro && s.pro.form >= 6) },
   { id: 'pro_vision', t: 'Visionär', d: 'Erfülle eine Karriere-Vision', c: s => !!(s.pro && s.pro.visionDone.length) },
   { id: 'pro_press', t: 'Medienprofi', d: 'Gib 10 Pressekonferenzen', c: s => !!(s.pro && s.pro.pressN >= 10) },
-  { id: 'pro_comeback', t: 'Comeback', d: 'Gewinne einen Titel nach einer Verletzungspause', c: s => !!(s.pro && s.pro.cbTitle) },
 );

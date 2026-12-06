@@ -150,7 +150,7 @@ function talentHistHTML(p) {
 /* ---------------- Rituale vor dem Match ---------------- */
 const RITUALS = {
   none: { t: 'Keins', d: 'Einfach rauf auf die Bühne.' },
-  warm: { t: 'Einwerfen', d: 'Zehn Minuten am Practice-Board – du startest warm. Gegner etwa 1 % schwächer, kostet ein wenig Frische.' },
+  warm: { t: 'Einwerfen', d: 'Zehn Minuten am Practice-Board – du startest warm. Gegner etwa 1 % schwächer.' },
   song: { t: 'Walk-on feiern', d: 'Mit dem Publikum einlaufen, abklatschen, Arme hoch. Bei Heimspielen oder als Publikumsliebling verliert der Gegner Nerven; auf großen Bühnen gibt es Popularität.' },
   focus: { t: 'Fokus-Routine', d: 'Kopfhörer, Atemübung, Tunnelblick. Je größer der Druck im Match, desto stärker wackeln die Nerven des Gegners.' },
 };
@@ -182,7 +182,6 @@ function ritualApply(players, ctx) {
   const e = EV[ctx.type] || {}, big = e.major || (typeof isTv === 'function' && isTv(ctx.type));
   if (k === 'warm') {
     bot.avg = +(bot.avg * (1 - 0.01 * hab)).toFixed(1);
-    const Pr = typeof pro === 'function' ? pro() : null; if (Pr && !S.ended) Pr.fresh = +clamp(Pr.fresh - 1, 0, 100).toFixed(1);
   }
   if (k === 'song') {
     const venue = CITY[ctx.venue], home = venue && venue[2] === U().country;

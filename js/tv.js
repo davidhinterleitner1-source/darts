@@ -369,7 +369,6 @@ function paperColumn() {
   const P_ = S.pro || {}, u = U(), rk = oom(u) > 0 ? rankOf(0) : null;
   const c = [];
   if (P_.crisis) c.push(`Was ist los mit ${sur(u.name)}? Die Doppel sitzen nicht, die Körpersprache stimmt nicht. Eine Krise, die nur auf dem Board endet.`);
-  if (P_.inj) c.push(`Die Verletzung bremst ${sur(u.name)} aus. Die Frage ist nicht ob, sondern wie stark das Comeback wird.`);
   if ((P_.form || 0) >= 4) c.push(`${sur(u.name)} ist in der Form seines Lebens. Wer soll diesen Spieler gerade stoppen?`);
   if (rk && rk <= 16) c.push(`Längst kein Außenseiter mehr: ${sur(u.name)} gehört zur Weltspitze. Jetzt zählen nur noch die großen Titel.`);
   if (rk && rk > 64) c.push(`Der Weg nach oben ist lang. ${sur(u.name)} muss auf der Tour Punkte sammeln – jede Woche zählt.`);

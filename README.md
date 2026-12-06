@@ -61,15 +61,15 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Statistik zum eigenen Spiel**: Trefferbild auf der Scheibe, Fortschritt nach Woche/Monat, Training gegen Match und eine Schwächen-Analyse mit passenden Übungen
 - **Bedienung**: heller/dunkler Modus (oder wie das Handy), drei Schriftgrößen, Vibration bei Treffern, Caller auf Englisch oder Deutsch mit Stimmwahl, Tempo und Tonhöhe, eigene Ansagen aufnehmen, vier Soundpakete, Einführung beim ersten Start
 - **Profi-Leben in der Karriere** (Reiter „Profi“):
-  - Karriere-Form und Frische: echtes Training in der App hebt die Form, Turniere kosten Kraft, Pausen bringen sie zurück
+  - Karriere-Form: echtes Training in der App hebt die Form
   - Coach (drei Stufen) mit Trainingstipps aus deiner Schwächen-Analyse, Trainingslager mit echten Trainingseinheiten
-  - Verletzungen mit Zwangspausen, Formkrisen, Turnierplanung mit Frische-Prognose
+  - Formkrisen
   - Ausrüstung mit kleinen Effekten, Pressekonferenzen vor TV-Turnieren, Social-Media-Feed mit eigenen Posts
   - TV-Feeling: Kommentator-Einblendungen (Finishes, Breaks, Matchdarts, Neun-Darter-Alarm), Publikum mit Jubel, Applaus und Raunen je nach Bühne und Heimvorteil, Ergebnisse von den anderen Boards
   - Wöchentliche Darts-Zeitung mit Schlagzeilen, Sensationen, Weltrangliste, Zahl der Woche und Vorschau
   - Rekordbuch mit Allzeit-Rekorden der Karriere-Welt, die du selbst brechen kannst
   - Karriere-Vision (mehrjährige Ziele) und Hall of Fame beim Karriereende
-  - **Eigene Marke**: Manager (verhandelt bessere Sponsorenverträge, bringt Showkämpfe, kassiert 8–20 % Provision), Showkämpfe (Gage gegen Frische, auf Wunsch live am Board), Merch in drei Stufen, eigene Signature-Darts und eine eigene Akademie, die jedes Jahr Talente auf die Tour schickt
+  - **Eigene Marke**: Manager (verhandelt bessere Sponsorenverträge, bringt Showkämpfe, kassiert 8–20 % Provision), Showkämpfe (Gage, auf Wunsch live am Board), Merch in drei Stufen, eigene Signature-Darts und eine eigene Akademie, die jedes Jahr Talente auf die Tour schickt
 
 **Karriere (eigener Modus, 3 Speicherplätze)**
 - **Karriere-Wege**: ganz unten in der Kneipenliga mit Amateur Opens starten (Top 2 der Amateur-Rangliste oder ein Open-Sieg führen zur Q-School), klassisch über die Q-School oder direkt mit Tour Card
@@ -130,7 +130,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/party.js` – Partyspiele (Killer, Shanghai, Halve-It, Bermuda)
 - `js/plan.js` – Täglicher Trainingsplan mit Serie
 - `js/insights.js` – Trefferbild, Fortschritt, Training gegen Match, Schwächen-Analyse
-- `js/pro.js` – Profi-Leben: Form, Frische, Coach, Trainingslager, Verletzungen, Ausrüstung, Presse, Feed, Vision, Hall of Fame
+- `js/pro.js` – Profi-Leben: Form, Coach, Trainingslager, Ausrüstung, Presse, Feed, Vision, Hall of Fame
 - `js/prefs.js` – Darstellung, Vibration, Caller-Stimme & eigene Ansagen, Soundpakete, Einführung
 - `js/cup.js` – Turnier mit Freunden (K.-o. oder Liga)
 - `js/tv.js` – TV-Feeling: Kommentator, Publikum, andere Boards, Darts-Kurier, Rekordbuch

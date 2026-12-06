@@ -134,10 +134,12 @@ try {
   const w = run(`(() => { const L = S.players.filter(p => !p.user && !p.retired);
     const withHist = L.filter(p => (p.hist || []).length).length; rankHistoryHTML(U()); for (const p of L.slice(0, 40)) rankHistoryHTML(p);
     const nom = S.awards[0] && S.awards[0].nom; if (!nom) throw new Error('Keine Gala-Nominierten');
-    const tired = L.filter(p => fatOf(p) > 0).length; for (const p of L.slice(0, 40)) { const f = fatFactor(p); if (!(f > 0.85 && f <= 1)) throw new Error('fatFactor ' + f); freshOfBot(p); }
+    for (const p of L.slice(0, 40)) if (fatFactor(p) !== 1) throw new Error('Gegner werden noch müde');
+    if (typeof proOut === 'function' && S.calendar.some(e => proOut(e))) throw new Error('Verletzungspause aktiv');
+    if (pro().fresh !== 100 || pro().inj) throw new Error('Frische/Verletzung noch aktiv');
     const hof = (S.hof || []).length; hallOfFameHTML();
     const C = chalWeek(); chalHTML(); if (!C || !C.list.length) throw new Error('Keine Herausforderungen');
-    return withHist + ' Spieler mit Verlauf, ' + Object.keys(nom).length + ' Gala-Kategorien, ' + tired + ' müde, ' + hof + ' in der Hall of Fame (' + S.players.filter(p => p.retired && !p.user).length + ' zurückgetreten, ' + S.players.filter(p => p.retired && hofWorthy(p)).length + ' würdig), ' + C.list.length + ' Herausforderungen'; })()`);
+    return withHist + ' Spieler mit Verlauf, ' + Object.keys(nom).length + ' Gala-Kategorien, ' + hof + ' in der Hall of Fame (' + S.players.filter(p => p.retired && !p.user).length + ' zurückgetreten, ' + S.players.filter(p => p.retired && hofWorthy(p)).length + ' würdig), ' + C.list.length + ' Herausforderungen'; })()`);
   console.log('Welt: ' + w);
 } catch (e) { errors.push('Welt: ' + e.message); }
 

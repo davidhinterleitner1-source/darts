@@ -560,12 +560,10 @@ function nextEventCard() {
       <div class="venue">${ev.city ? esc(ev.city) + ' · ' : ''}${fmtRange(ev)}</div></div></div>
     <div class="facts3"><div><b>${n}</b><span>${isW ? 'Nationen' : 'Spieler'}</span></div><div><b>${first}</b><span>${first === fin ? 'Format' : 'Finale ' + fin}</span></div><div><b>${prize[0]}</b><span>${prize[1]}</span></div></div>
     ${travel}
-    ${el !== 'no' && typeof freshNoteHTML === 'function' ? freshNoteHTML(false) : ''}
     ${action}</div>`;
 }
 function notEligibleText(ev) {
   if (typeof pathNotEligible === 'function') { const t = pathNotEligible(ev); if (t) return t; }
-  if (typeof proOut === 'function' && proOut(ev)) return proOutText();
   const t = ev.type;
   if (t === 'qs') return 'Du hast bereits eine Tour Card.';
   if (t === 'ct') return 'Die Challenge Tour ist nur für Spieler ohne Tour Card.';
@@ -874,7 +872,7 @@ function showProfile(id) {
       <div><b>${p.s180 || 0}</b><span>180er ${seasonYear()}</span></div><div><b>${p.s180c || 0}</b><span>180er gesamt</span></div>
       <div><b>${p.hiCo || '–'}</b><span>High Finish</span></div><div><b>${p.nineC || 0}</b><span>Neun-Darter</span></div></div>
     ${typeof attrsHTML === 'function' ? attrsHTML(p) : ''}
-    ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${typeof freshOfBot === 'function' && !p.retired ? ' · Frische ' + freshOfBot(p) + ' %' : ''}${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
+    ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
     ${typeof rankHistoryHTML === 'function' ? rankHistoryHTML(p) : ''}
@@ -1120,7 +1118,7 @@ function renderTour() {
     const fmt = userRoundFmt(T, T.round);
     top = `<div class="hero t-${tierCls(T.type)}"><div class="hero-top"><span class="tag">${roundName(T.rounds, T.round)}</span><span>${(T.ucfg && T.ucfg.start) || 501} · ${fmtText(fmt)}${fmt.sets ? ' · Set = FT 3 Legs' : ''}</span></div>
       ${vsCard(0, opp, T)}
-      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML() : ''}${typeof freshNoteHTML === 'function' ? freshNoteHTML(false) : ''}</div>`;
+      <button class="btn primary block lg" onclick="startTourMatch()">Zum Match</button>${typeof simButtonsHTML === 'function' ? simButtonsHTML() : ''}</div>`;
   } else if (T.userOut || !T.userIn) {
     top = `<div class="card"><b>${T.userIn ? (T.userGroupOut ? 'In der Gruppenphase ausgeschieden.' : 'Ausgeschieden – ' + roundName(T.rounds, T.elim[0])) : 'Du nimmst nicht teil.'}</b>
       <button class="btn primary block" style="margin-top:12px" onclick="finishRest()">Turnier zu Ende simulieren</button></div>`;

@@ -1,7 +1,7 @@
 /* ============================================================
    DARTS – Der Profi als eigene Marke
    Manager (verhandelt, kassiert Prozente) · Showkämpfe (Geld
-   gegen Frische) · Merch & Signature-Darts · eigene Akademie
+   gegen Gage) · Merch & Signature-Darts · eigene Akademie
    ============================================================ */
 
 function brand() {
@@ -61,7 +61,7 @@ function makeShow() {
 }
 function showHTML(s) {
   const o = s.opp != null ? P(s.opp) : null;
-  return `<div class="li show-li"><div class="nmc"><b>${esc(s.n)}</b><small>Gage ${money(s.fee)} · Frische −${s.cost} %${o ? ' · Gegner: ' + esc(o.name) : ''} · Antwort bis KW ${s.until % 53 || 53}</small>
+  return `<div class="li show-li"><div class="nmc"><b>${esc(s.n)}</b><small>Gage ${money(s.fee)}${o ? ' · Gegner: ' + esc(o.name) : ''} · Antwort bis KW ${s.until % 53 || 53}</small>
     <div class="row" style="margin-top:8px"><button class="btn sm primary" onclick="showDo(${s.id},false)">Auftreten</button>${o ? `<button class="btn sm" onclick="showDo(${s.id},true)">Live spielen</button>` : ''}<button class="btn sm ghost" onclick="showDecline(${s.id})">Absagen</button></div></div></div>`;
 }
 function showDecline(id) { const B = brand(); B.shows = B.shows.filter(s => s.id !== id); save(); renderHub(); }
@@ -70,7 +70,6 @@ function showPay(s, bonus, won) {
   const amt = s.fee + (bonus || 0);
   book(`Showkampf ${s.n}`, amt);
   B.ys.show += amt; B.showN = (B.showN || 0) + 1;
-  if (Pr) Pr.fresh = +clamp(Pr.fresh - s.cost, 0, 100).toFixed(1);
   if (typeof popAdd === 'function') popAdd(won ? 0.7 : 0.4);
   B.shows = B.shows.filter(x => x.id !== s.id);
   if (typeof feedPost === 'function' && R.chance(0.6)) feedPost({ k: 'fan', text: `Was für ein Abend bei der ${s.n}! ${U().name} hat sich Zeit für jedes Foto genommen.`, boost: 0.5 });
@@ -79,7 +78,7 @@ function showDo(id, live) {
   const B = brand(), s = B.shows.find(x => x.id === id); if (!s) return;
   if (!live) {
     showPay(s, 0, false);
-    toast(`${esc(s.n)}: +${money(s.fee)}, Frische −${s.cost} %`);
+    toast(`${esc(s.n)}: +${money(s.fee)}`);
     save(); return renderHub();
   }
   const o = P(s.opp), u = U();
@@ -214,7 +213,7 @@ function brandWeek(T, ev, userIn) {
   // Showkampf-Anfragen
   if (!S.ended && popOf() >= 8 && B.shows.length < 2 && R.chance(0.16 * brandReach() * (0.5 + popOf() / 100))) {
     B.shows.push(makeShow());
-    if (mgrOf()) addMail({ type: 'info', from: mgrOf().n, subject: 'Anfrage für einen Showkampf', body: `Hallo ${U().name.split(' ')[0]},\n\nich habe eine Anfrage für dich: ${B.shows[B.shows.length - 1].n}, Gage ${money(B.shows[B.shows.length - 1].fee)}. Denk an deine Frische – du findest alles unter Profi → Eigene Marke.\n\n${mgrOf().n}` });
+    if (mgrOf()) addMail({ type: 'info', from: mgrOf().n, subject: 'Anfrage für einen Showkampf', body: `Hallo ${U().name.split(' ')[0]},\n\nich habe eine Anfrage für dich: ${B.shows[B.shows.length - 1].n}, Gage ${money(B.shows[B.shows.length - 1].fee)}. Du findest alles unter Profi → Eigene Marke.\n\n${mgrOf().n}` });
   }
 }
 function brandFlush() {
@@ -248,7 +247,7 @@ function hubBrand() {
   const B = brand(), m = mgrOf(), pop = popOf(), Pr = typeof pro === 'function' ? pro() : null;
   const y = B.ys, tot = y.show + y.merch + y.sig + y.acad + B.acc.merch + B.acc.sig + B.acc.acad;
   let h = `<div class="pagehead" style="padding:0;margin-bottom:8px"><button class="iconbtn" onclick="TAB='pro';renderHub()">${ic('back')}</button><div class="t"><span class="kicker">Profi</span><h1>Eigene Marke</h1></div></div>
-    <div class="statline"><div><b>${Math.round(pop)}</b><span>Popularität</span></div><div><b>${shortMoney(tot)}</b><span>Marke ${seasonYear()}</span></div><div><b>${Pr && !S.ended ? Math.round(Pr.fresh) + ' %' : '–'}</b><span>Frische</span></div></div>`;
+    <div class="statline"><div><b>${Math.round(pop)}</b><span>Popularität</span></div><div><b>${shortMoney(tot)}</b><span>Marke ${seasonYear()}</span></div><div><b>${B.shows.length}</b><span>Anfragen</span></div></div>`;
   // Manager
   h += `<div class="sec">Manager</div>`;
   h += m ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(m.n)},30%,30%)">${esc(initials(m.n))}</div><div><b>${esc(m.n)}</b><small>${esc(m.role)} · ${Math.round(m.cut * 100)} % Provision · seit ${B.mgr.since}</small></div><button class="btn sm" onclick="fireMgr()">Trennen</button></div>
@@ -258,7 +257,7 @@ function hubBrand() {
   // Showkämpfe
   h += `<div class="sec">Showkämpfe<span>${B.showN || 0} bestritten</span></div>`;
   h += S.ended ? '<p class="hint">Nach dem Karriereende gibt es keine Showkämpfe mehr.</p>'
-    : B.shows.length ? `<div class="list wrapl">${B.shows.map(showHTML).join('')}</div><p class="hint">„Auftreten“ bringt die Gage sofort. „Live spielen“: du spielst den Showkampf am Board – ein Sieg bringt 50 % extra. Beides kostet Frische.</p>`
+    : B.shows.length ? `<div class="list wrapl">${B.shows.map(showHTML).join('')}</div><p class="hint">„Auftreten“ bringt die Gage sofort. „Live spielen“: du spielst den Showkampf am Board – ein Sieg bringt 50 % extra.</p>`
     : `<p class="hint">Gerade keine Anfragen. Je bekannter du bist${m ? '' : ' und mit Manager'}, desto öfter wirst du für Galas und Events gebucht.</p>`;
   // Merch
   const nx = MERCH[B.merch];

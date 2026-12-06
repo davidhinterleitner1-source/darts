@@ -133,35 +133,12 @@ function galaOpen() {
 function galaNext() { if (!GALA) return; if (GALA.i + 1 < GALA.cats.length) { GALA.i++; GALA.open = false; galaRender(); } else galaSkip(); }
 function galaSkip() { const s = GALA && GALA.sum; GALA = null; if (s && typeof showSeasonReview === 'function') showSeasonReview(s); }
 
-/* ---------------- 4. Gegner planen und werden müde ---------------- */
-// Müdigkeit 0–100, baut sich pro Woche ohne Turnier um 12 ab (beim Lesen berechnet)
-function fatOf(p) { if (!p || !p.fat) return 0; return Math.max(0, p.fat - 12 * Math.max(0, nowWeek() - (p.fatWk || 0))); }
-function fatAdd(p, ev, type) {
-  if (!p || p.user) return;
-  const cost = 6 + Math.max(0, (ev.days || 1) - 1) * 2.5 + (isTv(type) ? 2 : 0);
-  p.fat = Math.round(Math.min(100, fatOf(p) + cost)); p.fatWk = weekNo(ev.kw);
-}
-// Wirkung: ab 45 Müdigkeit bis zu 3 % schwächer
-function fatFactor(p) { return 1 - Math.max(0, fatOf(p) - 45) / 55 * 0.03; }
-// Lässt ein Spieler ein kleines Turnier aus? Gleiches Ergebnis bei jedem Aufruf (Hash statt Zufall)
-function botRests(p, ev, idx) {
-  if (!p || p.user || !['pc', 'et'].includes(ev.type)) return false;
-  const base = idx < 8 ? 1 : idx < 32 ? 0.55 : idx < 64 ? 0.2 : 0;
-  if (!base) return false;
-  const prob = base * (0.06 + Math.max(0, fatOf(p) - 25) / 75 * 0.5);
-  let h = 2166136261; for (const c of `${p.id}:${S.season}:${S.calendar.indexOf(ev)}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return ((h >>> 0) % 1000) / 1000 < prob;
-}
-function restFilter(list, ev) { return list.filter((p, i) => !botRests(p, ev, i)); }
-// Meldung, wenn Top-Spieler fehlen
-function restNews(T, all) {
-  if (!['pc', 'et'].includes(T.type)) return;
-  const miss = ranking().filter(p => p.card && !p.user).slice(0, 8).filter(p => !all.has(p.id));
-  if (!miss.length) return;
-  const nm = miss.slice(0, 2).map(p => p.name).join(' und ');
-  addNews(`${T.name}: ${nm}${miss.length > 2 ? ` und ${miss.length - 2} weitere Top-Spieler` : ''} ${miss.length > 1 ? 'lassen' : 'lässt'} das Turnier aus, um Kraft zu tanken.`, 'info');
-}
-function freshOfBot(p) { return Math.round(100 - fatOf(p)); }
+/* ---------------- 4. (entfernt) Müdigkeit der Gegner ----------------
+   Frische gibt es nicht mehr: Gegner werden nicht müde und lassen keine Turniere aus. */
+function fatAdd() { }
+function fatFactor() { return 1; }
+function restFilter(list) { return list; }
+function restNews() { }
 
 /* ---------------- 5. Hall of Fame der Gegner ---------------- */
 function hofWorthy(p) { return (p.majors || 0) >= 2 || (p.titles || 0) >= 12 || (p.wc || 0) >= 1; }
