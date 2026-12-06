@@ -98,6 +98,25 @@ try {
   console.log(`Logos: ${r.n} Turniere, ${r.uniq} verschiedene Logos`);
 } catch (e) { errors.push('Logos: ' + e.message); }
 
+// ---------- Pressekonferenz: viele verschiedene Fragen, alle Platzhalter gefüllt ----------
+try {
+  const r = run(`(() => {
+    const seen = new Set(), bad = [];
+    const tv = S.calendar.map((e, i) => [e, i]).filter(([e]) => isTv(e.type) && e.type !== 'wcup');
+    for (let n = 0; n < 60; n++) {
+      const [ev, i] = tv[n % tv.length];
+      const T = { type: ev.type, name: ev.name, evIdx: i, field: ranking().slice(0, 32).map(p => p.id) };
+      const Q = pressQuestions(T), A = { T: { name: T.name, type: T.type }, keys: Q.keys, rival: Q.rival, top: Q.top };
+      if (new Set(Q.keys).size !== Q.keys.length || Q.keys.length !== 3) bad.push('Doppelt/zu wenig: ' + Q.keys);
+      for (const id of Q.keys) { seen.add(id); const q = pressQ(id); for (const t of [q.q, q.c, q.h, q.p]) { const f = pressFill(t, A); if (/[{][a-zA-Z]+[}]|undefined|NaN/.test(f)) bad.push(id + ': ' + f); } }
+    }
+    return { n: seen.size, bad: bad.slice(0, 3) };
+  })()`);
+  check(r.bad.length === 0, 'Pressekonferenz: ' + r.bad.join(' | '));
+  check(r.n >= 60, 'Pressekonferenz zu wenig Abwechslung: ' + r.n);
+  console.log('Pressekonferenz: ' + r.n + ' verschiedene Fragen in 60 Konferenzen');
+} catch (e) { errors.push('Presse: ' + e.message); }
+
 // ---------- Studio-Caller: jede feste Ansage hat einen Clip ----------
 try {
   const miss = run(`['Game on!', 'No score', 'One hundred and eighty!', 'Game shot, and the leg!', 'Game shot, and the set!', 'Game shot, and the match!', 'Game shot!',

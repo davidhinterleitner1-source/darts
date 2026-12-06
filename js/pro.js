@@ -278,33 +278,274 @@ function proWeek(T, ev, userIn) {
 function proRest() { return false; }
 
 /* ---------------- Pressekonferenz ---------------- */
-const PRESS_Q = {
-  defend: { q: 'Du gehst als Titelverteidiger an den Start. Wie groß ist der Druck?', c: 'Druck? Ich bin hier, um den Pokal zu behalten.', h: 'Jedes Jahr fängt bei null an. Ich nehme Runde für Runde.', p: 'Die anderen sollten Druck haben – sie müssen mich schlagen.' },
-  debut: { q: 'Premiere für dich: {event}. Wie fühlst du dich?', c: 'Ich bin nicht hier, um nur dabei zu sein.', h: 'Ein Traum wird wahr. Ich will jede Sekunde genießen.', p: 'Neu bin ich nur hier. Am Board bin ich lange genug.' },
-  fav: { q: 'Als Nummer {rank} der Welt giltst du als Favorit. Zu Recht?', c: 'Ja. Wenn ich mein Spiel spiele, gewinne ich das hier.', h: 'Favorit bin ich auf dem Papier. Gewonnen wird am Board.', p: 'Ehrlich gesagt sehe ich keinen, der mich stoppen kann.' },
-  under: { q: 'Kaum jemand hat dich auf dem Zettel. Was ist drin?', c: 'Unterschätzt mich ruhig. Umso schöner wird es.', h: 'Ich will mein bestes Darts zeigen – dann schauen wir.', p: 'Die Buchmacher werden sich noch wundern.' },
-  formHi: { q: 'Du bist in Topform. Wie hältst du das Niveau?', c: 'Indem ich genau so weitermache. Ich fühl mich unschlagbar.', h: 'Viel Training, viel Ruhe – und ein bisschen Glück.', p: 'Das ist kein Hoch. Das ist mein neues Normal.' },
-  formLo: { q: 'Die Ergebnisse zuletzt waren schwach. Was ist los?', c: 'Eine Delle. Diese Woche drehe ich das.', h: 'Ich bin selbst nicht zufrieden und arbeite hart daran.', p: 'Schwach? Schaut euch erst mal die anderen an.' },
-  rival: { q: '{rival} ist auch im Feld. Freust du dich auf ein Wiedersehen?', c: 'Wenn wir uns treffen, weiß er, was ihn erwartet.', h: 'Großer Spieler, großer Respekt. Das wären tolle Matches.', p: 'Ich hoffe, er kommt so weit. Ich warte auf ihn.' },
-  vision: { q: 'Du hast als Ziel „{vision}“ ausgegeben. Bleibt es dabei?', c: 'Absolut. Und dieses Turnier ist der nächste Schritt.', h: 'Das ist ein langer Weg. Heute zählt nur das erste Match.', p: 'Vielleicht war das Ziel sogar zu klein.' },
-  money: { q: 'Es geht um {prize} für den Sieger. Denkst du daran?', c: 'Ich denke an den Pokal. Das Geld kommt dann von selbst.', h: 'Das Geld ist schön, aber die Ehre zählt mehr.', p: 'Das Konto ist schon eingeplant.' },
-  crisis: { q: 'Man spricht von einer Formkrise. Wie kommst du da raus?', c: 'Krise? Ich brauche nur ein gutes Match.', h: 'Mit Geduld. Ich arbeite an den Kleinigkeiten.', p: 'Die Krise haben die Journalisten erfunden.' },
+// Jede Situation hat mehrere Fragen: [Frage, selbstbewusst, bescheiden, provokant]
+// Platzhalter: {me} {event} {rank} {rival} {vision} {prize} {last} {lastRes} {titles} {age} {coach} {sponsor} {streak} {loss} {top} {city} {country} {nick}
+const PRESS_POOL = {
+  // ----- Lage vor dem Turnier -----
+  defend: [
+    ['Du gehst als Titelverteidiger an den Start. Wie groß ist der Druck?', 'Druck? Ich bin hier, um den Pokal zu behalten.', 'Jedes Jahr fängt bei null an. Ich nehme Runde für Runde.', 'Die anderen sollten Druck haben – sie müssen mich schlagen.'],
+    ['Letztes Jahr hast du hier den Pokal hochgehalten. Steht er bei dir im Wohnzimmer?', 'Ja – und er bekommt dieses Jahr Gesellschaft.', 'Er steht im Regal. Ich schaue ihn manchmal an, wenn das Training zäh ist.', 'Er steht da, wo ihn alle sehen. Ich gebe ihn nicht wieder her.'],
+    ['Titelverteidiger gewinnen hier selten zweimal in Folge. Warum soll es bei dir anders sein?', 'Weil ich nicht wie die anderen bin.', 'Statistiken kann ich nicht ändern. Mein eigenes Spiel schon.', 'Dann schreibe ich eben die Statistik neu.'],
+  ],
+  debut: [
+    ['Premiere für dich: {event}. Wie fühlst du dich?', 'Ich bin nicht hier, um nur dabei zu sein.', 'Ein Traum wird wahr. Ich will jede Sekunde genießen.', 'Neu bin ich nur hier. Am Board bin ich lange genug.'],
+    ['Zum ersten Mal auf dieser Bühne. Hast du heute Nacht überhaupt geschlafen?', 'Wie ein Baby. Ich bin bereit.', 'Ehrlich? Nicht viel. Aber das gehört dazu.', 'Schlaflos sind morgen meine Gegner.'],
+    ['Was hast du gedacht, als du die Halle zum ersten Mal von innen gesehen hast?', 'Hier gehöre ich hin.', 'Gänsehaut. Ich habe kurz innegehalten und das aufgesaugt.', 'Ein bisschen kleiner, als es im Fernsehen aussieht.'],
+    ['Viele Debütanten zittern beim ersten Walk-on. Du auch?', 'Ich freue mich auf den Walk-on. Zittern sollen die anderen.', 'Bestimmt ein bisschen. Aber Nervosität heißt, dass es mir etwas bedeutet.', 'Ich habe schon vor drei Leuten in der Kneipe mehr Druck gespürt.'],
+  ],
+  fav: [
+    ['Als Nummer {rank} der Welt giltst du als Favorit. Zu Recht?', 'Ja. Wenn ich mein Spiel spiele, gewinne ich das hier.', 'Favorit bin ich auf dem Papier. Gewonnen wird am Board.', 'Ehrlich gesagt sehe ich keinen, der mich stoppen kann.'],
+    ['Die Buchmacher haben dich ganz vorne. Setzt du selbst auf dich?', 'Wenn ich dürfte – sofort.', 'Ich setze lieber auf mein Training.', 'Wer gegen mich setzt, verschenkt sein Geld.'],
+    ['Alle reden über dich. Nervt das manchmal?', 'Nein. Es zeigt, dass ich etwas richtig mache.', 'Ich versuche, das auszublenden und bei mir zu bleiben.', 'Lieber reden sie über mich als über die anderen.'],
+    ['Was wäre für dich eine Enttäuschung bei diesem Turnier?', 'Alles außer dem Titel.', 'Wenn ich nicht mein bestes Darts zeige.', 'Wenn der Pokal nicht in meinen Koffer passt.'],
+  ],
+  under: [
+    ['Kaum jemand hat dich auf dem Zettel. Was ist drin?', 'Unterschätzt mich ruhig. Umso schöner wird es.', 'Ich will mein bestes Darts zeigen – dann schauen wir.', 'Die Buchmacher werden sich noch wundern.'],
+    ['Du bist hier krasser Außenseiter. Ist das ein Vorteil?', 'Ein riesiger. Ich habe nichts zu verlieren.', 'Ich nehme die Rolle gern an und spiele frei auf.', 'Außenseiter? Ich bin nur noch nicht entdeckt worden.'],
+    ['Welche Runde wäre für dich schon ein Erfolg?', 'Das Finale. Mindestens.', 'Jede gewonnene Runde ist ein Geschenk.', 'Erfolg ist für mich nur der Pokal. Alles andere ist Urlaub.'],
+    ['Der Buchmacher sieht dich als 50:1-Außenseiter. Kränkt dich das?', 'Nein. Es motiviert mich.', 'Quoten sind nur Zahlen.', 'Dann setzt jetzt mal schnell, solange es noch geht.'],
+  ],
+  top1: [
+    ['Du bist die Nummer eins der Welt. Wie fühlt sich das an?', 'Wie zu Hause.', 'Es ist eine Ehre – und eine Verpflichtung.', 'Ungewohnt ist nur, dass mich alle jagen. Sollen sie.'],
+    ['Alle wollen die Nummer eins stürzen. Spürst du die Zielscheibe auf dem Rücken?', 'Die Zielscheibe hängt an der Wand. Und da treffe ich.', 'Klar. Aber genau das macht mich besser.', 'Viele zielen. Wenige treffen.'],
+  ],
+  nearTop: [
+    ['Du stehst auf Platz {rank}. Wie nah fühlt sich die Spitze an?', 'Zum Greifen nah. Dieses Turnier kann viel ändern.', 'Es fehlt noch einiges. Ich gehe Schritt für Schritt.', 'Die da oben sollten sich langsam umdrehen.'],
+  ],
+  // ----- Form & Serie -----
+  formHi: [
+    ['Du bist in Topform. Wie hältst du das Niveau?', 'Indem ich genau so weitermache. Ich fühl mich unschlagbar.', 'Viel Training, viel Ruhe – und ein bisschen Glück.', 'Das ist kein Hoch. Das ist mein neues Normal.'],
+    ['Wer dich gerade spielen sieht, glaubt, das Board sei größer geworden. Was ist dein Geheimnis?', 'Kein Geheimnis. Nur Klasse.', 'Viele Stunden am Board, wenn keiner zuschaut.', 'Vielleicht sind die Boards der anderen einfach kleiner.'],
+    ['Dein Average zuletzt war beeindruckend. Kann man das überhaupt noch steigern?', 'Ja. Ich bin noch lange nicht am Limit.', 'Ich weiß es nicht. Aber ich will es versuchen.', 'Fragt mich nach dem Turnier noch mal.'],
+  ],
+  formLo: [
+    ['Die Ergebnisse zuletzt waren schwach. Was ist los?', 'Eine Delle. Diese Woche drehe ich das.', 'Ich bin selbst nicht zufrieden und arbeite hart daran.', 'Schwach? Schaut euch erst mal die anderen an.'],
+    ['Man sieht dir an, dass es gerade nicht läuft. Zweifelst du an dir?', 'Nie. Zweifel sind etwas für andere.', 'Manchmal schon. Aber ich weiß, was ich kann.', 'Zweifeln tun nur die Leute, die mich nie haben spielen sehen.'],
+    ['Was hast du im Training geändert, um aus dem Loch zu kommen?', 'Nichts. Das Loch hört von selbst auf.', 'Wurf neu analysiert, mehr Doppel geübt.', 'Ich habe aufgehört, eure Artikel zu lesen.'],
+  ],
+  crisis: [
+    ['Man spricht von einer Formkrise. Wie kommst du da raus?', 'Krise? Ich brauche nur ein gutes Match.', 'Mit Geduld. Ich arbeite an den Kleinigkeiten.', 'Die Krise haben die Journalisten erfunden.'],
+    ['Hast du in den letzten Wochen mal ans Aufhören gedacht?', 'Keine Sekunde. Ich komme stärker zurück.', 'Es gab dunkle Abende, ja. Aber die Liebe zum Spiel ist größer.', 'Aufhören? Damit ihr endlich Ruhe habt? Vergesst es.'],
+  ],
+  winRun: [
+    ['{streak} Siege am Stück. Hast du vergessen, wie Verlieren geht?', 'Ich habe es nie gelernt.', 'Irgendwann reißt jede Serie. Ich genieße sie, solange sie hält.', 'Fragt meine Gegner, die wissen es gerade besser.'],
+    ['Deine Siegesserie ist das Gesprächsthema der Tour. Hast du ein Ritual?', 'Mein Ritual heißt gewinnen.', 'Gleiche Routine, gleiches Frühstück – ich ändere nichts.', 'Mein Ritual ist geheim. Sonst kopiert es noch jemand.'],
+  ],
+  lossRun: [
+    ['{loss} Niederlagen in Folge. Was muss sich ändern?', 'Nur das Ergebnis. Das Spiel ist da.', 'Ich muss die engen Legs wieder gewinnen. Daran arbeite ich.', 'Ändern müssen sich vor allem die Schlagzeilen über mich.'],
+  ],
+  lastWin: [
+    ['Du kommst mit dem Sieg bei {last} hierher. Wie lange hast du gefeiert?', 'Kurz. Der nächste Pokal wartet.', 'Einen Abend mit der Familie – dann ging es zurück ans Board.', 'Ich feiere immer noch. Das hier ist die Fortsetzung.'],
+    ['Nach dem Titel bei {last}: Bist du jetzt der Gejagte?', 'Ich war schon immer der Gejagte.', 'Ein Titel macht noch keinen Champion. Ich bleibe hungrig.', 'Wer mich jagen will, sollte schnell laufen.'],
+  ],
+  lastBad: [
+    ['Bei {last} war für dich früh Schluss ({lastRes}). Was hast du daraus gelernt?', 'Dass so etwas nicht zweimal passiert.', 'Ich habe mir das Match angeschaut und ein paar Dinge erkannt.', 'Dass auch ein schlechter Tag von mir noch Gesprächsstoff ist.'],
+    ['Nach dem Aus bei {last} war die Kritik laut. Liest du so etwas?', 'Nein. Ich schreibe lieber meine eigenen Geschichten.', 'Manchmal. Und manchmal ist die Kritik sogar berechtigt.', 'Ich lese es – und hebe es mir für meine Siegerrede auf.'],
+  ],
+  // ----- Menschen -----
+  rival: [
+    ['{rival} ist auch im Feld. Freust du dich auf ein Wiedersehen?', 'Wenn wir uns treffen, ist klar, wer weiterkommt.', 'Großer Spieler, großer Respekt. Das wären tolle Matches.', 'Ich hoffe, {rival} kommt so weit. Ich warte schon.'],
+    ['Zwischen dir und {rival} knistert es. Würdest du zusammen ein Bier trinken?', 'Nach dem Match – auf meinen Sieg.', 'Klar. Am Board sind wir Rivalen, danach Kollegen.', 'Ein Bier? Ich lade ein, wenn ich gewonnen habe. Also nie.'],
+    ['Was kann {rival} besser als du?', 'Ehrlich? Mir fällt nichts ein.', 'Die Doppel unter Druck sind stark. Davon kann man lernen.', 'Interviews geben. Am Board sieht das anders aus.'],
+    ['Die Fans wünschen sich ein Duell zwischen dir und {rival}. Und du?', 'Ich auch. Dann wissen alle, wer besser ist.', 'Für die Fans wäre das toll. Ich nehme es, wie es kommt.', 'Ich wünsche mir, dass {rival} vorher noch etwas übt.'],
+  ],
+  topField: [
+    ['Im Feld steht auch {top}. Wer ist der größere Favorit?', 'Ich. Ganz einfach.', '{top} hat mehr erreicht. Aber am Board ist alles offen.', '{top} hat die Titel. Ich habe die Zukunft.'],
+    ['Möglicher Gegner in der späten Phase: {top}. Ein Wunschgegner?', 'Gerne. Die Großen will ich schlagen.', 'Ich denke nicht so weit. Erst die erste Runde.', 'Wunschgegner? Eher ein Wunschopfer.'],
+  ],
+  coach: [
+    ['{coach} sitzt in der ersten Reihe. Was hat dir dein Coach mit auf den Weg gegeben?', '„Spiel dein Spiel.“ Mehr brauche ich nicht.', 'Viel Ruhe und ein paar Details an der Wurfbewegung.', '„Weniger reden.“ Klappt offensichtlich nicht.'],
+  ],
+  noCoach: [
+    ['Fast alle Top-Spieler haben einen Coach. Du nicht. Warum?', 'Ich weiß am besten, was mir guttut.', 'Vielleicht ändert sich das bald. Gerade passt es so.', 'Ich coache mich selbst – und werde dafür sogar bezahlt.'],
+  ],
+  sponsor: [
+    ['{sponsor} steht auf deinem Trikot. Wie wichtig sind Sponsoren für dich?', 'Sie setzen auf Sieg – und bekommen ihn.', 'Ohne Partner wäre die Tour kaum zu stemmen. Ich bin dankbar.', 'Sie zahlen für Aufmerksamkeit. Die liefere ich.'],
+  ],
+  young: [
+    ['Mit {age} gehörst du zu den Jüngsten hier. Fühlt man sich da manchmal fehl am Platz?', 'Nein. Das Board fragt nicht nach dem Alter.', 'Ich lerne jeden Tag von den Erfahrenen.', 'Fehl am Platz sind eher die, die gegen mich verlieren.'],
+    ['Was sagen deine Freunde von früher zu deinem Leben auf der Tour?', 'Sie wussten immer, dass es so kommt.', 'Sie halten mich am Boden. Dafür bin ich dankbar.', 'Die schauen zu und wollen Freikarten.'],
+    ['Du spielst gegen Leute, die schon Titel hatten, als du noch zur Schule gingst. Komisch?', 'Nein. Ab jetzt sammle ich die Titel.', 'Manchmal schon. Ich habe sie im Fernsehen bewundert.', 'Ihre Zeit ist vorbei, meine fängt an.'],
+  ],
+  veteran: [
+    ['Mit {age} gehörst du zu den Routiniers. Wie lange willst du noch spielen?', 'Solange ich gewinne – also noch lange.', 'Solange es Spaß macht und der Körper mitspielt.', 'Bis die Jungen gelernt haben, wie man gegen mich gewinnt.'],
+    ['Die junge Generation drängt nach. Macht dir das Sorgen?', 'Nein. Ich gebe gern Nachhilfe.', 'Sie sind stark. Das hält mich wach.', 'Die müssen erst mal an mir vorbei.'],
+    ['Was weißt du heute, was du als junger Spieler gern gewusst hättest?', 'Dass ich besser bin, als ich dachte.', 'Dass Geduld wichtiger ist als jede 180.', 'Dass die meisten Reporter nach drei Jahren wieder verschwinden.'],
+  ],
+  noTitle: [
+    ['Dir fehlt noch der erste große Titel. Ist es diese Woche so weit?', 'Ja. Ich spüre es.', 'Wenn alles zusammenpasst – warum nicht?', 'Der erste Titel? Ich plane eher eine ganze Sammlung.'],
+  ],
+  manyTitles: [
+    ['{titles} Titel stehen schon in deiner Vitrine. Was treibt dich noch an?', 'Platz für mehr.', 'Die Liebe zum Spiel. Die Titel sind ein schöner Nebeneffekt.', 'Die Gesichter der anderen, wenn ich wieder gewinne.'],
+  ],
+  home: [
+    ['Heimspiel in {city}! Wie sehr hilft dir das Publikum?', 'Mit diesen Fans im Rücken bin ich kaum zu schlagen.', 'Es ist besonders. Ich will den Leuten etwas zurückgeben.', 'Meine Gegner tun mir jetzt schon leid.'],
+    ['Wie viele Karten hast du für Familie und Freunde besorgt?', 'Genug für eine Siegesfeier.', 'Viel zu viele. Meine Telefonrechnung ist explodiert.', 'Die ganze Halle. Die anderen dürfen zuschauen.'],
+  ],
+  nine: [
+    ['Du hast schon einen Neun-Darter auf dem Konto. Kommt diese Woche der nächste?', 'Wenn die Bühne groß genug ist – gern.', 'Den kann man nicht planen. Aber man darf hoffen.', 'Ich spiele nur noch perfekte Legs. Der Rest ist Aufwärmen.'],
+  ],
+  vision: [
+    ['Du hast als Ziel „{vision}“ ausgegeben. Bleibt es dabei?', 'Absolut. Und dieses Turnier ist der nächste Schritt.', 'Das ist ein langer Weg. Heute zählt nur das erste Match.', 'Vielleicht war das Ziel sogar zu klein.'],
+  ],
+  money: [
+    ['Es geht um {prize} für den Sieger. Denkst du daran?', 'Ich denke an den Pokal. Das Geld kommt dann von selbst.', 'Das Geld ist schön, aber die Ehre zählt mehr.', 'Das Konto ist schon eingeplant.'],
+    ['Was würdest du dir von {prize} als Erstes kaufen?', 'Einen größeren Schrank für die Pokale.', 'Ich würde meinen Eltern etwas zurückgeben.', 'Ein Board aus Gold. Treffe ich eh.'],
+    ['Spielt man anders, wenn so viel Geld auf dem Spiel steht?', 'Nein. Ich spiele immer um den Sieg.', 'Man spürt es. Aber man darf nicht daran denken.', 'Ja. Teurer – für die Gegner.'],
+  ],
+  // ----- Turniere -----
+  t_wc: [
+    ['Weltmeisterschaft – die größte Bühne des Sports. Was bedeutet sie dir?', 'Alles. Und ich bin bereit, sie zu besitzen.', 'Davon habe ich als Kind geträumt. Jetzt bin ich hier.', 'Für die anderen ist es die größte Bühne. Für mich ist es mein Wohnzimmer.'],
+    ['Weihnachten und Neujahr auf der Tour statt bei der Familie. Fällt dir das schwer?', 'Die beste Bescherung ist der Pokal.', 'Ein bisschen. Aber meine Familie sitzt in Gedanken mit im Saal.', 'Meine Familie hat schon die Siegerparty geplant.'],
+    ['Sets statt Legs, lange Matches, verrückte Stimmung. Liegt dir das WM-Format?', 'Je länger das Match, desto besser für mich.', 'Man braucht Geduld. Daran habe ich gearbeitet.', 'Lange Matches sind gut. Dann leiden meine Gegner länger.'],
+    ['Hast du dir schon eine Rede für den Fall der Fälle überlegt?', 'Ja. Sie ist kurz: Danke, und bis nächstes Jahr.', 'Nein. Das wäre zu früh und bringt Unglück.', 'Ich habe zwei. Eine für den Pokal, eine für die Kritiker.'],
+  ],
+  t_matchplay: [
+    ['Lange Formate, heiße Sommerhalle. Wer hält hier am längsten durch?', 'Ich. Je länger, desto stärker werde ich.', 'Wer am konstantesten bleibt. Daran arbeite ich.', 'Die anderen sollten schon mal Wasser bunkern.'],
+    ['Man sagt, beim Matchplay zählt Ausdauer mehr als Glanz. Stimmt das?', 'Ich habe beides.', 'Da ist was dran. Man muss Durststrecken aushalten.', 'Glanz reicht, wenn man so viel davon hat wie ich.'],
+    ['Viele sagen, das hier ist das schönste Turnier des Jahres. Siehst du das auch so?', 'Es wird noch schöner, wenn ich gewinne.', 'Die Stimmung ist einmalig. Ich liebe diese Woche.', 'Schön für mich, weniger schön für die anderen.'],
+  ],
+  t_gp: [
+    ['Hier musst du mit einem Doppel starten. Fluch oder Segen?', 'Segen. Mein Doppel sitzt.', 'Eine echte Herausforderung. Ich habe extra viel geübt.', 'Ein Fluch – für alle, die nicht so gut auf Doppel treffen wie ich.'],
+    ['Viele Favoriten scheitern früh am Doppelstart. Wie verhinderst du das?', 'Indem ich gleich mit dem ersten Dart treffe.', 'Ruhig bleiben, auch wenn der Start holpert.', 'Ich lasse den Favoriten gern den Vortritt beim Scheitern.'],
+    ['Satzmodus und Doppelstart. Ist das hier das kniffligste Format?', 'Für die anderen vielleicht.', 'Es ist eigen. Genau deshalb macht es Spaß.', 'Knifflig ist nur, wie man gegen mich gewinnen soll.'],
+  ],
+  t_open: [
+    ['Offene Auslosung, Amateure gegen Profis. Ist das hier das verrückteste Turnier des Jahres?', 'Verrückt ist gut. Ich bin bereit für alles.', 'Genau das macht den Reiz aus. Jeder kann jeden schlagen.', 'Verrückt wird es erst, wenn mich jemand schlägt.'],
+    ['Auf einem Nebenboard gegen einen Amateur – fürchtest du so ein Match?', 'Nein. Ich nehme jeden Gegner ernst und schlage ihn trotzdem.', 'Gerade diese Matches sind gefährlich. Respekt gehört dazu.', 'Die Amateure sollen ein Foto mit mir machen – nach dem Match.'],
+    ['Die Auslosung wird live gezogen, Runde für Runde. Schaust du zu?', 'Nein. Egal wer kommt – ich bin bereit.', 'Ja, das gehört zum Spaß dazu.', 'Ich schaue, wer das Pech hat.'],
+  ],
+  t_gs: [
+    ['Gruppenphase statt K.-o.: Kannst du dir einen Fehlstart erlauben?', 'Ich plane keinen Fehlstart.', 'Man hat eine zweite Chance – aber darauf verlasse ich mich nicht.', 'Fehlstarts sind etwas für die anderen in meiner Gruppe.'],
+    ['Hier treffen die Besten aller Touren aufeinander. Wer hat dich bei der Auslosung überrascht?', 'Niemand. Ich spiele gegen das Board.', 'Ein paar starke Namen. Das wird eine harte Gruppe.', 'Überrascht war eher meine Gruppe, als sie meinen Namen gehört hat.'],
+    ['Hier spielen auch Stars anderer Verbände mit. Ist das ein Kräftemessen der Welten?', 'Ja. Und ich vertrete meine Welt mit Stolz.', 'Es ist spannend, sich mit anderen zu messen.', 'Ein Kräftemessen? Ich sehe eher eine Lehrstunde.'],
+  ],
+  t_pl: [
+    ['Eine ganze Liga-Saison, Woche für Woche. Wie teilst du dir die Kräfte ein?', 'Ich will jeden Abend gewinnen. Kräfte einteilen tun die anderen.', 'Konstanz ist alles. Ein schlechter Abend ist kein Drama.', 'Ich teile mir nur die Punkte ein – die meisten für mich.'],
+    ['Nur die Besten spielen in dieser Liga. Ist das eine Auszeichnung oder Stress?', 'Eine Auszeichnung, die ich mir verdient habe.', 'Beides. Ich bin stolz, dabei zu sein.', 'Stress haben die, die gegen mich ran müssen.'],
+    ['Jede Woche eine andere Stadt. Wo ist das Publikum am lautesten?', 'Dort, wo ich gewinne.', 'Überall besonders. Ich freue mich auf jeden Abend.', 'Am lautesten ist es immer, wenn ich auf die Bühne komme.'],
+  ],
+  t_masters: [
+    ['Nur geladene Spieler sind hier dabei. Fühlst du dich als Teil der Elite?', 'Ich bin nicht Teil der Elite. Ich will ihr Kopf sein.', 'Es ist eine Ehre, in dieser Runde zu stehen.', 'Elite? Ich sehe hier vor allem Gegner.'],
+    ['Kurzes Format, keine Zeit zum Reinkommen. Liegt dir das?', 'Ich bin ab dem ersten Dart da.', 'Man muss sofort hellwach sein. Ich habe mich darauf vorbereitet.', 'Kurze Formate sind gut – dann sind meine Gegner schneller erlöst.'],
+  ],
+  t_ec: [
+    ['Bei der Europameisterschaft ist das Publikum besonders international. Merkst du das?', 'Ich spüre nur, dass sie einen Sieger sehen wollen.', 'Ja, die Stimmung ist bunt und herzlich. Ich liebe das.', 'Ich merke vor allem, dass alle gegen mich singen. Gut so.'],
+    ['Viele Kontinental-Stars, wenig Zeit. Wer ist dein Geheimfavorit?', 'Ich. Und das ist kein Geheimnis.', 'Da gibt es viele starke Spieler. Ich lasse mich überraschen.', 'Geheim ist nur, wer gegen mich bestehen kann.'],
+  ],
+  t_finals: [
+    ['Die Besten der Players-Serie kommen hier zusammen. Was bedeutet dir dieser Titel?', 'Er wäre der Lohn für ein ganzes Jahr Arbeit.', 'Ich habe ihn noch nicht. Darum bedeutet er mir viel.', 'Er bedeutet mir so viel, dass ich ihn mitnehme.'],
+    ['Ein riesiges Feld, kurze Matches. Wie schützt du dich vor einer Überraschung?', 'Indem ich die Überraschung bin.', 'Volle Konzentration ab dem ersten Leg.', 'Die Überraschung wäre, wenn mich jemand schlägt.'],
+  ],
+  t_ws: [
+    ['Weit weg von zu Hause, neue Fans, neue Bühne. Wie gehst du mit dem Jetlag um?', 'Jetlag haben nur Verlierer.', 'Viel Wasser, viel Schlaf und ein bisschen Sightseeing.', 'Ich spiele im Schlaf besser als andere wach.'],
+    ['Die Fans hier sehen dich nur selten live. Was willst du ihnen zeigen?', 'Weltklasse-Darts.', 'Dass sich das Warten gelohnt hat.', 'Wie man einen Pokal hochhebt.'],
+    ['Was hast du von der Stadt schon gesehen?', 'Das Hotel, die Halle und bald die Siegerehrung.', 'Ein bisschen. Ich will mir nach dem Turnier mehr anschauen.', 'Genug, um zu wissen, dass sie mich lieben werden.'],
+  ],
+  // ----- Bunte Fragen von Reportern -----
+  fun: [
+    ['Ein Fan fragt: Was isst du vor einem großen Match?', 'Nur das, was Sieger essen.', 'Etwas Leichtes – Nudeln, ein Wasser, fertig.', 'Die Hoffnung meiner Gegner.'],
+    ['Welcher Checkout ist dein Lieblings-Checkout?', 'Der, der das Match beendet.', '121. Den habe ich als Kind stundenlang geübt.', 'Der 170er. Weil er die anderen so leise macht.'],
+    ['Wenn du kein Dartsprofi wärst, was wärst du dann?', 'Wahrscheinlich trotzdem Weltklasse – irgendwo.', 'Vermutlich hätte ich einen ganz normalen Job und würde abends spielen.', 'Reporter. Dann würde ich mir bessere Fragen stellen.'],
+    ['Dein Walk-on-Song ist Kult. Wie hast du ihn ausgesucht?', 'Er passt zu mir: laut und unaufhaltsam.', 'Er erinnert mich an zu Hause.', 'Ich wollte, dass die Gegner ihn noch tagelang im Ohr haben.'],
+    ['Ein Kind hat dir einen Brief geschrieben und fragt, wie man Profi wird. Was antwortest du?', 'Jeden Tag üben – und nie aufgeben.', 'Spaß haben. Der Rest kommt mit der Zeit.', 'Erst mal bei mir in die Lehre gehen.'],
+    ['Wie viele Stunden trainierst du pro Tag wirklich?', 'Genug, um hier zu gewinnen.', 'Drei bis vier gute Stunden. Qualität vor Quantität.', 'Weniger als die anderen. Ich brauche nicht so viel.'],
+    ['Welchen Gegner aus der Geschichte hättest du gern einmal gespielt?', 'Die größten Legenden. Und ich hätte gewonnen.', 'Die Legenden, mit denen ich aufgewachsen bin. Ein Traum.', 'Alle. Damit die Geschichtsbücher neu geschrieben werden.'],
+    ['Bist du abergläubisch? Hast du einen Glücksbringer dabei?', 'Mein Glücksbringer ist mein Wurfarm.', 'Ein kleines Andenken von meiner Familie, immer in der Tasche.', 'Ja. Er heißt Talent.'],
+    ['Die Fans haben ein Lied über dich gedichtet. Kannst du mitsingen?', 'Ich singe es nach dem Finale vor.', 'Ich kenne nur den Refrain. Aber es macht mich stolz.', 'Ich würde es singen, aber dann wollen alle ein Autogramm.'],
+    ['Was war der peinlichste Moment deiner Karriere?', 'Mir passieren keine peinlichen Momente.', 'Einmal habe ich vor Publikum das falsche Doppel angesagt. Ich lache heute noch.', 'Der peinlichste Moment war die Frage gerade.'],
+    ['Social Media oder lieber offline vor einem Turnier?', 'Ich poste nach dem Sieg.', 'Handy aus, Kopf frei. So funktioniert es für mich.', 'Ich schaue rein, um zu lesen, wer schon wieder an mir zweifelt.'],
+    ['Wie entspannst du dich zwischen den Sessions?', 'Ich gehe in Gedanken schon mal die Siegerrede durch.', 'Spaziergang, Musik, ein bisschen Ruhe.', 'Ich schaue mir die Matches meiner Gegner an und lächle.'],
+    ['Wie oft wirst du auf der Straße erkannt?', 'Immer öfter. Und nach dieser Woche noch öfter.', 'Manchmal. Und die Leute sind fast immer nett.', 'Ständig. Meistens fragen sie, wann ich endlich verliere.'],
+    ['Ein Kollege meinte, du seist der beste Trainingspartner der Tour. Was sagst du?', 'Kein Wunder – man lernt viel von mir.', 'Das freut mich. Wir pushen uns gegenseitig.', 'Im Training lasse ich sie gewinnen. Damit sie motiviert bleiben.'],
+    ['Welches Doppel ist dein Angstdoppel?', 'Ich habe keine Angst vor Doppeln.', 'Doppel 7 zickt manchmal. Aber ich arbeite dran.', 'Das verrate ich nicht – sonst stellen mir alle es dahin.'],
+    ['Wenn du heute Abend einen Wunsch frei hättest?', 'Ein Pokal reicht.', 'Ein gutes Match mit tollem Publikum.', 'Dass meine Gegner morgen mit dem falschen Fuß aufstehen.'],
+    ['Wie gehst du mit Pfiffen aus dem Publikum um?', 'Ich nehme sie als Applaus für meine Stärke.', 'Ich blende sie aus und konzentriere mich auf mein Spiel.', 'Je lauter die Pfiffe, desto besser treffe ich.'],
+    ['Wer ist dein größter Fan?', 'Ich selbst.', 'Meine Familie. Ohne sie wäre ich nicht hier.', 'Mein Kontostand.'],
+    ['Wie viele Darts hast du zu Hause herumliegen?', 'Nur die, die gewinnen.', 'Ehrlich? Eine ganze Schublade voll. Jedes Set erzählt eine Geschichte.', 'Genug, um jedem Gegner eins zum Abschied zu schenken.'],
+    ['Würdest du lieber eine 180 werfen oder ein 170er-Finish?', 'Beides in derselben Aufnahme – wenn das ginge.', 'Das Finish. Es entscheidet Legs.', 'Die 180. Weil das Publikum dann für mich schreit.'],
+    ['Welcher Spieler auf der Tour ist der lustigste?', 'Ich. Aber nur, wenn ich gewinne.', 'Da gibt es einige. Backstage wird viel gelacht.', 'Der, der glaubt, mich schlagen zu können.'],
+    ['Hast du schon mal ein Board vor Wut zerlegt?', 'Nein. Das Board ist mein Freund.', 'Als Jugendlicher einmal. Meine Eltern waren nicht begeistert.', 'Nein – aber einige Gegner nach dem Match gegen mich.'],
+    ['Wie würdest du dein Spiel in drei Worten beschreiben?', 'Schnell. Präzise. Gnadenlos.', 'Ruhig, ehrlich, fleißig.', 'Zu gut für euch.'],
+    ['Ein Zuschauer hat ein Schild mit deinem Gesicht gebastelt. Gefällt es dir?', 'Ein Kunstwerk. Ich unterschreibe es nach dem Sieg.', 'Das rührt mich wirklich. Danke dafür.', 'Ich hoffe, die Nase ist nicht zu groß geraten.'],
+    ['Was ist auf deiner Playlist kurz vor dem Walk-on?', 'Nur Songs, die nach Sieg klingen.', 'Ruhige Musik. Ich will nicht zu aufgedreht sein.', 'Die Stille der Halle, wenn mein Gegner verliert.'],
+    ['Ist Darts eigentlich ein Sport?', 'Frag mal meinen Wurfarm nach zehn Stunden Training.', 'Konzentration, Technik, Nerven – für mich ganz klar ja.', 'Für die, die es nicht können, eher nicht.'],
+    ['Du darfst einen Gast in die Halle einladen – wen?', 'Jemanden, der mir den Pokal überreicht.', 'Meinen ersten Trainer aus dem Verein.', 'Den Reporter, der mich letztes Jahr abgeschrieben hat.'],
+    ['Machst du nach einem verlorenen Match noch Training?', 'Selten nötig.', 'Oft ja. Ich will den Kopf freibekommen.', 'Ich verliere zu selten, um das zu wissen.'],
+    ['Was sagt deine Familie, wenn du im Fernsehen spielst?', 'Sie wissen, dass sie gleich jubeln dürfen.', 'Meine Mutter schaut oft nur mit einem Auge – sie ist zu nervös.', 'Sie stellen den Ton lauter, wenn ich rede.'],
+    ['Welche Zahl auf dem Board magst du am wenigsten?', 'Keine. Ich treffe sie alle.', 'Die 3. Da landet mein Dart, wenn ich unsauber werfe.', 'Die Zahl auf dem Konto meiner Gegner nach dem Turnier.'],
+    ['Wenn dein Leben ein Film wäre – welcher Titel?', 'Unaufhaltsam.', 'Ein langer Weg.', 'Game On – Teil 1 von vielen.'],
+    ['Was machst du in den letzten fünf Minuten vor dem Match?', 'Ich stelle mir den Pokal vor.', 'Tief durchatmen und ein paar Würfe am Practice-Board.', 'Ich schaue meinem Gegner beim Nervöswerden zu.'],
+    ['Wirst du vor großen Matches abergläubisch?', 'Nein. Ich verlasse mich auf mein Können.', 'Ein bisschen. Gleiche Socken, gleiche Reihenfolge.', 'Abergläubisch sind die, die auf Glück hoffen müssen.'],
+    ['Was würdest du an den Regeln im Darts ändern, wenn du könntest?', 'Nichts. Ich gewinne mit den jetzigen gut.', 'Vielleicht mehr Pausen bei langen Matches für die Fans.', 'Ab sofort zählt jeder meiner Würfe doppelt.'],
+  ],
 };
-function pressQuestions(T) {
-  const P = pro(), qs = [];
-  const prevW = ((S.honours || {})[T.type] || [])[0];
-  if (prevW && prevW.w === 0) qs.push('defend');
-  else if (!S.history.some(h => h.name === T.name || (h.type === T.type && EV[T.type].major))) qs.push('debut');
-  if (P.crisis) qs.push('crisis'); else if (P.form >= 5) qs.push('formHi'); else if (P.form <= -4) qs.push('formLo');
-  const rk = oom(U()) > 0 ? rankOf(0) : 999;
-  qs.push(rk <= 8 ? 'fav' : 'under');
+function pressCtx(T) {
+  const P = pro(), u = U(), last = (S.history || []).find(h => h.season === S.season) || null;
+  const ev = S.calendar && S.calendar[T.evIdx], city = ev && ev.city;
+  const cityC = city && typeof CITY !== 'undefined' && CITY[city] ? CITY[city][2] : null;
   const field = new Set(T.field || T.cur || []);
-  const rv = typeof rivalsList === 'function' ? rivalsList().find(r => r.ann && field.has(r.id)) : null;
-  if (rv) qs.unshift('rival');
-  if (P.vision && !P.vision.done) qs.push('vision');
-  if ((EV[T.type].prize || [])[0] >= 100000) qs.push('money');
-  const uniq = [...new Set(qs)];
-  return { keys: uniq.slice(0, 3), rival: rv ? rv.id : null };
+  const top = ranking().find(p => !p.user && field.has(p.id));
+  return { P, u, last, city, home: cityC && cityC === u.country, top, rk: oom(u) > 0 ? rankOf(0) : 999, field };
+}
+function pressQuestions(T) {
+  const P = pro(), C = pressCtx(T);
+  const must = [], opt = [];
+  // Pflicht-Situationen (wichtig, kommen fast immer)
+  const prevW = ((S.honours || {})[T.type] || [])[0];
+  if (prevW && prevW.w === 0) must.push('defend');
+  else if (!S.history.some(h => h.name === T.name || (h.type === T.type && EV[T.type].major))) must.push('debut');
+  const rv = typeof rivalsList === 'function' ? rivalsList().find(r => r.ann && C.field.has(r.id)) : null;
+  if (rv) must.push('rival');
+  if (P.crisis) must.push('crisis');
+  // Turnierfrage
+  const tk = 't_' + (T.type === 'plo' ? 'pl' : T.type === 'wsf' ? 'ws' : T.type);
+  if (PRESS_POOL[tk]) opt.push(tk, tk);
+  // Lage
+  if (C.rk === 1) opt.push('top1', 'top1'); else if (C.rk <= 8) opt.push('fav'); else if (C.rk <= 20) opt.push('nearTop', 'under'); else opt.push('under');
+  if (!P.crisis) { if (P.form >= 5) opt.push('formHi'); else if (P.form <= -4) opt.push('formLo'); }
+  if ((P.winRun || 0) >= 4) opt.push('winRun', 'winRun');
+  if ((P.lossRun || 0) >= 3) opt.push('lossRun');
+  if (C.last && C.last.res === 'Sieger') opt.push('lastWin', 'lastWin');
+  else if (C.last && !/Sieger|Finalist|Halbfinale|Viertelfinale/.test(C.last.res || '')) opt.push('lastBad');
+  if (C.top && (!rv || rv.id !== C.top.id)) opt.push('topField');
+  if (coachOf()) opt.push('coach'); else if (C.rk <= 16) opt.push('noCoach');
+  if (typeof activeSponsor === 'function' && activeSponsor('main')) opt.push('sponsor');
+  if (C.u.age <= 23) opt.push('young'); else if (C.u.age >= 36) opt.push('veteran');
+  const nT = (S.titles || []).length;
+  if (!nT) opt.push('noTitle'); else if (nT >= 5) opt.push('manyTitles');
+  if (C.home) opt.push('home', 'home');
+  if ((C.u.nineC || 0) > 0) opt.push('nine');
+  if (P.vision && !P.vision.done) opt.push('vision');
+  if ((EV[T.type].prize || [])[0] >= 100000) opt.push('money');
+  opt.push('fun', 'fun', 'fun');
+  // Auswahl: Pflichtfragen zuerst (höchstens 2), dann zufällig gemischt, jede Situation nur einmal
+  const keys = [...new Set(must)].slice(0, 2);
+  const pool = R.shuffle ? R.shuffle(opt.slice()) : opt.slice().sort(() => Math.random() - 0.5);
+  for (const k of pool) {
+    if (keys.length >= 3) break;
+    if (k === 'fun' ? keys.filter(x => x === 'fun').length < 2 : !keys.includes(k)) keys.push(k);
+  }
+  while (keys.length < 3) keys.push('fun');
+  // pro Situation eine Frage, die du möglichst lange nicht hattest
+  P.pressSeen = P.pressSeen || [];
+  const usedNow = new Set();
+  const picks = keys.map(k => {
+    const L = PRESS_POOL[k] || PRESS_POOL.fun;
+    const ids = L.map((_, i) => k + ':' + i).filter(id => !usedNow.has(id));
+    const fresh = ids.filter(id => !P.pressSeen.includes(id));
+    const id = R.pick(fresh.length ? fresh : ids.length ? ids : [k + ':0']);
+    usedNow.add(id);
+    return id;
+  });
+  P.pressSeen = [...P.pressSeen.filter(x => !picks.includes(x)), ...picks].slice(-80);
+  return { keys: picks, rival: rv ? rv.id : null, top: C.top ? C.top.id : null };
+}
+function pressQ(id) {
+  const [k, i] = String(id).split(':');
+  const L = PRESS_POOL[k] || PRESS_POOL.fun;
+  const v = L[+i || 0] || L[0];
+  return { k, q: v[0], c: v[1], h: v[2], p: v[3] };
 }
 function maybePress(T) {
   const P = pro(); if (!P || !T || S.ended) return false;
@@ -313,21 +554,29 @@ function maybePress(T) {
   const key = S.season + ':' + T.evIdx;
   if (P.press[key]) return false;
   P.press = { [key]: 1 };
-  const { keys, rival } = pressQuestions(T);
-  S.pressPending = { T: { name: T.name, type: T.type }, keys, rival, i: 0, fx: [], key };
+  const { keys, rival, top } = pressQuestions(T);
+  S.pressPending = { T: { name: T.name, type: T.type }, keys, rival, top, i: 0, fx: [], key };
   save();
   setTimeout(showPress, 350);
   return true;
 }
 function pressFill(t, A) {
-  const P = pro();
-  return t.replace(/\{event\}/g, A.T.name).replace(/\{rank\}/g, oom(U()) > 0 ? rankOf(0) : '–')
-    .replace(/\{rival\}/g, A.rival != null ? P_(A.rival).name : 'Dein Rivale').replace(/\{vision\}/g, P.vision ? P.vision.t : '')
-    .replace(/\{prize\}/g, money((EV[A.T.type].prize || [0])[0]));
+  const P = pro(), u = U(), last = (S.history || []).find(h => h.season === S.season);
+  const c = coachOf(), sp = typeof activeSponsor === 'function' ? activeSponsor('main') : null;
+  const ev = S.calendar && S.calendar.find(e => e.name === A.T.name);
+  const V = {
+    me: u.name.split(' ')[0], event: A.T.name, rank: oom(u) > 0 ? rankOf(0) : '–',
+    rival: A.rival != null && P_(A.rival) ? P_(A.rival).name : 'dein Rivale', top: A.top != null && P_(A.top) ? P_(A.top).name : 'die Nummer eins',
+    vision: P.vision ? P.vision.t : '', prize: money((EV[A.T.type].prize || [0])[0]),
+    last: last ? last.name : 'dem letzten Turnier', lastRes: last ? last.res : '', titles: (S.titles || []).length, age: u.age,
+    coach: c ? c.n : 'Dein Coach', sponsor: sp ? sp.name : 'Dein Sponsor', streak: P.winRun || 0, loss: P.lossRun || 0,
+    city: ev && ev.city ? ev.city : 'deiner Heimat', country: (COUNTRIES[u.country] || {}).name || '', nick: u.nick || u.name,
+  };
+  return String(t).replace(/\{(\w+)\}/g, (m, k) => V[k] != null ? V[k] : m);
 }
 function showPress() {
   const A = S && S.pressPending; if (!A) return;
-  const k = A.keys[A.i], Q = PRESS_Q[k];
+  const Q = pressQ(A.keys[A.i]);
   modal(`<span class="kicker">Pressekonferenz · ${esc(A.T.name)} · Frage ${A.i + 1}/${A.keys.length}</span><h2>Vor dem Turnier</h2>
     <div class="iv-q">${ic('mic', 18)}<p>„${esc(pressFill(Q.q, A))}“</p></div>
     <div class="iv-ans">${['c', 'h', 'p'].map(t => `<button class="iv-opt t-${t}" onclick="answerPress('${t}')"><span>${IV_TONE[t]}</span>„${esc(pressFill(Q[t], A))}“</button>`).join('')}</div>
@@ -336,7 +585,7 @@ function showPress() {
 }
 function answerPress(tone) {
   const A = S.pressPending, P = pro(); if (!A) return closeModal();
-  const k = A.keys[A.i], c = coachOf(), m = eq('press') * (c && c.press ? c.press : 1);
+  const Q = pressQ(A.keys[A.i]), k = Q.k, c = coachOf(), m = eq('press') * (c && c.press ? c.press : 1);
   S.motive = S.motive || {};
   if (tone === 'c') { formAdd(0.5 * m); popAdd(0.7); S.motive.next = { f: 1.01 }; A.fx.push('c'); }
   else if (tone === 'h') { formAdd(0.25 * m); popAdd(0.35); S.sponsorMood = (S.sponsorMood || 0) + 1; A.fx.push('h'); }
@@ -347,7 +596,7 @@ function answerPress(tone) {
       S.motive[A.rival] = { f: 1.03, once: true };
     }
   }
-  A.ans = A.ans || []; A.ans.push(pressFill(PRESS_Q[k][tone], A));
+  A.ans = A.ans || []; A.ans.push(pressFill(Q[tone], A));
   A.i++;
   if (A.i < A.keys.length) { save(); return showPress(); }
   S.pressPending = null; P.pressN++;
