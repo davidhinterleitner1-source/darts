@@ -252,21 +252,27 @@ function renderMatch() {
   };
   const vlog = M.log.map((x, k) => [x, k]).reverse().slice(0, 16).map(([x, k]) =>
     `<span class="${M.p[x.i].bot ? 'op' : 'me'} ${x.score >= 100 ? 'hi' : ''}" ${M.p[x.i].bot || M.done ? '' : `onclick="logTap(${k})"`}>${esc(x.th || sideLabel(M.p[x.i]))} ${x.bust ? 'Bust' : x.score}${x.fin ? ' ✓' : ''}</span>`).join('');
-  const bar = n === 2 ? `<div class="sbar">
-      <b class="${M.turn === 0 && !M.done ? 'on' : ''}">${M.fmt.sets ? M.sets[0] : M.legs[0]}</b>
-      <div class="sbar-c"><span>${M.fmt.sets ? 'Sets' : 'Legs'}</span>${M.fmt.sets ? `<small>Legs ${M.legs[0]}:${M.legs[1]}</small>` : ''}<em>First to ${M.fmt.sets || M.fmt.legs}</em></div>
-      <b class="${M.turn === 1 && !M.done ? 'on' : ''}">${M.fmt.sets ? M.sets[1] : M.legs[1]}</b></div>` : '';
+  // Spielstand-Leiste: große Zahl plus Punkte für gewonnene Legs/Sets (wie im TV)
+  const tgt = M.fmt.sets || M.fmt.legs, won = i => M.fmt.sets ? M.sets[i] : M.legs[i];
+  const pips = i => tgt > 1 && tgt <= 7 ? `<i class="lpips">${Array.from({ length: tgt }, (_, k) => `<em class="${k < won(i) ? 'w' : ''}"></em>`).join('')}</i>` : '';
+  const bar = n === 2 ? `<div class="sbar v6">
+      <div class="sbs ${M.turn === 0 && !M.done ? 'on' : ''}">${pips(0)}<b>${won(0)}</b></div>
+      <div class="sbar-c"><span>${M.fmt.sets ? 'Sets' : 'Legs'}</span>${M.fmt.sets ? `<small>Legs ${M.legs[0]}:${M.legs[1]}</small>` : ''}<em>First to ${tgt}</em></div>
+      <div class="sbs r ${M.turn === 1 && !M.done ? 'on' : ''}"><b>${won(1)}</b>${pips(1)}</div></div>` : '';
   const legInfo = M.fmt.sets ? `Set ${M.sets.reduce((a, b) => a + b, 0) + 1} · Leg ${M.legs.reduce((a, b) => a + b, 0) + 1}` : `Leg ${M.legNo}`;
+  // Format steht schon in der Leiste – oben nur Runde und Leg, damit nichts abgeschnitten wird
+  const ft = typeof fmtText === 'function' ? ' · ' + fmtText(M.fmt) : null;
+  const sub = bar && !big && ft ? ctx.sub.replace(ft, '') : ctx.sub;
   let input;
   if (isHumanTurn()) input = setting('dartInput') ? dartPadHTML() : visitPadHTML();
   else {
     const cur = thrower(M);
-    input = `<div class="input"><div class="ai-throw" id="aiz"><div class="sum">${M.done ? 'Match beendet' : esc(cur.name) + ' ist am Oche …'}</div>
+    input = `<div class="input"><div class="ai-throw" id="aiz"><div class="ai-k"><span class="kicker">${M.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${M.done ? 'Match beendet' : esc(cur.name)}</b></div>
       ${typeof boardOn === 'function' && boardOn() && !M.done ? `<div class="aib" id="aib">${hitBoardSVG([], { cls: 'opp' })}</div>` : ''}
       <div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div></div></div>`;
   }
   show(`<div class="match ${big ? 'bigview' : ''}">
-    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${esc(ctx.sub)} · ${legInfo}</span></div>
+    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${esc(sub)} · ${legInfo}</span></div>
       ${voiceBtn()}<button class="${big ? 'on' : ''}" onclick="toggleBig()" title="Großanzeige">${ic('expand')}</button></div>
     <div class="sb n${n}">${M.p.map((_, i) => pl(i)).join('')}</div>
     ${big ? '' : bar}
@@ -290,8 +296,9 @@ function visitPadHTML() {
   const quick = quickScores(thrower(M))
     .map(v => `<button class="${v >= 100 ? 't' : ''}" onclick="submitUser(${v})">${v}</button>`).join('');
   const canCo = canFinish(M.rem[M.turn]) && !(M.fmt.din && !M.inOk[M.turn]);
+  const who = whoTurnHTML();
   return `<div class="input">${modeSwitch()}
-    <div class="disp">${whoTurnHTML()}<div class="v ${inp ? '' : 'ph'}"><small id="drest">${restText()}</small><span id="disp">${inp || 'Score'}</span></div></div>
+    <div class="disp">${who}<div class="v ${inp ? '' : 'ph'}"><div class="dl"><i>${who ? 'Am Wurf' : 'Dein Wurf'}</i><small id="drest">${restText()}</small></div><span id="disp">${inp || 'Score'}</span></div></div>
     <div class="quick">${quick}</div>
     <div class="keys">
       <button onclick="press(1)">1</button><button onclick="press(2)">2</button><button onclick="press(3)">3</button><button class="fn" onclick="delKey()">Löschen</button>
@@ -589,6 +596,29 @@ function abortLocal() {
 }
 
 /* ---------------- Matchende ---------------- */
+// Ergebnis-Karte (X01 und Cricket): zu zweit als TV-Duell mit Balken, ab drei Spielern als Tabelle.
+// rows: [Bezeichnung, Anzeige(s, i), Vergleichswert(s, i)] – höherer Vergleichswert ist besser.
+function resultHTML(o) {
+  const { kicker, title, score, won, sides, winner, rows, stats } = o, n = sides.length;
+  const best = vals => { const mx = Math.max(...vals); return vals.filter(v => v === mx).length === 1 ? vals.indexOf(mx) : -1; };
+  if (n !== 2) {
+    return `<div class="center"><span class="kicker">${kicker}</span><h2>${title}</h2>
+      <div class="bigscore ${won ? 'won' : ''}">${score}</div><div class="small mut">${sides.map(x => x.full).join(' vs ')}</div></div>
+      <table class="sum-table n${n}"><tr><td></td>${sides.map((x, i) => `<th>${x.badge}<div>${x.name}</div>${winner === i ? '<span class="wtag">Sieger</span>' : ''}</th>`).join('')}</tr>
+      ${rows.map(([lab, f, val]) => { const b = best(stats.map(val));
+        return `<tr><td class="lab">${lab}</td>${stats.map((s, i) => `<td class="${b === i ? 'better' : ''}">${f(s, i)}</td>`).join('')}</tr>`; }).join('')}</table>`;
+  }
+  const side = i => `<div class="rs-p ${winner === i ? 'w' : ''}">${sides[i].badge}<b>${sides[i].name}</b>${winner === i ? '<span class="wtag">Sieger</span>' : '<span class="wtag ph"></span>'}</div>`;
+  const duel = rows.map(([lab, f, val]) => {
+    const vals = stats.map(val), b = best(vals);
+    const x = Math.max(0, +vals[0] || 0), y = Math.max(0, +vals[1] || 0);
+    return `<div class="rs-row"><b class="${b === 0 ? 'up' : ''}">${f(stats[0], 0)}</b><span>${lab}</span><b class="${b === 1 ? 'up' : ''}">${f(stats[1], 1)}</b>
+      ${x + y > 0 ? `<i class="rs-bar"><em style="width:${Math.round(x / (x + y) * 100)}%"></em></i>` : ''}</div>`;
+  }).join('');
+  return `<div class="rs-head ${won ? 'won' : ''}"><span class="kicker">${kicker}</span><h2>${title}</h2>
+    <div class="rs-duel">${side(0)}<div class="rs-score">${score}</div>${side(1)}</div></div>
+    <div class="rs-stats">${duel}</div>`;
+}
 function matchEnd() {
   if (!AM) return;
   const M = AM.M, n = M.p.length;
@@ -607,17 +637,10 @@ function matchEnd() {
     ['Bestes Leg', s => s.bestLeg ? s.bestLeg + ' D' : '–', s => s.bestLeg ? -s.bestLeg : -999],
   ];
   if (M.stats.some(s => s.sc && s.sc[0])) rows.push(['Triple-Quote', s => s.sc && s.sc[0] ? pct(s.sc[1], s.sc[0]) : '–', s => s.sc && s.sc[0] ? s.sc[1] / s.sc[0] : -1]);
-  const table = `<table class="sum-table n${n}"><tr><td></td>${M.p.map((p, i) => `<th>${sideBadge(p, 30)}<div>${esc(sideLabel(p))}</div>${M.winner === i ? '<span class="wtag">Sieger</span>' : ''}</th>`).join('')}</tr>
-    ${rows.map(([lab, f, val]) => {
-      const vals = M.stats.map(val), mx = Math.max(...vals);
-      return `<tr><td class="lab">${lab}</td>${M.stats.map((s, i) => `<td class="${vals[i] === mx && vals.filter(v => v === mx).length === 1 ? 'better' : ''}">${f(s)}</td>`).join('')}</tr>`;
-    }).join('')}</table>`;
   const won = career ? M.winner === 0 : !W.bot;
-  modal(`<div class="center"><span class="kicker">${esc(AM.ctx.title)}</span>
-    <h2>${career ? (M.winner === 0 ? 'Gewonnen' : 'Verloren') : esc(W.name) + ' gewinnt'}</h2>
-    <div class="bigscore ${won ? 'won' : ''}">${scoreText(M)}</div>
-    <div class="small mut">${M.p.map(p => esc(p.name)).join(' vs ')}</div></div>
-    ${table}${legListHTML(M)}
+  modal(`${resultHTML({ kicker: esc(AM.ctx.title), title: career ? (M.winner === 0 ? 'Gewonnen' : 'Verloren') : esc(W.name) + ' gewinnt', score: scoreText(M), won,
+      sides: M.p.map(p => ({ badge: sideBadge(p, n === 2 ? 52 : 30, n === 2 ? 'ring' + (p.bot ? ' red' : '') : ''), name: esc(sideLabel(p)), full: esc(p.name) })), winner: M.winner, rows, stats: M.stats })}
+    ${legListHTML(M)}
     ${canRematch() ? `<div class="row" style="margin-top:16px"><button class="btn" onclick="closeModal();finishMatch()">Fertig</button><button class="btn primary" onclick="closeModal();finishMatch(true)">${ic('undo', 18)} Revanche</button></div>`
       : `<button class="btn primary block" style="margin-top:16px" onclick="closeModal();finishMatch()">Weiter</button>`}`);
   $('#modal').dataset.lock = '1';

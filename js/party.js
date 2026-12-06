@@ -247,7 +247,7 @@ function renderParty() {
         <button class="fn" onclick="pgBack()">${ic('undo', 18)}</button><button class="ok" onclick="pgCommit()">${G.cur.length && G.cur.length < 3 ? 'Fertig' : 'OK'}</button></div></div>`;
   } else {
     input = `<div class="input"><div class="crvisit"><div class="who-turn">${avatar(cp, 30)}<b>${esc(firstName(cp.name))}</b></div><div class="crslots">${slots}</div></div>
-      <div class="center mut small" style="padding:26px 0">${G.done ? 'Spiel beendet' : esc(cp.name) + ' wirft …'}</div></div>`;
+      <div class="ai-throw cr-wait"><div class="ai-k"><span class="kicker">${G.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${G.done ? 'Spiel beendet' : esc(cp.name)}</b></div></div></div>`;
   }
   show(`<div class="match party">
     <div class="mhead"><button onclick="pgMenu()">${ic('menu')}</button><div class="t"><b>${info.name}</b><span>${esc(pgOptsText(G.game, G.opts))}${G.game === 'killer' ? ' · Runde ' + G.round : ''}</span></div>${voiceBtn()}</div>

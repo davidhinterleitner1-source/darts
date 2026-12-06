@@ -162,7 +162,7 @@ function renderCricket() {
     </div>`;
   } else {
     input = `<div class="input"><div class="crvisit"><div class="who-turn">${avatar(cp, 30)}<b>${esc(firstName(cp.name))}</b></div><div class="crslots">${slots}</div></div>
-      <div class="center mut small" style="padding:30px 0">${G.done ? 'Spiel beendet' : esc(cp.name) + ' wirft …'}</div></div>`;
+      <div class="ai-throw cr-wait"><div class="ai-k"><span class="kicker">${G.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${G.done ? 'Spiel beendet' : esc(cp.name)}</b></div></div></div>`;
   }
   show(`<div class="match cricket">
     <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div>${voiceBtn()}</div>
@@ -300,12 +300,9 @@ function crEnd() {
     ['Beste Aufnahme', s => s.bestVisit + ' M', s => s.bestVisit],
     ['9-Marker', s => s.s9, s => s.s9],
   ];
-  const table = `<table class="sum-table n${n}"><tr><td></td>${G.players.map((p, i) => `<th>${avatar(p, 30)}<div>${esc(firstName(p.name))}</div>${G.winner === i ? '<span class="wtag">Sieger</span>' : ''}</th>`).join('')}</tr>
-    <tr><td class="lab">Legs</td>${G.legs.map(l => `<td>${l}</td>`).join('')}</tr>
-    ${rows.map(([lab, f, val]) => { const vals = G.stats.map(val), mx = Math.max(...vals);
-      return `<tr><td class="lab">${lab}</td>${G.stats.map((s, i) => `<td class="${vals[i] === mx && vals.filter(v => v === mx).length === 1 ? 'better' : ''}">${f(s)}</td>`).join('')}</tr>`; }).join('')}</table>`;
-  modal(`<div class="center"><span class="kicker">Cricket · ${CR_VARIANTS[G.opts.variant]}</span><h2>${esc(W.name)} gewinnt</h2>
-    <div class="bigscore ${W.bot ? '' : 'won'}">${G.legs.join('–')}</div></div>${table}
+  if (n > 2) rows.unshift(['Legs', (s, i) => G.legs[i], (s, i) => G.legs[i]]);
+  modal(`${resultHTML({ kicker: `Cricket · ${CR_VARIANTS[G.opts.variant]}`, title: `${esc(W.name)} gewinnt`, score: G.legs.join('–'), won: !W.bot,
+      sides: G.players.map(p => ({ badge: avatar(p, n === 2 ? 52 : 30, n === 2 ? 'ring' + (p.bot ? ' red' : '') : ''), name: esc(firstName(p.name)), full: esc(p.name) })), winner: G.winner, rows, stats: G.stats })}
     <button class="btn primary block" style="margin-top:16px" onclick="closeModal();crFinish()">Weiter</button>`);
 }
 function crFinish() {
