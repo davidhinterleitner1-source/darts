@@ -478,6 +478,7 @@ function answerInterview(tone) {
       fx.push(['down', `Geldstrafe der Tour: ${money(fine)}`]);
     }
   }
+  if (typeof feedPost === 'function') feedPost({ k: 'media', a: I.outlet, text: `${tone === 'p' ? 'Klare Worte' : tone === 'c' ? 'Selbstbewusst' : 'Sympathisch'}: ${U().name} nach dem Match: „${I.ans[tone]}“`, boost: tone === 'p' ? 1.6 : 1, reply: tone === 'p' ? 'replyRival' : null, quiet: true });
   sponsorMoodCheck(fx);
   S.ivLog = S.ivLog || []; S.ivLog.unshift({ y: seasonYear(), kw: curKw(), e: c.event, t: tone, q: I.q, a: I.ans[tone], o: I.outlet }); if (S.ivLog.length > 40) S.ivLog.length = 40;
   const df = fansOf() - fans0;

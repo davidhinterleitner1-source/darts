@@ -219,17 +219,23 @@ function proAfterMatch(M, kind, oppId) {
   }
   if (st.darts >= 9 && avg >= ref + 6) formAdd(0.4);
   if (st.darts >= 9 && avg <= ref - 8) formAdd(-0.3);
-  // Social Media
-  const o = oppId != null ? P_(oppId) : null, sur = o ? o.name.split(' ').slice(-1)[0] : '';
-  const me = U().name.split(' ')[0];
-  if (st.nine) feedPost({ k: 'tour', text: `NEUN-DARTER von ${U().name}! Perfektion auf der Tour.`, boost: 6 });
-  else if (st.hiCo >= 150) feedPost({ k: 'fan', text: R.pick([`${st.hiCo} Checkout von ${me}! Ich hab Gänsehaut.`, `Habt ihr das ${st.hiCo}er Finish gesehen?! Wahnsinn.`]), boost: 2 });
-  else if ((st.s180 || 0) >= 4) feedPost({ k: 'fan', text: `${st.s180} × 180 in einem Match – ${me} ist heute nicht zu stoppen.`, boost: 1.5 });
-  else if (tv && R.chance(0.6)) feedPost({ k: 'fan', text: won ? R.pick([`Was für ein Auftritt von ${me}! Ø ${f1(avg)} gegen ${sur}.`, `${me} zieht weiter – genau so!`, `Die Halle steht Kopf. Sieg für ${me}!`]) : R.pick([`Schade ${me}, heute hat ${sur} einfach besser getroffen.`, `Bitter. Kopf hoch, ${me}!`, `${sur} war zu stark. Nächstes Mal!`]) });
-  else if (R.chance(0.22)) feedPost({ k: 'fan', text: won ? R.pick([`Wieder ein Sieg für ${me}.`, `${me} in Form – das macht Spaß!`, `Ø ${f1(avg)} – ${me} liefert.`]) : R.pick([`Heute nicht dein Tag, ${me}.`, `Knapp daneben ist auch vorbei. Weiter geht's, ${me}!`]) });
+  // Social Media: Fans reagieren auf das, was im Match passiert ist
+  const o = oppId != null ? P_(oppId) : null;
+  const arr = M.fmt.sets ? M.sets : M.legs, need = M.fmt.sets || M.fmt.legs, lo = Math.min(arr[0], arr[1]);
+  const orank = o ? rankOf(oppId) : 999, myRk = oom(U()) > 0 ? rankOf(0) : 999;
+  const V = { opp: o ? o.name.split(' ').slice(-1)[0] : 'der Gegner', oppFull: o ? o.name : 'den Gegner', avg: f1(avg), hico: st.hiCo, n180: st.s180 || 0, score: `${arr[0]}:${arr[1]}`, orank, event: T ? T.name : '' };
+  const decider = need > 1 && lo === need - 1;
+  if (st.nine) socialPost('tour', 'nine', V, { boost: 6 });
+  else if (st.hiCo >= 150 || (tv && st.hiCo >= 130)) socialPost('fan', 'fanHiCo', V, { boost: 2 });
+  else if ((st.s180 || 0) >= 4) socialPost('fan', 'fan180', V, { boost: 1.5 });
+  else if (won && o && orank <= 16 && myRk > orank + 15) socialPost('fan', 'fanUpset', V, { boost: 1.8 });
+  else if (decider && (tv || R.chance(0.4))) socialPost('fan', won ? 'fanDecider' : 'fanDeciderLoss', V, { boost: 1.2 });
+  else if (won && avg >= 100 && st.darts >= 30) socialPost('fan', 'fanBigAvg', V, { boost: 1.4 });
+  else if (tv && R.chance(0.7)) socialPost('fan', won ? 'fanWinTv' : 'fanLossTv', V);
+  else if (R.chance(0.3)) socialPost('fan', won ? 'fanWin' : 'fanLoss', V);
   // Rivalen melden sich zu Wort
   const rv = oppId != null && typeof rivalOf === 'function' ? rivalOf(oppId) : null;
-  if (rv && rv.heat >= 40 && R.chance(0.55)) feedPost({ k: 'rival', id: oppId, text: won ? R.pick([`Glückwunsch an ${me}. Wir sehen uns wieder.`, 'Heute nicht. Aber die Saison ist lang.', 'Ein Sieg macht noch keinen Champion.']) : R.pick([`Danke für das Match, ${me}. Ergebnis wie erwartet.`, 'Der Ton vorher war laut. Das Board hat geantwortet.', `Nächstes Mal bringst du besser mehr mit, ${me}.`]) });
+  if (rv && rv.heat >= 40 && R.chance(0.55)) socialPost('rival', won ? 'rivalLost' : 'rivalWon', V, { id: oppId });
 }
 function P_(id) { return P(id); }
 
@@ -244,16 +250,19 @@ function proWeek(T, ev, userIn) {
     // Turnier-Ergebnis im Feed
     const mine = S.history.find(x => x.season === S.season && x.name === T.name);
     if (mine && type !== 'pl' && EV[type]) {
-      const out = R.pick(MEDIA_OUTLETS);
-      if (mine.res === 'Sieger') feedPost({ k: 'media', a: out, text: `${U().name} gewinnt ${T.name}! ${EV[type].major ? 'Ein Major-Titel – der größte Moment der Karriere?' : 'Starke Woche auf der Tour.'}`, boost: EV[type].major ? 5 : 2 });
-      else if (mine.res === 'Finalist' && isTv(type)) feedPost({ k: 'media', a: out, text: `Finale verloren, aber Herzen gewonnen: ${U().name} wird Zweiter bei ${T.name}.`, boost: 1.5 });
-      else if (EV[type].major) feedPost({ k: 'media', a: out, text: `${T.name}: Für ${U().name} ist in der Runde „${mine.res}“ Schluss.` });
+      const out = R.pick(MEDIA_OUTLETS), V = { event: T.name, res: mine.res }, major = EV[type].major;
+      if (mine.res === 'Sieger') socialPost('media', major ? 'mediaTitleMajor' : 'mediaTitle', V, { a: out, boost: major ? 5 : 2 });
+      else if (mine.res === 'Finalist' && isTv(type)) socialPost('media', 'mediaFinal', V, { a: out, boost: 1.5 });
+      else if (mine.res === 'Halbfinale' && isTv(type)) socialPost('media', 'mediaSemi', V, { a: out });
+      else if (major) socialPost('media', 'mediaOutMajor', V, { a: out, mood: 'neg' });
       const main = typeof activeSponsor === 'function' ? activeSponsor('main') : null;
-      if (main && mine.res === 'Sieger') feedPost({ k: 'sponsor', a: main.name, text: `Wir gratulieren unserem Spieler ${U().name} zum Titel bei ${T.name}!` });
+      if (main && mine.res === 'Sieger') socialPost('sponsor', 'sponsorTitle', { sponsor: main.name, event: T.name }, { a: main.name });
+      else if (main && mine.res === 'Finalist' && isTv(type) && R.chance(0.6)) socialPost('sponsor', 'sponsorFinal', { sponsor: main.name, event: T.name }, { a: main.name });
     }
   } else if (EV[type] && EV[type].major && ev.winner != null && ev.winner !== 0 && P_(ev.winner)) {
-    feedPost({ k: 'media', a: R.pick(MEDIA_OUTLETS), text: `${P_(ev.winner).name} gewinnt ${T.name || ev.name}.` });
+    socialPost('media', 'mediaOther', { pro: P_(ev.winner).name, event: T.name || ev.name }, { a: R.pick(MEDIA_OUTLETS) });
   }
+  socialWeek();
   P.evMatches = 0;
   let steps = 0;
   while (P.lastWk < wk && steps < 12) {
@@ -276,6 +285,33 @@ function proWeek(T, ev, userIn) {
 
 // Geplante Pausen gibt es nicht mehr (sie gehörten zur Frische)
 function proRest() { return false; }
+
+// Jede Woche: ein bisschen Leben auf der Tour – Umfragen, Profis, Fans, Vorfreude
+function socialWeek() {
+  const P = pro(); if (!P || S.ended) return;
+  const nx = typeof currentEvent === 'function' ? currentEvent() : null; if (!nx) return;
+  const top = ranking().filter(p => !p.user && !p.retired).slice(0, 24);
+  const V = { next: nx.name, city: nx.city || 'die nächste Stadt', wk: R.int(2, 6) };
+  const big = isTv(nx.type) && nx.type !== 'pl';
+  if (!big && R.chance(0.35)) return;
+  const n = big && R.chance(0.6) ? 2 : 1, used = new Set();
+  for (let i = 0; i < n; i++) {
+    const opts = [['ambPro', 3], ['ambFan', 2], ['ambTour', 1]];
+    if (big) opts.push(['ambPoll', 2.5]);
+    if (popOf() >= 25) opts.push(['ambHype', 1.5]);
+    const avail = opts.filter(x => !used.has(x[0]));
+    let r = Math.random() * avail.reduce((a, x) => a + x[1], 0);
+    const key = (avail.find(x => (r -= x[1]) < 0) || avail[0])[0]; used.add(key);
+    if (key === 'ambPro' && top.length) { const p = R.pick(top.slice(0, 16)); socialPost('pro', 'ambPro', V, { id: p.id }); }
+    else if (key === 'ambPoll' && top.length > 2) {
+      const p1 = top[R.int(0, 2)], p2 = R.pick(top.filter(p => p !== p1).slice(0, 8));
+      const a = R.int(28, 46), b = R.int(14, Math.min(30, 90 - a));
+      socialPost('tour', 'ambPoll', Object.assign({ p1: p1.name, p2: p2.name, pct: a, pct2: b, pct3: 100 - a - b }, V));
+    }
+    else if (key === 'ambTour') socialPost('tour', 'ambTour', V);
+    else socialPost('fan', key, V);
+  }
+}
 
 /* ---------------- Pressekonferenz ---------------- */
 // Jede Situation hat mehrere Fragen: [Frage, selbstbewusst, bescheiden, provokant]
@@ -621,27 +657,129 @@ function answerPress(tone) {
 }
 
 /* ---------------- Social-Media-Feed ---------------- */
-const FAN_NAMES = ['Jana K.', 'Tom R.', 'Mia S.', 'Lukas B.', 'Sven H.', 'Anna W.', 'Ben P.', 'Lea M.', 'Kai F.', 'Nina G.', 'Paul D.', 'Sarah L.', 'Jonas T.', 'Emma V.', 'Finn O.'];
-const FAN_TAGS = ['dartsfan', 'oche_life', 'treble20', 'bullseye', 'double_top', 'checkout_king', 'tonplus', 'matchdart', 'board_nerd'];
+const FAN_NAMES = ['Jana K.', 'Tom R.', 'Mia S.', 'Lukas B.', 'Sven H.', 'Anna W.', 'Ben P.', 'Lea M.', 'Kai F.', 'Nina G.', 'Paul D.', 'Sarah L.', 'Jonas T.', 'Emma V.', 'Finn O.',
+  'Ole J.', 'Lisa N.', 'Timo K.', 'Hanna Z.', 'Moritz E.', 'Clara F.', 'Erik S.', 'Jule B.', 'Max H.', 'Tina R.', 'Dennis W.', 'Ida L.', 'Leon C.', 'Pia A.', 'Rene U.'];
+const FAN_TAGS = ['dartsfan', 'oche_life', 'treble20', 'bullseye', 'double_top', 'checkout_king', 'tonplus', 'matchdart', 'board_nerd', 'shanghai_sam', 'bobs27', 'flightdeck', 'tungsten_tom', 'madhouse_d1', 'legs_and_sets'];
+// Texte je Anlass. Platzhalter: {me} {full} {opp} {oppFull} {avg} {hico} {n180} {event} {res} {next} {city} {p1} {p2} {pct} {pro} {sponsor} {n} {rank} {streak} {score}
+const SOCIAL = {
+  // ---- Fans nach deinen Matches ----
+  fanWinTv: ['Was für ein Auftritt von {me}! Ø {avg} gegen {opp}.', '{me} zieht weiter – genau so!', 'Die Halle steht Kopf. Sieg für {me}!', 'Ich hab beim letzten Leg nicht mehr geatmet. WEITER {me}!',
+    'Wer hat {me} eigentlich als Außenseiter abgestempelt? Meldet euch.', 'Sofa, Chips, {me} gewinnt. Perfekter Abend.', '{opp} hat gekämpft, aber {me} war heute eine Klasse besser.',
+    'Mein Nachbar hat gerade an die Wand geklopft. Sorry, {me} hat gewonnen!', 'Bei {event} ist {me} heute Abend der Mann der Stunde.', 'Ich buche jetzt Tickets für die nächste Runde. Wer kommt mit? #Team{me}'],
+  fanWin: ['Wieder ein Sieg für {me}.', '{me} in Form – das macht Spaß!', 'Ø {avg} – {me} liefert.', 'Livestream im Büro laufen lassen. Chef weiß nichts. {me} gewinnt.', 'Ruhig, sachlich, Sieg. {me} erledigt einfach den Job.',
+    'Kleine Turniere gewinnt man nicht im Vorbeigehen. {me} schon.', '{score} gegen {opp}. Saubere Sache.', 'Leise Siege sind auch Siege. Weiter so, {me}!'],
+  fanLossTv: ['Schade {me}, heute hat {opp} einfach besser getroffen.', 'Bitter. Kopf hoch, {me}!', '{opp} war zu stark. Nächstes Mal!', 'Ich muss jetzt erst mal den Fernseher ausmachen und an die frische Luft.',
+    'Die Doppel wollten heute nicht. Passiert den Besten, {me}.', 'Nicht traurig sein, {me}. Wir sind trotzdem stolz.', 'Wie kann man nach so einem Spiel ins Bett gehen? Ich kann nicht schlafen.', '{opp} hatte heute die Darts auf Schienen. Respekt.'],
+  fanLoss: ['Heute nicht dein Tag, {me}.', 'Knapp daneben ist auch vorbei. Weiter geht\'s, {me}!', 'Abhaken, {me}. Nächste Woche wieder.', 'Rückschläge gehören dazu. Wir stehen hinter dir, {me}.', '{score} gegen {opp}. Ärgerlich, aber kein Weltuntergang.'],
+  fanHiCo: ['{hico} Checkout von {me}! Ich hab Gänsehaut.', 'Habt ihr das {hico}er Finish gesehen?! Wahnsinn.', 'Ich spule das {hico}er Finish jetzt zum zehnten Mal zurück.', '{hico}! Mein Hund ist vom Sofa gesprungen, so laut war ich.',
+    'Kommentator: „Das checkt er nicht.“ {me}: {hico}. Danke für die Show.', 'Wer {hico} so cool checkt, gewinnt irgendwann alles. Merkt euch {me}.'],
+  fan180: ['{n180} × 180 in einem Match – {me} ist heute nicht zu stoppen.', '{n180} Mal die 180. Ich habe aufgehört mitzuzählen und wieder angefangen.', 'Triple 20 hatte heute Angst vor {me}. {n180} Maximums!',
+    'Die 180er-Statistik von {me} heute: {n180}. Das Board braucht jetzt Urlaub.', 'Ich trinke bei jeder 180 von {me} einen Schluck Wasser. Heute bin ich gut hydriert. ({n180}!)'],
+  nine: ['NEUN-DARTER von {full}! Perfektion auf der Tour.', 'Neun Darts. Perfektes Leg. {full} schreibt Geschichte.', 'Das ist er! {full} wirft einen Neun-Darter!'],
+  fanUpset: ['{me} schlägt {oppFull}!!! Hat das irgendwer kommen sehen?', 'Die Nummer {orank} der Welt raus – durch {me}! Ich kann nicht mehr.', 'Ich habe 5 Euro auf {me} gesetzt. Heute bin ich reich.', 'Das größte Ding des Abends: {me} gegen {opp}. Unglaublich.'],
+  fanDecider: ['Entscheidungsleg. Ich hab mir die Fingernägel abgekaut. {me} macht es!', '{score}! Was für ein Krimi. {me} behält die Nerven.', 'Mein Herz. Mein armes Herz. {me} gewinnt im letzten Leg.', 'Wer braucht Kino, wenn {me} Entscheidungslegs spielt?'],
+  fanDeciderLoss: ['Ein einziger Dart. Ein. Einziger. Dart. Tut mir so leid, {me}.', '{score}. Grausam knapp. {me}, das war trotzdem stark.', 'Ich war so sicher, dass {me} das letzte Leg holt. Verdammt.'],
+  fanBigAvg: ['Ø {avg}! {me} spielt heute auf einem anderen Planeten.', 'Ein {avg}er Average. Ich bin offiziell beeindruckt, {me}.', 'Ø {avg}. Wenn {me} so spielt, ist alles drin.', 'Kann jemand {me} kurz erklären, dass {avg} nicht normal ist?'],
+  // ---- Rivalen ----
+  rivalLost: ['Glückwunsch an {me}. Wir sehen uns wieder.', 'Heute nicht. Aber die Saison ist lang.', 'Ein Sieg macht noch keinen Champion.', 'Gut gespielt, {me}. Genieß es, solange es dauert.', 'Ich habe heute mit 60 Prozent gespielt. Nächstes Mal sind es 100.', 'Notiert. Datum, Uhrzeit, Ergebnis. Wird zurückgezahlt.'],
+  rivalWon: ['Danke für das Match, {me}. Ergebnis wie erwartet.', 'Der Ton vorher war laut. Das Board hat geantwortet.', 'Nächstes Mal bringst du besser mehr mit, {me}.', 'Wer hat da vorher so viel geredet? Ach ja.', '{score}. Ich lasse das einfach mal so stehen.', 'Netter Versuch, {me}. Wirklich nett.'],
+  rivalReply: ['Große Worte. Wir sehen uns am Board.', 'Lustig. Das Board sieht das anders.', 'Ich antworte lieber mit 180ern.', 'Schön, dass du an mich denkst, {me}.', 'Mehr Training, weniger Tippen, {me}.', 'Ich habe das ausgedruckt und an meinen Trainingsplatz gehängt. Danke für die Motivation.'],
+  // ---- Medien und Sponsoren ----
+  mediaTitleMajor: ['{full} gewinnt {event}! Ein Major-Titel – der größte Moment der Karriere?', 'Major-Sieger {full}! {event} hat einen neuen Champion.', 'Historischer Abend: {full} triumphiert bei {event}.', 'Geschafft: {full} holt sich den Titel bei {event}. Die Darts-Welt verneigt sich.'],
+  mediaTitle: ['{full} gewinnt {event}! Starke Woche auf der Tour.', 'Titel Nummer {titles}: {full} siegt bei {event}.', '{event}: {full} lässt allen anderen keine Chance.', 'Der Sieger heißt {full}. {event} geht an einen Spieler in Bestform.'],
+  mediaFinal: ['Finale verloren, aber Herzen gewonnen: {full} wird Zweiter bei {event}.', 'Knapp am Titel vorbei: {full} unterliegt im Finale von {event}.', 'Starke Woche für {full}: Platz zwei bei {event}.'],
+  mediaSemi: ['{full} erreicht das Halbfinale bei {event}. Der Aufwärtstrend hält an.', 'Halbfinale! {full} spielt sich bei {event} in die Herzen der Fans.'],
+  mediaOutMajor: ['{event}: Für {full} ist in der Runde „{res}“ Schluss.', 'Enttäuschung bei {event}: {full} scheidet in der Runde „{res}“ aus.', '{full} muss bei {event} früh die Koffer packen.'],
+  mediaOther: ['{pro} gewinnt {event}.', '{event} geht an {pro}. Ein verdienter Sieger.', 'Titel für {pro}! {event} ist entschieden.', '{pro} krönt sich zum Champion von {event}.'],
+  sponsorTitle: ['Wir gratulieren unserem Spieler {full} zum Titel bei {event}!', 'CHAMPION! Wir sind stolz auf {full}. #{event}', 'Was für eine Woche, {me}! Das ganze Team von {sponsor} feiert mit dir.'],
+  sponsorFinal: ['Finale bei {event}! Starke Leistung, {me}. Wir sind stolz, dich zu unterstützen.', 'Platz zwei bei {event} – {full} zeigt, was möglich ist.'],
+  // ---- deine eigenen Posts ----
+  myTrain: ['{n} Einheiten in den letzten Tagen. Kein Ruhm ohne Arbeit.', 'Training Nummer {n} diese Woche erledigt. Die Doppel werden besser.', 'Dart, Dart, Dart. {n} Einheiten. Die Finger sind müde, der Kopf ist wach.', 'Ein Foto vom Board nach {n} Einheiten. Seht ihr die Löcher in der Doppel 16?'],
+  myTrainNone: ['Ab ans Board. Heute wird trainiert.', 'Neuer Tag, neues Glück. Training startet jetzt.', 'Die Darts liegen schon bereit. Los geht\'s.'],
+  myThanksGood: ['Was für eine Woche bei {event}! Danke für eure Unterstützung – ihr seid der Wahnsinn.', '{event} war unglaublich. Danke an jeden, der mitgefiebert hat.', 'Ich lese jede eurer Nachrichten nach {event}. Danke, danke, danke!'],
+  myThanks: ['Danke für jede Nachricht, jeden Daumen und jede Stimme in der Halle. Wir greifen wieder an!', 'Nicht jede Woche läuft rund. Aber ihr seid immer da. Danke.', 'Ich weiß, dass ihr hinter mir steht. Das gibt mir Kraft.'],
+  mySponsor: ['Stolz, mit {sponsor} unterwegs zu sein. Danke für das Vertrauen!', 'Neues Trikot, gleicher Ehrgeiz. Danke {sponsor}!', 'Ohne {sponsor} wäre diese Reise nicht möglich. Danke für alles.'],
+  myTaunt: ['{opp}, merk dir den nächsten Termin. Ich komme.', 'An {oppFull}: Rechnung ist noch offen.', 'Manche reden, ich werfe. {opp} weiß, was gemeint ist.', 'Ich freue mich schon auf das nächste Duell mit {opp}. Er sich hoffentlich auch.', 'Ich habe mir das letzte Match gegen {opp} noch mal angeschaut. Ich habe gelacht.'],
+  myBehind: ['Ein Blick in meine Tasche: drei Sätze Darts, zwei Ersatzflights und ganz viele Gummibärchen.', 'Mein Walk-on-Song läuft gerade im Auto. Lauter geht nicht.', 'Hotelzimmer, Übungsboard an der Schranktür. Nicht verraten!', 'So sieht mein Morgen vor einem Turnier aus: Kaffee, Doppel, Kaffee.', 'Fragerunde! Was wollt ihr über mich wissen? Ich antworte heute Abend.', 'Neue Flights getestet. Die alten bleiben. Ich bin ein Gewohnheitstier.'],
+  // ---- Antworten unter Beiträgen ----
+  replyPos: ['Verdient!', 'Gänsehaut pur.', 'Mein Lieblingsspieler!', 'Wir glauben an dich!', 'Weiter so!!', 'Ich bin so stolz, als wäre ich selbst auf der Bühne.', 'Bester Moment des Jahres.', 'Ich hab das live gesehen. Unglaublich.'],
+  replyNeg: ['Kopf hoch!', 'Das wird wieder.', 'Jeder hat mal einen schlechten Tag.', 'Nächstes Mal holst du dir das.', 'Wir sind trotzdem da.', 'Gib nicht auf!'],
+  replyFun: ['Wer ist eigentlich dieser Board-Nachbar, der immer verliert?', 'Ich will das Trikot!', 'Kann man diese Darts irgendwo kaufen?', 'Mein Opa sagt, früher hat man mit Holzdarts geworfen.', 'Haha, die Kommentare hier sind besser als jede Show.', 'Wer hat noch Tickets für das nächste Turnier?'],
+  replyRival: ['Uiuiui, da brennt die Luft.', 'Popcorn ist bereit.', 'Ich will dieses Duell im Finale sehen!', 'Das wird beim nächsten Mal heiß.'],
+  // ---- Rauschen auf der Tour (jede Woche) ----
+  ambPoll: ['Umfrage: Wer gewinnt {next}? {p1} {pct} %, {p2} {pct2} %, andere {pct3} %.', 'Eure Meinung: Wer ist der Favorit bei {next}? {p1} vorne mit {pct} %.', 'Tippspiel {next}: {pct} % sagen {p1}, {pct2} % sagen {p2}.'],
+  ambPro: ['Training läuft. {next} kann kommen.', 'Neue Darts eingeworfen. Fühlt sich gut an.', 'Auf dem Weg nach {city}. Wer ist auch da?', 'Danke an alle Fans für eure Nachrichten. Weiter geht\'s.', 'Ein Abend mit der Familie. Auch das muss mal sein.', 'Nicht mein bestes Turnier zuletzt. Aber ich komme zurück.',
+    'Die Koffer sind gepackt. Nächster Halt: {next}.', 'Doppel 16, Doppel 16, Doppel 16. Mehr gibt es heute nicht zu sagen.'],
+  ambFan: ['Noch {wk} Tage bis {next}. Ich halte es kaum aus.', 'Wer fährt nach {city}? Wir haben noch einen Platz im Auto.', 'Mein Board hängt endlich. Ich übe für {next}. (Ich treffe nichts.)', 'Lieblingsmoment der Saison bisher? Bei mir eindeutig der Neun-Darter-Versuch letzte Woche.',
+    'Ich habe meinem Kind beigebracht, „One hundred and eighty!“ zu rufen. Es kann noch nicht „Mama“ sagen.', 'Darts ist der einzige Sport, bei dem ich Mathe freiwillig mache.',
+    'Mein Chef hat gefragt, warum ich {next} im Urlaubsplan eingetragen habe. Gute Frage, nächste Frage.', 'Hat jemand einen Tipp gegen Zittern am Doppel? Frage für einen Freund (mich).', 'Neues Trikot bestellt. Jetzt fehlt nur noch das Talent.',
+    'Mein Verein hat heute 501 in 15 Darts geschafft. Zusammen. Zu viert.', 'Wer hat letzte Woche die Walk-ons gesehen? Ich will nur noch Konfetti.', 'Countdown läuft: {next}. Snacks sind gekauft.', 'Ich glaube, die Doppel 3 ist ein Mythos. Niemand hat sie je getroffen.',
+    'Unser Stammtisch streitet seit einer Stunde: Ist 170 schwerer als ein Neun-Darter? Meinungen?', 'Mein erstes Live-Turnier! In {city} sehen wir uns.'],
+  ambHype: ['Bin ich der Einzige, der glaubt, dass {me} dieses Jahr richtig durchstartet?', 'Wer {me} noch nicht kennt: Jetzt ist ein guter Zeitpunkt.', 'Ich habe ein {me}-Trikot bestellt. Fehlt nur noch das Autogramm.', 'Rang {rank} und es geht weiter nach oben. #Team{me}'],
+  ambTour: ['Nächste Station: {next} in {city}. Tickets gibt es noch an der Abendkasse.', 'Die Auslosung für {next} kommt bald. Wer gegen wen?', 'Rückblick: Die schönsten Finishes der letzten Woche jetzt im Stream.', 'Die Bühne für {next} steht. {city}, seid ihr bereit?', 'Statistik der Woche: Über 300 Maximums auf der Tour.',
+    'Ticketverkauf für {next} läuft. Die ersten Sessions sind schon ausverkauft.', 'Willkommen in {city}! Hier steigt {next}.', 'Behind the scenes: So wird das Board für {next} aufgebaut.'],
+};
+function socialText(key, V) {
+  const L = SOCIAL[key]; if (!L) return '';
+  const P = S.pro, seen = P.sSeen = P.sSeen || [];
+  const ids = L.map((_, i) => key + ':' + i), fresh = ids.filter(x => !seen.includes(x));
+  const id = fresh.length ? R.pick(fresh) : ids.sort((a, b) => seen.indexOf(b) - seen.indexOf(a))[0];
+  seen.unshift(id); if (seen.length > 150) seen.length = 150;
+  return String(L[+id.split(':')[1]]).replace(/\{(\w+)\}/g, (m, k) => V && V[k] != null ? V[k] : m);
+}
+function socialVars(extra) {
+  const u = U(), sp = typeof activeSponsor === 'function' ? activeSponsor('main') : null;
+  return Object.assign({ me: u.name.split(' ')[0], full: u.name, rank: oom(u) > 0 ? rankOf(0) : '–', sponsor: sp ? sp.name : 'unserem Partner', titles: (S.titles || []).length }, extra || {});
+}
+// Beitrag aus dem Textpool: k = Absender-Art, key = Anlass
+function socialPost(k, key, extra, o) {
+  if (!S || !S.pro) return;
+  const text = socialText(key, socialVars(extra)); if (!text) return;
+  feedPost(Object.assign({ k, text }, o || {}));
+}
 function handleOf(name) { return '@' + String(name).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 function feedPost(o) {
   const P = S && S.pro; if (!P) return;
   let a = o.a, h;
   if (o.k === 'fan') { a = R.pick(FAN_NAMES); h = '@' + R.pick(FAN_TAGS) + '_' + R.int(7, 99); }
   else if (o.k === 'me') { a = U().name; h = handleOf(U().name); }
-  else if (o.k === 'rival') { a = P_(o.id).name; h = handleOf(a); }
+  else if ((o.k === 'rival' || o.k === 'pro') && o.id != null && P_(o.id)) { a = P_(o.id).name; h = handleOf(a); }
   else if (o.k === 'tour') { a = 'Darts Tour'; h = '@darts_tour'; }
   else h = handleOf(a || 'news');
   const fans = typeof fansOf === 'function' ? fansOf() : 500;
-  const base = o.k === 'me' ? 0.06 : o.k === 'fan' ? 0.004 : o.k === 'rival' ? 0.03 : 0.02;
+  const base = o.k === 'me' ? 0.06 : o.k === 'fan' ? 0.004 : o.k === 'rival' ? 0.03 : o.k === 'pro' ? 0.015 : 0.02;
   const likes = Math.max(1, Math.round(fans * base * (o.boost || 1) * (0.6 + Math.random() * 0.9)));
-  P.feed.unshift({ y: seasonYear(), kw: curKw(), k: o.k, a, h, id: o.id, t: o.text, l: likes, c: Math.round(likes * (0.04 + Math.random() * 0.06)) });
+  P.feedN = (P.feedN || 0) + 1;
+  const x = { n: P.feedN, y: seasonYear(), kw: curKw(), k: o.k, a, h, id: o.id, t: o.text, l: likes, c: Math.round(likes * (0.04 + Math.random() * 0.06)) };
+  // Top-Antwort eines Fans unter wichtigen Beiträgen
+  const rk = o.reply || (o.k === 'rival' ? 'replyRival' : o.k === 'me' || o.k === 'media' || o.k === 'tour' || o.k === 'sponsor' ? (o.mood === 'neg' ? 'replyNeg' : R.chance(0.25) ? 'replyFun' : 'replyPos') : null);
+  if (rk && (o.k !== 'fan') && R.chance(o.k === 'me' ? 0.9 : 0.6)) x.r = { a: R.pick(FAN_NAMES), t: socialText(rk, socialVars()), l: Math.max(1, Math.round(likes * (0.03 + Math.random() * 0.12))) };
+  P.feed.unshift(x);
   if (P.feed.length > 80) P.feed.length = 80;
+  // Große Momente gehen viral – kurzer Hinweis
+  if ((o.boost || 1) >= 2 && o.k !== 'fan' && !o.quiet && typeof toast === 'function') setTimeout(() => toast(`Viral im Feed<b>${fmtFans(likes)} Likes</b>`, 'ach'), 1600);
+}
+function feedUnread() { const P = S && S.pro; return P ? P.feed.filter(x => (x.n || 0) > (P.feedRead || 0)).length : 0; }
+function feedBtn() {
+  if (!S || !S.pro || S.ended) return '';
+  const n = feedUnread();
+  return `<button class="iconbtn mailbtn" onclick="renderFeed()" title="Social Media">${ic('feed')}${n ? `<i class="badge-n">${n > 9 ? '9+' : n}</i>` : ''}</button>`;
+}
+// Karte auf der Übersicht: die neuesten Beiträge auf einen Blick
+function feedHomeHTML() {
+  const P = S && S.pro; if (!P || S.ended) return '';
+  const n = feedUnread(), can = P.postWk !== wkNow();
+  const L = P.feed.slice(0, 2);
+  return `<div class="feedcard">
+    <div class="fc-top" onclick="renderFeed()"><span class="fc-ic">${ic('feed', 18)}</span><div><b>Social Media</b><small>${handleOf(U().name)} · ${fmtFans(fansOf())} Follower</small></div>${n ? `<span class="fc-new">${n} neu</span>` : ''}</div>
+    ${L.length ? `<div class="feed">${L.map(x => feedItemHTML(x, true)).join('')}</div>` : '<p class="hint">Noch ist es ruhig. Spiel Turniere, gib Interviews – die Darts-Welt wird über dich reden.</p>'}
+    <div class="row"><button class="btn" onclick="renderFeed()">Feed öffnen</button>${can ? `<button class="btn primary" onclick="renderFeed()">${ic('edit', 16)} Posten</button>` : ''}</div></div>`;
 }
 const MY_POSTS = [
   { id: 'train', t: 'Trainingsfoto', d: 'Zeig, dass du arbeitest. Wirkt stärker, wenn du in den letzten 3 Tagen wirklich trainiert hast.' },
   { id: 'thanks', t: 'Danke an die Fans', d: 'Sympathiepunkte. Nach einem guten Turnier besonders wirksam.' },
   { id: 'sponsor', t: 'Sponsor-Post', d: 'Dein Hauptsponsor freut sich – und zahlt einen Social-Media-Bonus.' },
+  { id: 'behind', t: 'Blick hinter die Kulissen', d: 'Persönlicher Einblick. Bringt Follower, ganz ohne Risiko.' },
   { id: 'rival', t: 'Kampfansage an deinen Rivalen', d: 'Viel Aufmerksamkeit. Der Rivale wird gegen dich motivierter.' },
 ];
 function postOptions() {
@@ -661,46 +799,60 @@ function makePost(id) {
   let text = '', boost = 1;
   if (id === 'train') {
     const n = trainedRecently();
-    text = n ? `${n} Einheit${n > 1 ? 'en' : ''} in den letzten Tagen. Kein Ruhm ohne Arbeit.` : 'Ab ans Board. Heute wird trainiert.';
+    text = socialText(n ? 'myTrain' : 'myTrainNone', socialVars({ n }));
     popAdd(n ? 1 : 0.3); boost = n ? 1.3 : 0.7;
   } else if (id === 'thanks') {
     const last = S.history.find(h => h.season === S.season);
     const good = last && ['Sieger', 'Finalist', 'Halbfinale'].includes(last.res);
-    text = good ? `Was für eine Woche bei ${last.name}! Danke für eure Unterstützung – ihr seid der Wahnsinn.` : 'Danke für jede Nachricht, jeden Daumen und jede Stimme in der Halle. Wir greifen wieder an!';
+    text = socialText(good ? 'myThanksGood' : 'myThanks', socialVars({ event: last ? last.name : '' }));
     popAdd(good ? 1.4 : 0.6); S.sponsorMood = (S.sponsorMood || 0) + 1;
   } else if (id === 'sponsor') {
     const main = activeSponsor('main');
-    text = `Stolz, mit ${main.name} unterwegs zu sein. Danke für das Vertrauen!`;
+    text = socialText('mySponsor', socialVars({ sponsor: main.name }));
     const bonus = Math.round((150 + popOf() * 12) / 10) * 10;
     book(`Social-Media-Bonus ${main.name}`, bonus); S.sponsorMood = (S.sponsorMood || 0) + 2; popAdd(0.3);
   } else if (id === 'rival') {
     const rv = rivalsList().find(r => r.ann), o = P_(rv.id);
-    text = R.pick([`${o.name.split(' ').slice(-1)[0]}, merk dir den nächsten Termin. Ich komme.`, `An ${o.name}: Rechnung ist noch offen.`, `Manche reden, ich werfe. ${o.name.split(' ').slice(-1)[0]} weiß, was gemeint ist.`]);
+    text = socialText('myTaunt', socialVars({ opp: o.name.split(' ').slice(-1)[0], oppFull: o.name }));
     popAdd(2); rv.heat = clamp(rv.heat + 10, 0, 100); S.motive = S.motive || {}; S.motive[rv.id] = { f: 1.03, once: true }; boost = 2.2;
     S.sponsorMood = (S.sponsorMood || 0) - 1;
-    setTimeout(() => { feedPost({ k: 'rival', id: rv.id, text: R.pick(['Große Worte. Wir sehen uns am Board.', 'Lustig. Das Board sieht das anders.', 'Ich antworte lieber mit 180ern.']) }); save(); }, 0);
+    setTimeout(() => { socialPost('rival', 'rivalReply', {}, { id: rv.id }); save(); }, 0);
   }
+  else if (id === 'behind') { text = socialText('myBehind', socialVars()); popAdd(0.6); boost = 1.1; }
   P.postWk = wk; P.posts++;
-  feedPost({ k: 'me', text, boost });
+  feedPost({ k: 'me', text, boost, quiet: true });
+  P.feedRead = P.feedN; // der eigene Post ist nicht „neu“
   const df = fansOf() - fans0;
   save(); renderFeed();
   toast(`Gepostet<b>${df >= 0 ? '+' : '−'}${fmtFans(Math.abs(df))} Follower</b>`);
 }
-function feedItemHTML(x) {
-  const who = x.k === 'me' ? avatar(U(), 38) : x.k === 'rival' && x.id != null && P_(x.id) ? avatar(P_(x.id), 38) : `<div class="mail-av" style="width:38px;height:38px;background:hsl(${hueOf(x.a || '')},26%,28%)">${esc(initials(x.a || '?'))}</div>`;
-  const badge = { media: 'Medien', sponsor: 'Sponsor', rival: 'Rivale', tour: 'Tour', me: 'Du' }[x.k];
-  return `<div class="post ${x.k}">${who}<div class="post-b"><div class="post-h"><b>${esc(x.a)}</b>${badge ? `<span class="tag">${badge}</span>` : ''}<span class="mut">${esc(x.h || '')} · KW ${x.kw}</span></div>
-    <p>${esc(x.t)}</p><div class="post-f"><span>♥ ${fmtFans(x.l)}</span><span>${ic('mail', 12)} ${fmtFans(x.c)}</span></div></div></div>`;
+function feedItemHTML(x, compact) {
+  const sz = compact ? 32 : 38;
+  const who = x.k === 'me' ? avatar(U(), sz) : (x.k === 'rival' || x.k === 'pro') && x.id != null && P_(x.id) ? avatar(P_(x.id), sz) : `<div class="mail-av" style="width:${sz}px;height:${sz}px;background:hsl(${hueOf(x.a || '')},26%,28%)">${esc(initials(x.a || '?'))}</div>`;
+  const badge = { media: 'Medien', sponsor: 'Sponsor', rival: 'Rivale', tour: 'Tour', me: 'Du', pro: 'Profi' }[x.k];
+  const P = S.pro, isNew = (x.n || 0) > (P.feedRead || 0);
+  return `<div class="post ${x.k}${compact ? ' compact' : ''}">${who}<div class="post-b"><div class="post-h"><b>${esc(x.a)}</b>${badge ? `<span class="tag">${badge}</span>` : ''}${isNew ? '<span class="tag t-new">Neu</span>' : ''}<span class="mut">${esc(x.h || '')} · KW ${x.kw}</span></div>
+    <p>${esc(x.t)}</p><div class="post-f"><span>♥ ${fmtFans(x.l)}</span><span>${ic('feed', 12)} ${fmtFans(x.c)}</span></div>
+    ${x.r && !compact ? `<div class="post-r"><b>${esc(x.r.a)}</b> ${esc(x.r.t)}<span>♥ ${fmtFans(x.r.l)}</span></div>` : ''}</div></div>`;
 }
-function renderFeed() {
+let FEED_FILTER = 'all';
+function renderFeed(f) {
   const P = pro(); if (!P) return;
+  if (f) FEED_FILTER = f;
   const can = P.postWk !== wkNow();
   const opts = postOptions();
-  show(`<div class="page"><div class="pagehead"><button class="iconbtn" onclick="TAB='pro';renderHub()">${ic('back')}</button><div class="t"><span class="kicker">${handleOf(U().name)} · ${fmtFans(fansOf())} Follower</span><h1>Feed</h1></div></div>
+  const FL = [['all', 'Alle'], ['me', 'Über dich'], ['media', 'Medien'], ['fan', 'Fans'], ['tour', 'Tour']];
+  const meAbout = x => x.k === 'me' || x.k === 'rival' || x.k === 'sponsor' || (x.k === 'fan' && x.t.includes(U().name.split(' ')[0])) || ((x.k === 'media' || x.k === 'tour') && x.t.includes(U().name));
+  const list = P.feed.filter(x => FEED_FILTER === 'all' || (FEED_FILTER === 'me' ? meAbout(x) : FEED_FILTER === 'tour' ? (x.k === 'tour' || x.k === 'pro') : x.k === FEED_FILTER));
+  const html = `<div class="page"><div class="pagehead"><button class="iconbtn" onclick="renderHub()">${ic('back')}</button><div class="t"><span class="kicker">${handleOf(U().name)} · ${fmtFans(fansOf())} Follower</span><h1>Social Media</h1></div></div>
     <div class="sec nomt">Selbst posten<span>${can ? '1 Post pro Woche' : 'nächste Woche wieder'}</span></div>
     <div class="postopts">${opts.map(o => `<button class="rowbtn" ${can ? '' : 'disabled'} onclick="makePost('${o.id}')"><span>${esc(o.t)}</span><small>${esc(o.d)}</small></button>`).join('')}</div>
     <div class="sec">Neueste Beiträge</div>
-    <div class="feed">${P.feed.length ? P.feed.map(feedItemHTML).join('') : '<p class="hint">Noch ist es ruhig. Spiel Turniere, gib Interviews – die Darts-Welt wird über dich reden.</p>'}</div></div>`);
+    <div class="chips feedf">${FL.map(([k, t]) => `<button class="chip ${FEED_FILTER === k ? 'on' : ''}" onclick="renderFeed('${k}')">${t}</button>`).join('')}</div>
+    <div class="feed">${list.length ? list.map(x => feedItemHTML(x)).join('') : '<p class="hint">Noch ist es ruhig. Spiel Turniere, gib Interviews – die Darts-Welt wird über dich reden.</p>'}</div></div>`;
+  show(html);
+  // gelesen erst nach dem Anzeigen, damit „Neu“ einmal sichtbar ist
+  P.feedRead = P.feedN || 0; save();
 }
 
 /* ---------------- Karriere-Vision (mehrjährige Ziele) ---------------- */

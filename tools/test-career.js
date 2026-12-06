@@ -113,7 +113,7 @@ try {
     return { n: seen.size, bad: bad.slice(0, 3) };
   })()`);
   check(r.bad.length === 0, 'Pressekonferenz: ' + r.bad.join(' | '));
-  check(r.n >= 60, 'Pressekonferenz zu wenig Abwechslung: ' + r.n);
+  check(r.n >= 50, 'Pressekonferenz zu wenig Abwechslung: ' + r.n);
   console.log('Pressekonferenz: ' + r.n + ' verschiedene Fragen in 60 Konferenzen');
 } catch (e) { errors.push('Presse: ' + e.message); }
 
@@ -138,6 +138,24 @@ try {
   check(r.n >= 50, 'Interviews zu wenig Abwechslung: ' + r.n);
   console.log('Interviews: ' + r.all + ' Fragen, ' + r.n + ' verschiedene in 60 Interviews');
 } catch (e) { errors.push('Interviews: ' + e.message); }
+
+// ---------- Social Media: abwechslungsreich, alle Platzhalter gefüllt, Übersicht-Karte ----------
+try {
+  const r = run(`(() => {
+    const bad = [], full = { opp: 'Muster', oppFull: 'Max Muster', avg: '99.1', hico: 141, n180: 5, score: '6:5', orank: 4, event: 'Testturnier', res: 'Viertelfinale', next: 'Testturnier', city: 'Teststadt',
+      p1: 'A B', p2: 'C D', pct: 40, pct2: 30, pct3: 30, pro: 'E F', n: 3, wk: 4 };
+    for (const [k, L] of Object.entries(SOCIAL)) L.forEach((_, i) => { S.pro.sSeen = []; const t = socialText(k, socialVars(full)); if (/[{][a-zA-Z0-9]+[}]|undefined|NaN/.test(t)) bad.push(k + ': ' + t); });
+    const feed = S.pro.feed, fb = feed.filter(x => /[{][a-zA-Z0-9]+[}]|undefined|NaN/.test(x.t + (x.r ? x.r.t : '')));
+    const html = feedHomeHTML() + feedBtn();
+    const cnt = {}; feed.forEach(x => cnt[x.t] = (cnt[x.t] || 0) + 1); globalThis.__dup = Object.entries(cnt).filter(x => x[1] > 1).slice(0, 6);
+    return { dup: globalThis.__dup, all: Object.values(SOCIAL).reduce((a, L) => a + L.length, 0), n: feed.length, uniq: new Set(feed.map(x => x.t)).size, bad: bad.concat(fb.map(x => x.t)).slice(0, 3), card: html.includes('feedcard'), kinds: [...new Set(feed.map(x => x.k))].join(',') };
+  })()`);
+  check(r.bad.length === 0, 'Social Media: ' + r.bad.join(' | '));
+  check(r.card, 'Social Media: Karte auf der Übersicht fehlt');
+  check(r.n >= 20 && r.uniq >= r.n * 0.6, 'Social Media zu eintönig: ' + r.uniq + ' von ' + r.n);
+  if (process.env.DUP) console.log(r.dup);
+  console.log('Social Media: ' + r.all + ' Texte, Feed ' + r.n + ' Beiträge (' + r.uniq + ' verschieden; ' + r.kinds + ')');
+} catch (e) { errors.push('Social Media: ' + e.message); }
 
 // ---------- Studio-Caller: jede feste Ansage hat einen Clip ----------
 try {

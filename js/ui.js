@@ -53,7 +53,7 @@ const ICONS = {
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7', grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
   train: 'M3 17l6-6 4 4 8-8M15 7h6v6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', check: 'M5 12l5 5L20 7', play: 'M7 4l13 8-13 8z',
   up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M18 13l-6 6-6-6', save: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3',
-  card: 'M3 6h18v12H3zM3 10h18', expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', plane: 'M2 16l20-8-6 12-3-5-5-2zM13 15l-2 5', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  card: 'M3 6h18v12H3zM3 10h18', expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', feed: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', plane: 'M2 16l20-8-6 12-3-5-5-2zM13 15l-2 5', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
 };
 function ic(name, size = 20) {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -449,7 +449,7 @@ function renderHub() {
       <button class="iconbtn" onclick="careerMenu()" title="Menü">${ic('menu')}</button>
       <div class="chead-who" onclick="editPlayer(0)">${avatar(u, 40)}
         <div><b>${esc(u.name)}</b><span>${u.card ? 'Tour Card bis ' + seasonYear(u.cardUntil) : 'Ohne Tour Card'} · ${esc(homeCity())}</span></div></div>
-      ${inboxBtn()}
+      <div class="chead-btns">${typeof feedBtn === 'function' ? feedBtn() : ''}${inboxBtn()}</div>
     </div>
     <div class="rankcard">
       <div class="rc-rank"><span>Welt­rang</span><b>${oom(u) > 0 ? rk : '–'}</b>${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'} ${Math.abs(mv)}</i>` : '<i class="mut">–</i>'}</div>
@@ -491,7 +491,7 @@ function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
   let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h += nextEventCard() + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML()) + (typeof chalHTML === 'function' && !S.post ? chalHTML() : '');
+  h += nextEventCard() + (typeof feedHomeHTML === 'function' ? feedHomeHTML() : '') + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML()) + (typeof chalHTML === 'function' && !S.post ? chalHTML() : '');
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
   const lastM = S.avgHistory.slice(-10);
   const u = U();
