@@ -206,15 +206,19 @@ function previewPack(k) {
 }
 
 /* ---------------- Einstellungen im Profil ---------------- */
-function prefsSectionHTML() {
+function prefsSectionHTML() { return `<div class="sec">Darstellung</div>` + prefsLookHTML() + `<div class="sec">Caller, Sound & Vibration</div>` + prefsSoundHTML(); }
+function prefsLookHTML() {
   const st = APP.settings;
   const chip = (k, cur, val, label) => `<button class="chip ${cur === val ? 'on' : ''}" onclick="setLook('${k}','${val}')">${label}</button>`;
-  return `<div class="sec">Darstellung</div><div class="card">
+  return `<div class="card">
       <label class="nomt">Farbschema</label><div class="chips">${chip('theme', st.theme || 'dark', 'dark', 'Dunkel')}${chip('theme', st.theme || 'dark', 'light', 'Hell')}${chip('theme', st.theme || 'dark', 'auto', 'Wie das Handy')}</div>
       <label>Schriftgröße</label><div class="chips">${Object.entries(FONT_SIZES).map(([k, [t]]) => chip('fontSize', st.fontSize || 'normal', k, t)).join('')}</div>
       <p class="hint">Die Schriftgröße gilt für Menüs, Listen und Statistiken. Im Match gibt es zusätzlich die Großanzeige.</p>
-    </div>
-    <div class="sec">Caller, Sound & Vibration</div><div class="card">
+    </div>`;
+}
+function prefsSoundHTML() {
+  const st = APP.settings;
+  return `<div class="card">
       <button class="rowbtn" onclick="callerSetup()">${ic('mic', 18)}<span>Caller</span><small>Harry${st.caller ? '' : ' · aus'}</small></button>
       <label>Soundpaket</label><div class="chips">${Object.entries(SOUND_PACKS).map(([k, t]) => `<button class="chip ${(st.soundPack || 'classic') === k ? 'on' : ''}" onclick="APP.settings.soundPack='${k}';saveApp();previewPack('${k}');go('profile')">${t}</button>`).join('')}</div>
       <div class="switch"><span>Vibration bei Treffern<small>${esc(hapticSupportText())}</small></span><input type="checkbox" ${st.haptics ? 'checked' : ''} onchange="APP.settings.haptics=this.checked;saveApp();if(this.checked)haptic('big')"></div>

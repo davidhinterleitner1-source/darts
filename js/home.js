@@ -207,25 +207,45 @@ function startLocal() {
 }
 
 /* ================= Statistik ================= */
-function renderAppStats() {
-  NAV = 'stats';
-  const pid = statsPid ?? APP.main; statsPid = pid;
-  const pr = profile(pid);
-  const ps = pStats(pid), C = ps.x01;
-  const sel = APP.profiles.length > 1 ? `<div class="chips">${APP.profiles.map(p => `<button class="chip ${p.pid === pid ? 'on' : ''}" onclick="statsPid=${p.pid};go('stats')">${esc(p.name)}</button>`).join('')}</div>` : '';
+// Spielstärke grob nach Average (für den Ring auf der Spielerkarte)
+function avgLevel(a) { return a >= 95 ? 'Weltklasse' : a >= 85 ? 'Profi' : a >= 72 ? 'Stark' : a >= 58 ? 'Liga' : a >= 42 ? 'Hobby' : a > 0 ? 'Einsteiger' : 'Neu'; }
+function bigRing(v, max = 110) {
+  const r = 44, c = 2 * Math.PI * r, f = clamp(v / max, 0, 1);
+  return `<svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true"><defs><linearGradient id="stRingG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset=".55" stop-color="#ff3d2e"/><stop offset="1" stop-color="#c8102e"/></linearGradient></defs>
+    <circle cx="56" cy="56" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>
+    ${f > 0 ? `<circle class="st-ring-arc" cx="56" cy="56" r="${r}" fill="none" stroke="url(#stRingG)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 56 56)"/>` : ''}</svg>`;
+}
+function statsHeroHTML(pr, ps, C) {
   const avg = C.darts ? C.points / C.darts * 3 : 0;
-  const tiles = [
-    [f1(C.f9d ? C.f9p / C.f9d * 3 : 0), 'First 9'], [pct(C.coHit, C.coAtt), 'Checkout'], [pct(C.wins, C.matches), 'Siegquote'],
-    [`${C.wins}–${C.matches - C.wins}`, 'Matches'], [`${C.legsWon}/${C.legs}`, 'Legs'], [f1(C.hiAvg), 'Bester Match-Ø'],
-    [C.s180, '180'], [C.s140, '140+'], [C.s100, '100+'],
-    [C.hiCo || '–', 'High Finish'], [C.bestLeg || '–', 'Bestes Leg'], [C.hiScore || '–', 'Höchster Score'],
-  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
-  const tabBody = typeof statsTabBody === 'function' ? statsTabBody(pid) : null;
-  if (tabBody != null) return shell(pageTop('Statistik', 'Lokale Spiele und Training'), sel + statsTabsHTML() + tabBody);
-  let h = sel + (typeof statsTabsHTML === 'function' ? statsTabsHTML() : '') + `<div class="bigstat"><div><span class="kicker">X01-Average · ${esc(pr?.name || '')}</span><div class="huge">${f1(avg)}</div><span class="mut small">${C.matches} Matches</span></div>${ringGauge(avg)}</div>
-    <div class="stat-grid">${tiles}</div>`;
-  if (ps.avgs.length > 1) h += `<div class="sec">Average-Verlauf</div><div class="card">${avgChart(ps.avgs.slice(-40))}</div>`;
-  h += dblStatsHTML(C);
+  const A = ps.avgs || [], last = A.slice(-5), prev = A.slice(-10, -5);
+  const mean = L => L.reduce((s, x) => s + x.a, 0) / L.length;
+  const tr = prev.length === 5 ? mean(last) - mean(prev) : null;
+  const form = A.slice(-10).map(x => `<i class="${x.w ? 'w' : 'l'}" title="Ø ${f1(x.a)}">${x.w ? 'S' : 'N'}</i>`).join('');
+  return `<div class="st-hero">
+    <div class="st-top">${pr ? avatar(pr, 40) : ''}<div class="nmc"><b>${esc(pr?.name || '')} <span class="fl">${flagOf(pr?.country)}</span></b><small>${C.matches} Matches · ${C.wins} Siege · ${C.legsWon}/${C.legs} Legs</small></div></div>
+    <div class="st-main"><div class="st-left"><span class="kicker">X01-Average</span><div class="st-avg">${C.darts ? f1(avg) : '–'}</div>
+      ${tr != null ? `<span class="st-trend ${tr >= 0 ? 'up' : 'down'}">${tr >= 0 ? '▲' : '▼'} ${f1(Math.abs(tr))}<small>letzte 5 zu den 5 davor</small></span>` : `<span class="st-trend">${C.matches ? 'Trend ab 10 Matches' : 'Noch keine Matches'}</span>`}</div>
+      <div class="st-ring">${bigRing(avg)}<div><b class="${avgLevel(avg).length > 6 ? 'sm' : ''}">${avgLevel(avg)}</b><small>Level</small></div></div></div>
+    ${form ? `<div class="st-form"><span>Form</span><div>${form}</div></div>` : ''}
+  </div>`;
+}
+function statsOverviewHTML(pid, pr, ps, C) {
+  let h = statsHeroHTML(pr, ps, C);
+  if (!C.matches) h += `<div class="st-empty">${ic('target', 26)}<div><b>Deine Statistik wartet</b><small>Spiel ein X01-Match – danach siehst du hier Average, Checkout-Quote, 180er und Rekorde.</small></div><button class="btn primary sm" onclick="go('play')">Spielen</button></div>`;
+  else {
+    const f9 = C.f9d ? C.f9p / C.f9d * 3 : 0;
+    const kpi = (v, l, f) => `<div class="st-kpi"><b>${v}</b><span>${l}</span><i><em style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></em></i></div>`;
+    h += `<div class="st-kpis">${kpi(f1(f9), 'First 9', f9 / 110)}${kpi(pct(C.coHit, C.coAtt), 'Checkout', C.coAtt ? C.coHit / C.coAtt / .5 : 0)}${kpi(pct(C.wins, C.matches), 'Siegquote', C.wins / C.matches)}</div>`;
+    const per = n => C.matches ? `${(n / C.matches).toFixed(1).replace('.', ',')} pro Match` : '';
+    h += `<div class="st-tons"><div class="t180"><b>${C.s180}</b><span>180er</span><small>${per(C.s180)}</small></div><div><b>${C.s140}</b><span>140+</span><small>${per(C.s140)}</small></div><div><b>${C.s100}</b><span>100+</span><small>${per(C.s100)}</small></div></div>`;
+    const recs = [['star', C.hiCo || '–', 'High Finish'], ['target', C.bestLeg ? C.bestLeg + '<small> Darts</small>' : '–', 'Bestes Leg'], ['up', C.hiScore || '–', 'Höchster Score'], ['trophy', C.hiAvg ? f1(C.hiAvg) : '–', 'Bester Match-Ø']];
+    h += `<div class="sec">Rekorde${C.nine ? ` <span class="gold">· ${C.nine}× Neun-Darter</span>` : ''}</div><div class="st-recs">${recs.map(([i, v, l]) => `<div><span class="ri">${ic(i, 15)}</span><b>${v}</b><small>${l}</small></div>`).join('')}</div>`;
+  }
+  if (ps.avgs.length > 1) {
+    const L = ps.avgs.slice(-40), best = Math.max(...L.map(x => x.a));
+    h += `<div class="sec">Average-Verlauf</div><div class="card chartcard"><div class="cc-h"><span>Letzte ${L.length} Matches</span><b>Bestes ${f1(best)}</b></div>${avgChart(L)}</div>`;
+  }
+  if (C.matches) h += dblStatsHTML(C);
   const CC = ps.cricket;
   h += `<div class="sec">Cricket</div>${CC && CC.games ? `<div class="stat-grid">
       <div class="stat"><b>${(CC.marks / Math.max(1, CC.visits)).toFixed(2)}</b><span>MPR</span></div>
@@ -236,39 +256,79 @@ function renderAppStats() {
       <div class="stat"><b>${pct(CC.wins, CC.games)}</b><span>Siegquote</span></div></div>`
     : '<p class="hint">Noch kein Cricket gespielt.</p>'}`;
   h += partyStatsHTML(pid);
-  h += `<div class="sec">Trainingsrekorde</div><div class="list">${Object.entries(TRAININGS).map(([k, t]) => {
+  h += `<div class="sec">Trainingsrekorde</div><div class="trgrid">${Object.entries(TRAININGS).map(([k, t]) => {
     const r = APP.records[pid]?.[k];
-    return `<div class="li click" onclick="NAV='train';trainPid=${pid};trainSetup('${k}')"><div class="nmc"><b>${t.name}</b><small>${r ? `${r.plays}× gespielt · zuletzt ${fmtRec(k, r.last)}` : 'Noch nicht gespielt'}</small></div><div class="val">${r ? fmtRec(k, r.best) : '–'}<small>${t.unit}</small></div></div>`;
+    return `<button class="trc ${r ? '' : 'new'}" onclick="NAV='train';trainPid=${pid};trainSetup('${k}')"><span>${t.name}</span><b>${r ? fmtRec(k, r.best) : '–'}<small> ${t.unit}</small></b><small>${r ? `${r.plays}× gespielt · zuletzt ${fmtRec(k, r.last)}` : 'Noch nicht gespielt'}</small></button>`;
   }).join('')}</div>
-  <p class="hint">Karriere-Statistiken findest du im jeweiligen Spielstand unter Karriere → Statistik.</p>`;
-  shell(pageTop('Statistik', 'Lokale Spiele und Training'), h);
+  <button class="rowbtn" style="margin-top:12px" onclick="renderCareerMenu()">${ic('trophy', 18)}<span>Karriere-Statistik</span><small>im Spielstand unter Statistik</small></button>`;
+  return h;
+}
+function renderAppStats() {
+  NAV = 'stats';
+  const pid = statsPid ?? APP.main; statsPid = pid;
+  const pr = profile(pid);
+  const ps = pStats(pid), C = ps.x01;
+  const sel = APP.profiles.length > 1 ? `<div class="pchips">${APP.profiles.map(p => `<button class="${p.pid === pid ? 'on' : ''}" onclick="statsPid=${p.pid};go('stats')">${avatar(p, 24)}<span>${esc(p.name)}</span></button>`).join('')}</div>` : '';
+  const tabs = typeof statsTabsHTML === 'function' ? statsTabsHTML() : '';
+  const tabBody = typeof statsTabBody === 'function' ? statsTabBody(pid) : null;
+  shell(pageTop('Statistik', 'Lokale Spiele und Training'), sel + tabs + (tabBody != null ? tabBody : statsOverviewHTML(pid, pr, ps, C)));
 }
 
 /* ================= Profil & Einstellungen ================= */
-function renderProfilePage() {
-  NAV = 'profile';
+let PROF_TAB = 'match';
+function profileHeroHTML(m) {
+  const C = pStats(m.pid).x01, avg = C.darts ? C.points / C.darts * 3 : 0;
+  const land = (COUNTRIES[m.country] || {}).name || '';
+  return `<div class="prof-hero">
+    <button class="ph-av" onclick="editProfile(${m.pid})" aria-label="Profil bearbeiten">${avatar(m, 96)}<i>${ic('edit', 14)}</i></button>
+    <span class="kicker">${flagOf(m.country)} ${esc(land)}</span>
+    <h2>${esc(m.name)}</h2>${m.nick ? `<div class="ph-nick">„${esc(m.nick)}“</div>` : ''}
+    ${m.walkon ? `<div class="ph-song">${ic('play', 12)} ${esc(m.walkon)}</div>` : ''}
+    <div class="ph-stats"><div><b>${C.matches}</b><span>Matches</span></div><div><b>${C.darts ? f1(avg) : '–'}</b><span>Average</span></div><div><b>${C.matches ? Math.round(C.wins / C.matches * 100) + '%' : '–'}</b><span>Siege</span></div><div><b>${C.s180}</b><span>180er</span></div></div>
+    <div class="row"><button class="btn" onclick="editProfile(${m.pid})">${ic('edit', 16)} Bearbeiten</button><button class="btn primary" onclick="statsPid=${m.pid};statsTab='over';go('stats')">${ic('chart', 16)} Statistik</button></div>
+  </div>`;
+}
+function matchSettingsHTML() {
   const st = APP.settings;
-  let h = `<div class="sec nomt">Spielerprofile</div><div class="list">${APP.profiles.map(p => `<div class="li click" onclick="editProfile(${p.pid})">${avatar(p, 42)}
-      <div class="nmc"><b>${esc(p.name)} <span class="fl">${flagOf(p.country)}</span></b><small>${p.nick ? '„' + esc(p.nick) + '“ · ' : ''}${pStats(p.pid).x01.matches} Matches · Ø ${f1(profileAvg(p.pid))}</small></div>
-      ${p.pid === APP.main ? '<span class="tag t-tour">Ich</span>' : ''}</div>`).join('')}</div>
-    <button class="btn block" style="margin-top:10px" onclick="editProfile(null)">${ic('plus', 16)} Profil hinzufügen</button>
-    <div class="sec">Einstellungen</div><div class="card">
-      <div class="switch"><span>Caller-Ansagen<small>Scores werden angesagt</small></span><input type="checkbox" ${st.caller ? 'checked' : ''} onchange="APP.settings.caller=this.checked;saveApp()"></div>
-      <div class="switch"><span>Soundeffekte</span><input type="checkbox" ${st.sounds ? 'checked' : ''} onchange="APP.settings.sounds=this.checked;saveApp()"></div>
-      <div class="switch"><span>Darts aufs Doppel erfassen<small>Aufnahme-Eingabe: Nachfrage für eine echte Checkout-Quote</small></span><input type="checkbox" ${st.dblTrack ? 'checked' : ''} onchange="APP.settings.dblTrack=this.checked;saveApp()"></div>
-      <div class="switch"><span>Einzeldart-Eingabe als Standard<small>jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik</small></span><input type="checkbox" ${st.dartInput ? 'checked' : ''} onchange="APP.settings.dartInput=this.checked;saveApp()"></div>
-      <div class="switch"><span>Großanzeige im Match<small>Restpunkte riesig – gut lesbar vom Oche</small></span><input type="checkbox" ${st.bigView ? 'checked' : ''} onchange="APP.settings.bigView=this.checked;saveApp()"></div>
-      <div class="switch"><span>Dartboard anzeigen<small>zeigt, wo die Darts stecken – bei Score-Eingabe geschätzt</small></span><input type="checkbox" ${st.board !== false ? 'checked' : ''} onchange="APP.settings.board=this.checked;saveApp()"></div>
-      <div class="switch"><span>Bildschirm wach halten<small>während Matches und Training</small></span><input type="checkbox" ${st.wake ? 'checked' : ''} onchange="APP.settings.wake=this.checked;saveApp()"></div>
-      <p class="hint">Spracheingabe: im Match auf das Mikrofon tippen und Scores ansagen („hundertvierzig“, „Check“, „No Score“, „Zurück“). Bei der Einzeldart-Eingabe und im Cricket: „Triple zwanzig, Single fünf, Doppel sechzehn“. ${voiceSupported() ? '' : '<b>Dieser Browser unterstützt keine Spracheingabe.</b>'}</p>
+  const sw = (k, t, s, on) => `<div class="switch"><span>${t}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" ${on ? 'checked' : ''} onchange="APP.settings.${k}=this.checked;saveApp()"></div>`;
+  return `<div class="card">
+      ${sw('caller', 'Caller-Ansagen', 'Scores werden angesagt', st.caller)}
+      ${sw('sounds', 'Soundeffekte', '', st.sounds)}
+      ${sw('dblTrack', 'Darts aufs Doppel erfassen', 'Aufnahme-Eingabe: Nachfrage für eine echte Checkout-Quote', st.dblTrack)}
+      ${sw('dartInput', 'Einzeldart-Eingabe als Standard', 'jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik', st.dartInput)}
+      ${sw('bigView', 'Großanzeige im Match', 'Restpunkte riesig – gut lesbar vom Oche', st.bigView)}
+      ${sw('board', 'Dartboard anzeigen', 'zeigt, wo die Darts stecken – bei Score-Eingabe geschätzt', st.board !== false)}
+      ${sw('wake', 'Bildschirm wach halten', 'während Matches und Training', st.wake)}
       <label>Tempo der Bot-Würfe</label><select onchange="APP.settings.speed=this.value;saveApp()">
         ${[['fast', 'Schnell'], ['normal', 'Normal'], ['slow', 'Langsam']].map(([k, t]) => `<option value="${k}" ${st.speed === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    </div>
-    ${typeof prefsSectionHTML === 'function' ? prefsSectionHTML() : ''}
-    ${typeof dataSectionHTML === 'function' ? dataSectionHTML() : ''}
-    <p class="center tiny mut">Darts · Version 3.1</p>`;
+      <p class="hint">Spracheingabe: im Match auf das Mikrofon tippen und Scores ansagen („hundertvierzig“, „Check“, „No Score“, „Zurück“). Bei der Einzeldart-Eingabe und im Cricket: „Triple zwanzig, Single fünf, Doppel sechzehn“. ${voiceSupported() ? '' : '<b>Dieser Browser unterstützt keine Spracheingabe.</b>'}</p>
+    </div>`;
+}
+function renderProfilePage() {
+  NAV = 'profile';
+  const st = APP.settings, m = mainProfile();
+  const others = APP.profiles.filter(p => p !== m);
+  let h = m ? profileHeroHTML(m) : '';
+  h += `<div class="sec">${m ? 'Weitere Spieler' : 'Spieler'}</div><div class="prof-row">${others.map(p => `<button class="pr-card" onclick="editProfile(${p.pid})">${avatar(p, 46)}<b>${esc(p.name)}</b><small>${pStats(p.pid).x01.matches} Matches · Ø ${f1(profileAvg(p.pid))}</small></button>`).join('')}
+    <button class="pr-card add" onclick="editProfile(null)"><span class="pr-plus">${ic('plus', 22)}</span><b>Neuer Spieler</b><small>für Matches am selben Handy</small></button></div>`;
+  const themeT = { dark: 'Dunkel', light: 'Hell', auto: 'Wie das Handy' }[st.theme || 'dark'] || 'Dunkel';
+  const fontT = typeof FONT_SIZES !== 'undefined' && FONT_SIZES[st.fontSize || 'normal'] ? FONT_SIZES[st.fontSize || 'normal'][0] : 'Normal';
+  const packT = typeof SOUND_PACKS !== 'undefined' ? SOUND_PACKS[st.soundPack || 'classic'] || '' : '';
+  const bkT = typeof SYNCM !== 'undefined' && typeof agoText === 'function' ? 'Sicherung ' + agoText(SYNCM.lastBackupAt) : 'Sicherung & Abgleich';
+  const tiles = [['match', 'target', 'Match & Eingabe', `Caller ${st.caller ? 'an' : 'aus'} · ${st.dartInput ? 'Einzeldarts' : 'Aufnahme'}`],
+    ['look', 'grid', 'Darstellung', `${themeT} · Schrift ${fontT}`],
+    ['sound', 'mic', 'Caller & Sound', `Harry · ${packT}`],
+    ['data', 'save', 'Daten & Sicherung', bkT]];
+  if (!tiles.some(t => t[0] === PROF_TAB)) PROF_TAB = 'match';
+  h += `<div class="sec">Einstellungen</div><div class="set-tiles">${tiles.map(([k, i, t, s]) => `<button class="${PROF_TAB === k ? 'on' : ''}" onclick="PROF_TAB='${k}';go('profile')"><span class="sti">${ic(i, 18)}</span><b>${t}</b><small>${esc(s)}</small></button>`).join('')}</div>`;
+  let body = '';
+  if (PROF_TAB === 'match') body = matchSettingsHTML();
+  else if (PROF_TAB === 'look') body = typeof prefsLookHTML === 'function' ? prefsLookHTML() : '';
+  else if (PROF_TAB === 'sound') body = typeof prefsSoundHTML === 'function' ? prefsSoundHTML() : '';
+  else body = typeof dataSectionHTML === 'function' ? dataSectionHTML() : '';
+  h += `<div class="set-body">${body}</div><p class="center tiny mut" style="margin-top:18px">Darts · Version 3.1</p>`;
   shell(pageTop('Profil', 'Spieler und Einstellungen'), h);
-  if (typeof fillDataSection === 'function') fillDataSection();
+  if (PROF_TAB === 'data' && typeof fillDataSection === 'function') fillDataSection();
 }
 let profPhoto;
 let editProfilePid = null;

@@ -1060,7 +1060,9 @@ function avgChart(hist) {
   const Y = v => H - 16 - (v - mn) / Math.max(1, mx - mn) * (H - 28);
   const pts = hist.map((x, i) => `${X(i).toFixed(1)},${Y(x.a).toFixed(1)}`);
   const dots = hist.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.a).toFixed(1)}" r="2.8" fill="${x.w ? 'var(--green)' : 'var(--accent)'}"/>`).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}">
+  const area = `${X(0).toFixed(1)},${H - 16} ${pts.join(' ')} ${X(hist.length - 1).toFixed(1)},${H - 16}`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="avgArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3d2e" stop-opacity=".28"/><stop offset="1" stop-color="#ff3d2e" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="${area}" fill="url(#avgArea)"/>
     <line x1="${pad}" x2="${W}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="var(--line)"/><line x1="${pad}" x2="${W}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="var(--line)"/>
     <text x="0" y="${Y(mx) + 4}" fill="var(--mut)" font-size="10">${mx}</text><text x="0" y="${Y(mn) + 4}" fill="var(--mut)" font-size="10">${mn}</text>
     <polyline points="${pts.join(' ')}" fill="none" stroke="var(--txt)" stroke-width="1.6" stroke-linejoin="round"/>${dots}</svg>
