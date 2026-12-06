@@ -67,6 +67,10 @@ const ICONS = {
   train: 'M3 17l6-6 4 4 8-8M15 7h6v6', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', check: 'M5 12l5 5L20 7', play: 'M7 4l13 8-13 8z',
   up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M18 13l-6 6-6-6', save: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3',
   card: 'M3 6h18v12H3zM3 10h18', expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', feed: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', plane: 'M2 16l20-8-6 12-3-5-5-2zM13 15l-2 5', exit: 'M10 17l-5-5 5-5M5 12h12M14 4h6v16h-6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  sound: 'M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19.5 6a8 8 0 0 1 0 12', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  phone: 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2', tv: 'M3 6h18v12H3zM8 21h8M9 2l3 3 3-3', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5h.01',
+  cloud: 'M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2', dl: 'M12 4v11M7 10l5 5 5-5M5 20h14', ul: 'M12 16V5M7 10l5-5 5 5M5 20h14',
+  sliders: 'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4', photo: 'M3 6h18v13H3zM7 16l4-4 3 3 2-2 4 4M8 10h.01', shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
 };
 function ic(name, size = 20) {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -383,7 +387,7 @@ function renderCreate(slot) {
     <div class="sec">Karriere</div>
     <div class="card">
       <label class="nomt">CPU-Schwierigkeit</label>
-      <select id="c_diff">${DIFFS.map(d => `<option value="${d[0]}" ${d[0] === 'standard' ? 'selected' : ''}>${diffLabel(d[0])}</option>`).join('')}</select>
+      <input type="hidden" id="c_diff" value="standard"><div class="diff-grid in-card">${DIFFS.map(d => `<button type="button" class="${d[0] === 'standard' ? 'on' : ''}" onclick="$('#c_diff').value='${d[0]}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this))">${diffTileText(d)}</button>`).join('')}</div>
       <p class="hint">Bestimmt, wie stark die Gegner auf der Tour spielen. Die Spitzenspieler liegen am oberen Ende des Bereichs, schwächere Tour-Spieler am unteren. Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest.</p>
       <label>Start</label>
       ${typeof startOptsHTML === 'function' ? startOptsHTML() : '<select id="c_start"><option value="qs" selected>Ohne Tour Card – Q-School & Challenge Tour</option><option value="card">Mit Tour Card</option></select>'}
@@ -501,12 +505,31 @@ function jumpBar() {
   main.insertBefore(bar, main.firstChild);
 }
 function careerMenu() {
-  modal(`<h2>Karriere-Menü</h2>
-    <button class="menu-item" onclick="closeModal();exitCareer()">${ic('save')}<span><b>Spielstände</b><small>Speichern und zur Spielstand-Auswahl</small></span></button>
-    <button class="menu-item" onclick="closeModal();if(S)save();unloadCareer();go('play')">${ic('exit')}<span><b>Hauptmenü</b><small>Speichern und zurück zur App</small></span></button>
-    <button class="menu-item" onclick="closeModal()">${ic('close')}<span><b>Schließen</b></span></button>`);
+  const u = U(), ev = currentEvent(), nU = unreadMails(), iss = (S.paper && S.paper.issues) || [];
+  const got = ACHIEVEMENTS.filter(a => S.achievements[a.id]).length;
+  const to = (tab, more) => `closeModal();TAB='${tab}';${more ? `MORE_TAB='${more}';` : ''}renderHub();window.scrollTo(0,0)`;
+  const tiles = [['mail', 'Postfach', nU ? `${nU} ungelesen` : 'alles gelesen', to('mail'), nU > 0],
+    ...(iss.length && typeof showPaper === 'function' ? [['feed', 'Kurier', iss[0].read ? 'zum Nachlesen' : 'neue Ausgabe', 'closeModal();showPaper(0)', !iss[0].read]] : [['feed', 'Nachrichten', 'alle Meldungen', to('more', 'news')]]),
+    ['trophy', 'Erfolge', `${got} / ${ACHIEVEMENTS.length}`, to('more', 'ach')], ['card', 'Finanzen', shortMoney(S.money), to('more', 'money')],
+    ['star', 'Darts-Welt', 'Rekorde & mehr', to('more', 'world')], ['sliders', 'Einstellungen', diffInfo(S.settings.diff) ? diffInfo(S.settings.diff)[1] : 'Schwierigkeit', to('more', 'save')]];
+  modal(`<div class="km-head">${avatar(u, 52)}<div class="km-who"><span class="kicker">Karriere · Spielstand ${SLOT}</span><b>${esc(u.name)}</b>
+      <small>${oom(u) > 0 ? '#' + rankOf(0) + ' der Welt' : 'Noch ohne Weltrang'}${ev ? ' · KW ' + ev.kw : ''} · ${seasonYear()}</small></div>
+      <button class="km-x" onclick="closeModal()" aria-label="Schließen">${ic('close', 18)}</button></div>
+    <div class="km-grid">${tiles.map(([i, t, s, a, dot]) => `<button onclick="${a}"><span class="km-ic">${ic(i, 20)}${dot ? '<i class="km-dot"></i>' : ''}</span><b>${t}</b><small>${esc(String(s))}</small></button>`).join('')}</div>
+    <div class="km-acts">
+      <button class="km-act" onclick="closeModal();exitCareer()"><span class="km-ic">${ic('save', 20)}</span><span><b>Spielstände</b><small>Speichern und Spielstand wechseln</small></span></button>
+      <button class="km-act" onclick="closeModal();if(S)save();unloadCareer();go('play')"><span class="km-ic">${ic('exit', 20)}</span><span><b>Zum Hauptmenü</b><small>Speichern und zurück zur App</small></span></button>
+    </div>`);
 }
 
+// Schwierigkeits-Kachel: Name (mit Trennstelle fürs Handy) und CPU-Bereich
+function diffTileText(d) { return `<b>${d[1].replace('geschritten', 'ge&shy;schritten')}</b><small>${d[0] === 'real' ? 'echte Profis' : d[2] ? `Ø ${d[2]}–${d[3]}` : 'passt sich an'}</small>`; }
+// Menü-Blatt für laufende Spiele (Match, Cricket, Partyspiele)
+function gameMenu(kicker, title, sub, acts, tip = '') {
+  modal(`<div class="pm-head"><span class="kicker">${kicker}</span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+    <div class="km-acts">${acts.map(a => `<button class="km-act ${a.cls || ''}" onclick="closeModal();${a.act || ''}"><span class="km-ic">${ic(a.ic, 20)}</span><span><b>${a.t}</b>${a.s ? `<small>${a.s}</small>` : ''}</span></button>`).join('')}</div>
+    ${tip ? `<p class="pm-tip">${tip}</p>` : ''}`);
+}
 function goalsHTML() {
   if (!S.goals || S.goals.season !== S.season) return '';
   return `<div class="sec">Saisonziele ${seasonYear()}<span>Prämie zum Saisonende</span></div><div class="list">${S.goals.list.map(g => {
@@ -1147,33 +1170,31 @@ function hubMore() {
   const hasWorld = typeof tvMoreHTML === 'function';
   const tiles = [['ach', 'trophy', 'Erfolge', `${got} / ${ACHIEVEMENTS.length}`], ['money', 'card', 'Finanzen', shortMoney(S.money)],
     ...(hasWorld ? [['world', 'star', 'Darts-Welt', 'Kurier · Rekorde · HoF']] : []),
-    ['squad', 'users', 'Kader & Fotos', `${S.players.filter(p => !p.retired).length} Spieler`], ['news', 'feed', 'Nachrichten', 'Alle Meldungen'], ['save', 'save', 'Spielstand', `Platz ${SLOT} · ${(diffInfo(st.diff) ? diffLabel(st.diff) : 'Dynamisch').split(' – ')[0]}`]];
+    ['squad', 'users', 'Kader & Fotos', `${S.players.filter(p => !p.retired).length} Spieler`], ['news', 'feed', 'Nachrichten', 'Alle Meldungen'], ['save', 'sliders', 'Einstellungen', `Platz ${SLOT} · ${(diffInfo(st.diff) ? diffLabel(st.diff) : 'Dynamisch').split(' – ')[0]}`]];
   if (!tiles.some(t => t[0] === MORE_TAB)) MORE_TAB = 'ach';
   let h = `<div class="more-tiles">${tiles.map(([k, i, t, sub]) => `<button class="${MORE_TAB === k ? 'on' : ''}" onclick="MORE_TAB='${k}';renderHub()"><span class="sti">${ic(i, 18)}</span><b>${t}</b><small>${esc(String(sub))}</small></button>`).join('')}</div><div class="set-body">`;
   if (MORE_TAB === 'ach') h += (S.scenario && typeof scnHomeHTML === 'function' ? `<div class="sec nomt">Szenario</div>${scnHomeHTML()}<div class="sec">Erfolge</div>` : '') + achieveHTML();
   else if (MORE_TAB === 'money') h += financeHTML();
   else if (MORE_TAB === 'world') h += tvMoreHTML() + (typeof legacyHTML === 'function' ? legacyHTML() : '');
   else if (MORE_TAB === 'news') h += `<div class="sec nomt">Alle Nachrichten</div><div class="list news">${newsList(150)}</div>`;
-  else if (MORE_TAB === 'squad') h += `<div class="sec nomt">Spieler & Kader</div><div class="card">
-      <p class="hint nomt">In den Tabellen auf einen Spieler tippen, um Name, Nation, Stärke und Foto zu ändern. Oder einen kompletten Kader laden:</p>
-      <button class="btn block" onclick="importPrivateRoster()">Echte Spieler laden (private Datei)</button>
-      <button class="btn block" onclick="$('#rimp').click()">Kaderdatei importieren</button>
-      <input id="rimp" type="file" accept=".json,application/json" class="hidden" onchange="importRosterFile(this.files[0])">
-      <button class="btn block" onclick="exportRoster()">Kader als Vorlage exportieren</button>
-      ${typeof facesDialog === 'function' ? `<button class="btn block" onclick="facesDialog()">${ic('plus', 16)} Fotos & Logos${FACE_LIST.length ? ` (${FACE_LIST.length})` : ''}</button>` : ''}
-    </div>`;
-  else h += `<div class="sec nomt">Karriere-Einstellungen</div><div class="card">
-      <label class="nomt">CPU-Schwierigkeit</label><select onchange="S.settings.diff=this.value;save();renderHub()">
-        ${DIFFS.map(d => `<option value="${d[0]}" ${st.diff === d[0] ? 'selected' : ''}>${diffLabel(d[0])}</option>`).join('')}
-        ${!diffInfo(st.diff) ? `<option value="${st.diff}" selected>Alt: ${st.diff}</option>` : ''}</select>
-      <p class="hint">Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest. Caller, Sounds und Doppel-Erfassung stellst du im Hauptmenü unter Profil ein.</p>
-    </div>
-    <div class="sec">Spielstand ${SLOT}</div><div class="card">
-      <button class="btn block" onclick="exportSave()">${ic('save', 16)} Spielstand exportieren</button>
-      <button class="btn block" onclick="$('#imp').click()">Spielstand in diesen Platz importieren</button>
-      <input id="imp" type="file" accept=".json,application/json" class="hidden" onchange="importSave(this.files[0])">
-      <button class="btn danger block" onclick="askDeleteSlot(${SLOT})">Spielstand löschen</button>
-    </div>`;
+  else if (MORE_TAB === 'squad') h += sgGroup('Spieler & Kader', [
+      sgLink('users', 'c-gold', 'Echte Spieler laden', 'aus der privaten Datei auf diesem Gerät', 'importPrivateRoster()'),
+      sgLink('dl', 'c-blue', 'Kaderdatei importieren', 'eigenen Kader als JSON laden', "$('#rimp').click()"),
+      sgLink('ul', 'c-green', 'Kader als Vorlage exportieren', 'zum Bearbeiten am PC', 'exportRoster()'),
+      typeof facesDialog === 'function' ? sgLink('photo', 'c-purple', 'Fotos & Logos', FACE_LIST.length ? `${FACE_LIST.length} geladen` : 'eigene Bilder hinzufügen', 'facesDialog()') : ''],
+      'Tipp: In den Tabellen auf einen Spieler tippen, um Name, Nation, Stärke und Foto zu ändern.')
+    + `<input id="rimp" type="file" accept=".json,application/json" class="hidden" onchange="importRosterFile(this.files[0])">`;
+  else {
+    const dOn = d => st.diff === d[0];
+    h += `<div class="sgrp"><div class="sg-h">CPU-Schwierigkeit</div><div class="diff-grid">${DIFFS.map(d => `<button class="${dOn(d) ? 'on' : ''}" onclick="S.settings.diff='${d[0]}';save();renderHub()">${diffTileText(d)}</button>`).join('')}
+        ${!diffInfo(st.diff) ? `<button class="on"><b>Alt</b><small>${esc(st.diff)}</small></button>` : ''}</div>
+      <p class="sg-foot"><b>${esc(diffLabel(st.diff))}.</b> Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest. Caller, Sounds und Doppel-Erfassung stellst du im Hauptmenü unter Profil ein.</p></div>`
+      + sgGroup(`Spielstand ${SLOT}`, [
+        sgLink('ul', 'c-green', 'Spielstand exportieren', 'als Datei sichern', 'exportSave()'),
+        sgLink('dl', 'c-blue', 'Spielstand importieren', 'in diesen Platz laden', "$('#imp').click()"),
+        sgLink('trash', 'c-red', 'Spielstand löschen', 'mit Sicherheitsabfrage', `askDeleteSlot(${SLOT})`, '', 'danger')])
+      + `<input id="imp" type="file" accept=".json,application/json" class="hidden" onchange="importSave(this.files[0])">`;
+  }
   return h + '</div>';
 }
 function financeHTML() {

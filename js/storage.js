@@ -93,12 +93,13 @@ function storageHTML() {
   const rows = Object.entries(P_.slots).map(([n, b]) => [`Karriere ${n}${meta[n] ? ' · ' + meta[n].name : ''}`, b]);
   rows.push(['Fotos', P_.photos], ['Profile, Statistik & Training', P_.app], ['Sonstiges', P_.other]);
   const warn = u.pct >= 70;
-  return `<div class="sec">Speicherplatz</div><div class="card">
-    <div class="dstat"><span>Belegt</span><b class="${warn ? 'redt' : ''}">${fmtKB(u.total)} von ca. ${fmtKB(STORE_LIMIT)}</b></div>
-    <div class="store-bar"><i style="width:${Math.min(100, u.pct).toFixed(1)}%;${warn ? 'background:var(--accent)' : ''}"></i></div>
-    ${rows.filter(r => r[1]).map(([t, b]) => `<div class="dstat"><span>${esc(t)}</span><b>${fmtKB(b)}</b></div>`).join('')}
-    <button class="btn block" style="margin-top:12px" onclick="compactAllSlots(true)">Spielstände verkleinern</button>
-    <p class="hint">Spielstände wachsen mit jeder Saison. Am Saisonende wird automatisch aufgeräumt; „Verkleinern“ kürzt zusätzlich alte Verläufe (Matchlog, News, Duell-Historie). Titel, Ranglisten, Rekorde und Statistiken bleiben vollständig.${warn ? ' <b>Der Speicher wird knapp – erstelle sicherheitshalber eine Sicherungsdatei.</b>' : ''}</p></div>`;
+  const stat = (t, v) => `<div class="sg-row stat"><span class="sg-t"><b>${t}</b></span><em class="sg-val">${v}</em></div>`;
+  return `<div class="sgrp"><div class="sg-h">Speicherplatz</div><div class="sg-list">
+    <div class="store-hero"><div class="sth-top"><b class="${warn ? 'redt' : ''}">${fmtKB(u.total)}</b><span>von ca. ${fmtKB(STORE_LIMIT)} belegt</span><em class="${warn ? 'warn' : ''}">${Math.max(1, Math.round(u.pct))} %</em></div>
+    <div class="store-bar"><i style="width:${Math.min(100, u.pct).toFixed(1)}%;${warn ? 'background:var(--accent)' : ''}"></i></div></div>
+    ${rows.filter(r => r[1]).map(([t, b]) => stat(esc(t), fmtKB(b))).join('')}
+    <button class="sg-row" onclick="compactAllSlots(true)"><span class="sg-ic c-gold">${ic('shrink', 17)}</span><span class="sg-t"><b>Spielstände verkleinern</b><small>kürzt alte Verläufe – Titel und Statistiken bleiben</small></span></button></div>
+    <p class="sg-foot">Spielstände wachsen mit jeder Saison. Am Saisonende wird automatisch aufgeräumt; „Verkleinern“ kürzt zusätzlich alte Verläufe (Matchlog, News, Duell-Historie). Titel, Ranglisten, Rekorde und Statistiken bleiben vollständig.${warn ? ' <b>Der Speicher wird knapp – erstelle sicherheitshalber eine Sicherungsdatei.</b>' : ''}</p></div>`;
 }
 // alle Speicherplätze verkleinern (auch die gerade nicht geladenen)
 function compactAllSlots(deep) {

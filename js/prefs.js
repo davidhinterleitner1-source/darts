@@ -147,7 +147,7 @@ function callerSetup() {
   modal(`<h2>Caller</h2>
     <div class="caller-card">${ic('mic', 22)}<div><b>Harry</b><small>Aufgenommene Ansagen · KI-Stimme · Englisch wie im TV</small></div></div>
     <p class="hint">${ix && ix.keys ? `${ix.keys.length} Ansagen: alle Scores, Restpunkte, Game on, Game shot und mehr.` : ix === null ? 'Ansagen werden geladen …' : 'Die Ansagen konnten nicht geladen werden – prüfe die Internetverbindung.'}</p>
-    <div class="switch"><span>Caller-Ansagen<small>Scores werden angesagt</small></span><input type="checkbox" ${APP.settings.caller ? 'checked' : ''} onchange="APP.settings.caller=this.checked;saveApp()"></div>
+    <div class="sg-list">${sgSwitch('mic', 'c-red', 'Caller-Ansagen', 'Scores werden angesagt', APP.settings.caller, 'APP.settings.caller=this.checked;saveApp()')}</div>
     <button class="btn block" style="margin-top:12px" onclick="testCaller()">${ic('play', 16)} Probe hören</button>
     ${ix && ix.keys ? `<button class="btn block" style="margin-top:8px" id="stdl" onclick="studioOffline(this)">${ic('save', 16)} ${localStorage.getItem('dc_calls_off') ? 'Offline gespeichert – erneut speichern' : 'Für offline speichern'}</button>` : ''}
     ${typeof studioDiagHTML === 'function' ? studioDiagHTML() : ''}
@@ -208,24 +208,21 @@ function previewPack(k) {
 /* ---------------- Einstellungen im Profil ---------------- */
 function prefsSectionHTML() { return `<div class="sec">Darstellung</div>` + prefsLookHTML() + `<div class="sec">Caller, Sound & Vibration</div>` + prefsSoundHTML(); }
 function prefsLookHTML() {
-  const st = APP.settings;
-  const chip = (k, cur, val, label) => `<button class="chip ${cur === val ? 'on' : ''}" onclick="setLook('${k}','${val}')">${label}</button>`;
-  return `<div class="card">
-      <label class="nomt">Farbschema</label><div class="chips">${chip('theme', st.theme || 'dark', 'dark', 'Dunkel')}${chip('theme', st.theme || 'dark', 'light', 'Hell')}${chip('theme', st.theme || 'dark', 'auto', 'Wie das Handy')}</div>
-      <label>Schriftgröße</label><div class="chips">${Object.entries(FONT_SIZES).map(([k, [t]]) => chip('fontSize', st.fontSize || 'normal', k, t)).join('')}</div>
-      <p class="hint">Die Schriftgröße gilt für Menüs, Listen und Statistiken. Im Match gibt es zusätzlich die Großanzeige.</p>
-    </div>`;
+  const st = APP.settings, th = st.theme || 'dark', fs = st.fontSize || 'normal';
+  const thm = (k, t) => `<button class="thm ${th === k ? 'on' : ''}" onclick="setLook('theme','${k}')"><span class="thm-pv pv-${k}"><i></i><i></i><i></i></span><b>${t}</b></button>`;
+  return `<div class="sgrp"><div class="sg-h">Farbschema</div><div class="thm-row">${thm('dark', 'Dunkel')}${thm('light', 'Hell')}${thm('auto', 'Wie das Handy')}</div></div>
+    <div class="sgrp"><div class="sg-h">Schriftgröße</div><div class="fs-row">${Object.entries(FONT_SIZES).map(([k, [t, f]]) => `<button class="${fs === k ? 'on' : ''}" onclick="setLook('fontSize','${k}')"><b style="font-size:${Math.round(17 * f)}px">Aa</b><small>${t}</small></button>`).join('')}</div>
+    <p class="sg-foot">Gilt für Menüs, Listen und Statistiken. Im Match gibt es zusätzlich die Großanzeige.</p></div>`;
 }
 function prefsSoundHTML() {
-  const st = APP.settings;
-  return `<div class="card">
-      <button class="rowbtn" onclick="callerSetup()">${ic('mic', 18)}<span>Caller</span><small>Harry${st.caller ? '' : ' · aus'}</small></button>
-      <label>Soundpaket</label><div class="chips">${Object.entries(SOUND_PACKS).map(([k, t]) => `<button class="chip ${(st.soundPack || 'classic') === k ? 'on' : ''}" onclick="APP.settings.soundPack='${k}';saveApp();previewPack('${k}');go('profile')">${t}</button>`).join('')}</div>
-      <div class="switch"><span>Vibration bei Treffern<small>${esc(hapticSupportText())}</small></span><input type="checkbox" ${st.haptics ? 'checked' : ''} onchange="APP.settings.haptics=this.checked;saveApp();if(this.checked)haptic('big')"></div>
-      <div class="switch"><span>TV-Kommentator<small>Einblendungen in Karriere-Matches: Finishes, Breaks, Matchdarts, andere Boards</small></span><input type="checkbox" ${st.commentary !== false ? 'checked' : ''} onchange="APP.settings.commentary=this.checked;saveApp()"></div>
-      <div class="switch"><span>Publikum<small>Jubel, Applaus und Raunen in Karriere-Matches – je größer die Bühne, desto lauter</small></span><input type="checkbox" ${st.crowd !== false ? 'checked' : ''} onchange="APP.settings.crowd=this.checked;saveApp();if(this.checked&&typeof crowd==='function')crowd('roar',0.8)"></div>
-    </div>
-    <button class="rowbtn" style="margin-top:10px" onclick="showTutorial()">${ic('play', 18)}<span>Einführung ansehen</span><small>Die wichtigsten Funktionen in einer Minute</small></button>`;
+  const st = APP.settings, set = (k, x = '') => `APP.settings.${k}=this.checked;saveApp();${x}`;
+  return sgGroup('Caller', [sgLink('mic', 'c-red', 'Harry', `Englisch wie im TV · Ansagen ${st.caller ? 'an' : 'aus'}`, 'callerSetup()')])
+    + `<div class="sgrp"><div class="sg-h">Soundpaket <span>Antippen zum Anhören</span></div><div class="pack-row">${Object.entries(SOUND_PACKS).map(([k, t]) => `<button class="${(st.soundPack || 'classic') === k ? 'on' : ''}" onclick="APP.settings.soundPack='${k}';saveApp();previewPack('${k}');go('profile')"><i>${ic('play', 12)}</i><b>${t}</b></button>`).join('')}</div></div>`
+    + sgGroup('Atmosphäre', [
+      sgSwitch('phone', 'c-blue', 'Vibration bei Treffern', esc(hapticSupportText()), st.haptics, set('haptics', "if(this.checked)haptic('big')")),
+      sgSwitch('tv', 'c-purple', 'TV-Kommentator', 'Einblendungen in Karriere-Matches: Finishes, Breaks, Matchdarts, andere Boards', st.commentary !== false, set('commentary')),
+      sgSwitch('users', 'c-gold', 'Publikum', 'Jubel, Applaus und Raunen in Karriere-Matches – je größer die Bühne, desto lauter', st.crowd !== false, set('crowd', "if(this.checked&&typeof crowd==='function')crowd('roar',0.8)"))])
+    + sgGroup('Hilfe', [sgLink('info', 'c-gray', 'Einführung ansehen', 'Die wichtigsten Funktionen in einer Minute', 'showTutorial()')]);
 }
 
 /* ---------------- Einführung ---------------- */

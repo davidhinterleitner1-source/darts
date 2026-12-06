@@ -281,10 +281,10 @@ function cricketVoice(text) {
 
 /* ---------------- Menü & Ende ---------------- */
 function crMenu() {
-  modal(`<h2 class="center">Cricket</h2>
-    <button class="btn primary block" onclick="closeModal()">Weiterspielen</button>
-    <button class="btn block" onclick="closeModal();crPause()">Pausieren</button>
-    <button class="btn danger block" onclick="closeModal();crAbort()">Spiel abbrechen (nicht werten)</button>`);
+  gameMenu('Spiel-Menü', `Cricket · ${CR_VARIANTS[CG.opts.variant]}`, esc(CG.players.map(p => firstName(p.name)).join(' – ')), [
+    { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
+    { ic: 'clock', t: 'Pausieren', s: 'Stand bleibt gespeichert – später weiterspielen', act: 'crPause()' },
+    { ic: 'close', t: 'Spiel abbrechen', s: 'wird nicht gewertet', act: 'crAbort()', cls: 'danger' }]);
 }
 function crPause() { crPersist(); CG = null; go('play'); }
 function crAbort() {

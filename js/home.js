@@ -294,21 +294,36 @@ function profileHeroHTML(m) {
     <div class="row"><button class="btn" onclick="editProfile(${m.pid})">${ic('edit', 16)} Bearbeiten</button><button class="btn primary" onclick="statsPid=${m.pid};statsTab='over';go('stats')">${ic('chart', 16)} Statistik</button></div>
   </div>`;
 }
+/* ---------- Einstellungen: Bausteine (gruppierte Zeilen mit Symbol) ---------- */
+function sgGroup(title, rows, foot = '') {
+  return `<div class="sgrp">${title ? `<div class="sg-h">${title}</div>` : ''}<div class="sg-list">${rows.filter(Boolean).join('')}</div>${foot ? `<p class="sg-foot">${foot}</p>` : ''}</div>`;
+}
+function sgIc(icon, col) { return `<span class="sg-ic ${col || ''}">${ic(icon, 17)}</span>`; }
+function sgText(t, s) { return `<span class="sg-t"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>`; }
+function sgSwitch(icon, col, t, s, on, act) {
+  return `<label class="sg-row">${sgIc(icon, col)}${sgText(t, s)}<input type="checkbox" ${on ? 'checked' : ''} onchange="${act}"></label>`;
+}
+function sgLink(icon, col, t, s, act, val = '', cls = '') {
+  return `<button class="sg-row ${cls}" onclick="${act}">${sgIc(icon, col)}${sgText(t, s)}${val ? `<em class="sg-val">${val}</em>` : ''}<i class="sg-chev">${ic('back', 15)}</i></button>`;
+}
+function sgSeg(icon, col, t, opts, cur, act) {
+  return `<div class="sg-row col"><div class="sg-top">${sgIc(icon, col)}${sgText(t)}</div><div class="sg-seg">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" onclick="${act(v)}">${l}</button>`).join('')}</div></div>`;
+}
+function sgStat(t, v, id = '', cls = '') { return `<div class="sg-row stat">${sgText(t)}<em class="sg-val ${cls}"${id ? ` id="${id}"` : ''}>${v}</em></div>`; }
 function matchSettingsHTML() {
-  const st = APP.settings;
-  const sw = (k, t, s, on) => `<div class="switch"><span>${t}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" ${on ? 'checked' : ''} onchange="APP.settings.${k}=this.checked;saveApp()"></div>`;
-  return `<div class="card">
-      ${sw('caller', 'Caller-Ansagen', 'Scores werden angesagt', st.caller)}
-      ${sw('sounds', 'Soundeffekte', '', st.sounds)}
-      ${sw('dblTrack', 'Darts aufs Doppel erfassen', 'Aufnahme-Eingabe: Nachfrage für eine echte Checkout-Quote', st.dblTrack)}
-      ${sw('dartInput', 'Einzeldart-Eingabe als Standard', 'jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik', st.dartInput)}
-      ${sw('bigView', 'Großanzeige im Match', 'Restpunkte riesig – gut lesbar vom Oche', st.bigView)}
-      ${sw('board', 'Dartboard anzeigen', 'zeigt, wo die Darts stecken – bei Score-Eingabe geschätzt', st.board !== false)}
-      ${sw('wake', 'Bildschirm wach halten', 'während Matches und Training', st.wake)}
-      <label>Tempo der Bot-Würfe</label><select onchange="APP.settings.speed=this.value;saveApp()">
-        ${[['fast', 'Schnell'], ['normal', 'Normal'], ['slow', 'Langsam']].map(([k, t]) => `<option value="${k}" ${st.speed === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <p class="hint">Spracheingabe: im Match auf das Mikrofon tippen und Scores ansagen („hundertvierzig“, „Check“, „No Score“, „Zurück“). Bei der Einzeldart-Eingabe und im Cricket: „Triple zwanzig, Single fünf, Doppel sechzehn“. ${voiceSupported() ? '' : '<b>Dieser Browser unterstützt keine Spracheingabe.</b>'}</p>
-    </div>`;
+  const st = APP.settings, set = k => `APP.settings.${k}=this.checked;saveApp()`;
+  return sgGroup('Ansagen & Sound', [
+      sgSwitch('mic', 'c-red', 'Caller-Ansagen', 'Scores werden angesagt', st.caller, set('caller')),
+      sgSwitch('sound', 'c-gold', 'Soundeffekte', 'Geräusche bei Treffern und Siegen', st.sounds, set('sounds'))])
+    + sgGroup('Eingabe', [
+      sgSwitch('target', 'c-green', 'Darts aufs Doppel erfassen', 'Aufnahme-Eingabe: Nachfrage für eine echte Checkout-Quote', st.dblTrack, set('dblTrack')),
+      sgSwitch('grid', 'c-blue', 'Einzeldart-Eingabe als Standard', 'jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik', st.dartInput, set('dartInput'))])
+    + sgGroup('Anzeige im Match', [
+      sgSwitch('expand', 'c-purple', 'Großanzeige', 'Restpunkte riesig – gut lesbar vom Oche', st.bigView, set('bigView')),
+      sgSwitch('target', 'c-teal', 'Dartboard anzeigen', 'zeigt, wo die Darts stecken – bei Score-Eingabe geschätzt', st.board !== false, set('board')),
+      sgSwitch('sun', 'c-gold', 'Bildschirm wach halten', 'während Matches und Training', st.wake, set('wake'))])
+    + sgGroup('Bots', [sgSeg('bot', 'c-gray', 'Tempo der Bot-Würfe', [['fast', 'Schnell'], ['normal', 'Normal'], ['slow', 'Langsam']], st.speed || 'normal', v => `APP.settings.speed='${v}';saveApp();go('profile')`)])
+    + `<div class="sg-tip">${sgIc('mic', 'c-red')}<div><b>Spracheingabe</b><p>Im Match aufs Mikrofon tippen und Scores ansagen („hundertvierzig“, „Check“, „No Score“, „Zurück“). Bei der Einzeldart-Eingabe und im Cricket: „Triple zwanzig, Single fünf, Doppel sechzehn“.${voiceSupported() ? '' : ' <b>Dieser Browser unterstützt keine Spracheingabe.</b>'}</p></div></div>`;
 }
 function renderProfilePage() {
   NAV = 'profile';

@@ -560,12 +560,11 @@ function x01Voice(text) {
 function pauseMenu() {
   if (!AM) return;
   const career = isCareerCtx(AM.ctx);
-  modal(`<h2 class="center">Match-Menü</h2>
-    <p class="center small mut">${esc(AM.ctx.title)} · ${fmtText(AM.M.fmt)} · Stand ${scoreText(AM.M)}</p>
-    <button class="btn primary block" onclick="closeModal()">Weiterspielen</button>
-    <button class="btn block" onclick="closeModal();pauseMatch()">Pausieren</button>
-    <p class="hint center">Tipp: Tippe oben in der Score-Leiste auf eine eigene Aufnahme, um sie zu korrigieren.</p>
-    <button class="btn danger block" onclick="closeModal();${career ? 'forfeit()' : 'abortLocal()'}">${career ? 'Aufgeben' : 'Match abbrechen (nicht werten)'}</button>`);
+  gameMenu(`Match-Menü · ${esc(AM.ctx.title)}`, scoreText(AM.M), `${esc(AM.M.p.map(p => firstName(p.name)).join(' – '))} · ${fmtText(AM.M.fmt)}`, [
+    { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
+    { ic: 'clock', t: 'Pausieren', s: 'Stand bleibt gespeichert – später weiterspielen', act: 'pauseMatch()' },
+    { ic: career ? 'exit' : 'close', t: career ? 'Aufgeben' : 'Match abbrechen', s: career ? 'zählt als Niederlage' : 'wird nicht gewertet', act: career ? 'forfeit()' : 'abortLocal()', cls: 'danger' }],
+    'Tipp: Tippe oben in der Score-Leiste auf eine eigene Aufnahme, um sie zu korrigieren.');
 }
 function pauseMatch() {
   document.removeEventListener('keydown', onKey);

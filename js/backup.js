@@ -461,34 +461,34 @@ async function syncDisconnect() {
 function syncStatus(t) { SYNC.status = t; const el = document.getElementById('sy_status'); if (el) el.textContent = t; }
 function dataSectionHTML() {
   const on = syncOn();
-  return `${typeof storageHTML === 'function' ? storageHTML() : ''}<div class="sec">Datensicherung</div><div class="card">
-      <div class="dstat"><span>Automatische Sicherung</span><b id="bk_last">${agoText(SYNCM.lastBackupAt)}</b></div>
-      <div class="dstat"><span>Sicherungsdatei</span><b>${agoText(SYNCM.lastExportAt)}</b></div>
-      <div class="dstat"><span>Speicher geschützt</span><b id="bk_persist">…</b></div>
-      <button class="btn block" style="margin-top:12px" onclick="shareBackup()">${ic('save', 16)} Sicherungsdatei erstellen</button>
-      <button class="btn block" onclick="$('#impall').click()">Sicherungsdatei laden</button>
+  return `${typeof storageHTML === 'function' ? storageHTML() : ''}<div class="sgrp"><div class="sg-h">Datensicherung</div><div class="sg-list">
+      ${sgStat('Automatische Sicherung', agoText(SYNCM.lastBackupAt), 'bk_last')}
+      ${sgStat('Sicherungsdatei', agoText(SYNCM.lastExportAt), '', SYNCM.lastExportAt ? '' : 'warn')}
+      ${sgStat('Speicher geschützt', '…', 'bk_persist')}</div>
+      <div class="sg-list">
+      ${sgLink('ul', 'c-green', 'Sicherungsdatei erstellen', 'auf dem iPhone „In Dateien sichern“ → iCloud Drive', 'shareBackup()')}
+      ${sgLink('dl', 'c-blue', 'Sicherungsdatei laden', 'Stand aus einer Datei wiederherstellen', "$('#impall').click()")}
+      ${sgLink('clock', 'c-gray', 'Automatische Sicherungen', 'ältere Stände auf diesem Gerät', 'showSnapshots()', '<span id="bk_count"></span>')}</div>
       <input id="impall" type="file" accept=".json,application/json" class="hidden" onchange="importBackupFile(this.files[0])">
-      <button class="btn block" onclick="showSnapshots()">Automatische Sicherungen <span class="mut" id="bk_count"></span></button>
-      <p class="hint">Automatische Sicherungen liegen im App-Speicher dieses Geräts – sie helfen bei Fehlern und versehentlichem Überschreiben. Gegen das Löschen der Safari-Daten hilft nur eine Kopie außerhalb: die Sicherungsdatei (auf dem iPhone „In Dateien sichern“ → iCloud Drive) oder der Online-Abgleich.</p>
-    </div>
-    <div class="sec">Online-Abgleich <span>Handy ↔ PC</span></div><div class="card syncbox" id="syncbox">${syncBoxInner(on)}</div>`;
+      <p class="sg-foot">Automatische Sicherungen liegen im App-Speicher dieses Geräts – sie helfen bei Fehlern und versehentlichem Überschreiben. Gegen das Löschen der Safari-Daten hilft nur eine Kopie außerhalb: die Sicherungsdatei oder der Online-Abgleich.</p></div>
+    <div class="sgrp"><div class="sg-h">Online-Abgleich <span>Handy ↔ PC</span></div><div class="sg-list syncbox" id="syncbox">${syncBoxInner(on)}</div></div>`;
 }
 function syncBoxInner(on = syncOn()) {
-  if (!on) return `<p class="hint nomt">Spiele auf dem iPhone und am PC mit demselben Stand. Die Daten werden verschlüsselt in einem geheimen Gist deines GitHub-Kontos abgelegt – nur mit deinem Passwort lesbar.</p>
-    <button class="btn primary block" onclick="syncSetup()">Abgleich einrichten</button>`;
-  return `<div class="dstat"><span>Status</span><b id="sy_status">${esc(SYNC.status || (SYNCM.conflict ? 'Konflikt – bitte entscheiden' : 'Verbunden'))}</b></div>
-    <div class="dstat"><span>Letzter Abgleich</span><b>${agoText(SYNCM.lastSyncAt)}</b></div>
-    <div class="dstat"><span>Online-Stand</span><b>${SYNCM.remoteAt ? esc(SYNCM.remoteDevice || '?') + ' · ' + fmtDT(SYNCM.remoteAt) : '–'}</b></div>
-    <div class="dstat"><span>Dieses Gerät</span><b>${esc(SYNCM.device || deviceGuess())}</b></div>
-    <div class="switch" style="margin-top:6px"><span>Automatisch abgleichen<small>beim Öffnen und nach dem Spielen</small></span><input type="checkbox" ${SYNCM.auto ? 'checked' : ''} onchange="SYNCM.auto=this.checked;saveSyncMeta()"></div>
-    <button class="btn primary block" style="margin-top:10px" onclick="syncNow(true)">Jetzt abgleichen</button>
-    <button class="btn ghost block" onclick="syncDisconnect()">Abgleich auf diesem Gerät beenden</button>`;
+  if (!on) return `<div class="sg-pad"><div class="sg-tip flat">${sgIc('cloud', 'c-blue')}<p>Spiele auf dem iPhone und am PC mit demselben Stand. Die Daten werden verschlüsselt in einem geheimen Gist deines GitHub-Kontos abgelegt – nur mit deinem Passwort lesbar.</p></div>
+    <button class="btn primary block" onclick="syncSetup()">Abgleich einrichten</button></div>`;
+  return `${sgStat('Status', esc(SYNC.status || (SYNCM.conflict ? 'Konflikt – bitte entscheiden' : 'Verbunden')), 'sy_status', SYNCM.conflict ? 'warn' : 'ok')}
+    ${sgStat('Letzter Abgleich', agoText(SYNCM.lastSyncAt))}
+    ${sgStat('Online-Stand', SYNCM.remoteAt ? esc(SYNCM.remoteDevice || '?') + ' · ' + fmtDT(SYNCM.remoteAt) : '–')}
+    ${sgStat('Dieses Gerät', esc(SYNCM.device || deviceGuess()))}
+    ${sgSwitch('clock', 'c-green', 'Automatisch abgleichen', 'beim Öffnen und nach dem Spielen', SYNCM.auto, 'SYNCM.auto=this.checked;saveSyncMeta()')}
+    <div class="sg-pad"><button class="btn primary block" onclick="syncNow(true)">Jetzt abgleichen</button>
+    <button class="btn ghost block" onclick="syncDisconnect()">Abgleich auf diesem Gerät beenden</button></div>`;
 }
 function refreshSyncBox() { const el = document.getElementById('syncbox'); if (el) el.innerHTML = syncBoxInner(); }
 async function fillDataSection() {
   try {
     const el = document.getElementById('bk_persist');
-    if (el) el.textContent = navigator.storage && navigator.storage.persisted ? ((await navigator.storage.persisted()) ? 'ja' : 'nein (Browser entscheidet)') : 'unbekannt';
+    if (el) el.textContent = navigator.storage && navigator.storage.persisted ? ((await navigator.storage.persisted()) ? 'ja' : 'nein') : 'unbekannt';
     const n = (await BDB.all()).length, c = document.getElementById('bk_count');
     if (c) c.textContent = `(${n})`;
   } catch (e) { }

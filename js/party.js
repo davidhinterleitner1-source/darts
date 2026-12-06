@@ -368,11 +368,10 @@ function partyVoice(text) {
 
 /* ---------------- Menü & Ende ---------------- */
 function pgMenu() {
-  modal(`<h2 class="center">${PARTY[PG.game].name}</h2>
-    <p class="center small mut">${esc(PARTY[PG.game].desc)}</p>
-    <button class="btn primary block" onclick="closeModal()">Weiterspielen</button>
-    <button class="btn block" onclick="closeModal();pgPause()">Pausieren</button>
-    <button class="btn danger block" onclick="closeModal();pgAbort()">Spiel abbrechen (nicht werten)</button>`);
+  gameMenu('Spiel-Menü', PARTY[PG.game].name, esc(PARTY[PG.game].desc), [
+    { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
+    { ic: 'clock', t: 'Pausieren', s: 'Stand bleibt gespeichert – später weiterspielen', act: 'pgPause()' },
+    { ic: 'close', t: 'Spiel abbrechen', s: 'wird nicht gewertet', act: 'pgAbort()', cls: 'danger' }]);
 }
 function pgPause() { pgStopTimer(); pgPersist(); PG = null; go('play'); }
 function pgAbort() {
