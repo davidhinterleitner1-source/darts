@@ -73,12 +73,7 @@ function callerText(t) {
   for (const [re, rep] of DE_CALL) if (re.test(t)) return t.replace(re, rep);
   return t;
 }
-function callerLangCode() {
-  const raw = setting('callerLang') === 'de' ? 'de' : 'en';
-  // Studio-Caller gibt es nur auf Englisch: dann spricht der Caller komplett Englisch
-  if (raw === 'de' && setting('callerPack') !== 'device' && typeof studioIndex === 'function' && studioIndex('de') === false && studioIndex('en')) return 'en';
-  return raw;
-}
+function callerLangCode() { return 'en'; } // nur ein Caller: Harry, Englisch
 function callerVoices() {
   if (!('speechSynthesis' in window)) return [];
   const lang = callerLangCode();
@@ -143,37 +138,20 @@ function playCall(key) { const u = AUDIO_URLS['call_' + key]; if (u) { if (clipA
 async function studioOffline(btn) {
   btn.disabled = true;
   const n = await studioDownload(undefined, (d, t) => { btn.textContent = `Speichere … ${d}/${t}`; });
-  btn.textContent = `${n} Ansagen offline gespeichert`; toast('Studio-Caller ist offline verfügbar');
+  localStorage.setItem('dc_calls_off', '1');
+  btn.textContent = `${n} Ansagen offline gespeichert`; toast('Caller ist offline verfügbar');
 }
 function callerSetup() {
-  const st = APP.settings, vs = callerVoices();
-  const voiceOpts = `<option value="">Automatisch${callerLangCode() === 'en' ? ' (britischer Caller)' : ''}</option>` + vs.map(v => `<option value="${esc(v.name)}" ${st.voiceName === v.name ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
-  const ix = typeof studioIndex === 'function' ? studioIndex() : false, pack = st.callerPack === 'device' ? 'device' : 'studio';
-  const studioDeMissing = typeof studioIndex === 'function' && studioIndex('de') === false;
+  const ix = typeof studioIndex === 'function' ? studioIndex('en') : false;
   if (ix === null) setTimeout(() => { const h = $('#modal h2'); if (h && h.textContent === 'Caller' && !$('#modal').classList.contains('hidden')) callerSetup(); }, 500);
-  const studioInfo = ix === null ? 'Studio-Ansagen werden gesucht …'
-    : ix && ix.keys ? `${ix.keys.length} aufgenommene Ansagen · KI-Stimme „${esc(ix.voice || 'Studio')}“. Namen sagt weiterhin die Gerätestimme.`
-    : 'Für diese Sprache sind noch keine Studio-Ansagen da – es spricht die Gerätestimme.';
   modal(`<h2>Caller</h2>
-    <label class="nomt">Ansagen</label><div class="chips">${[['studio', 'Studio-Caller'], ['device', 'Gerätestimme']].map(([k, t]) => `<button class="chip ${pack === k ? 'on' : ''}" onclick="APP.settings.callerPack='${k}';saveApp();callerSetup()">${t}</button>`).join('')}</div>
-    ${pack === 'studio' ? `<p class="hint">${studioInfo}</p>${ix && ix.keys ? `<button class="btn block" id="stdl" onclick="studioOffline(this)">${ic('save', 16)} Für offline speichern</button>` : ''}` : ''}
-    <label>Sprache der Ansagen</label><div class="chips">${[['en', 'Englisch (wie im TV)'], ['de', 'Deutsch']].map(([k, t]) => `<button class="chip ${callerLangCode() === k ? 'on' : ''}" onclick="APP.settings.callerLang='${k}';${k === 'de' && studioDeMissing ? "APP.settings.callerPack='device';" : ''}APP.settings.voiceName='';saveApp();voice=null;callerSetup()">${t}${k === 'de' && studioDeMissing && pack === 'studio' ? ' (nur Gerätestimme)' : ''}</button>`).join('')}</div>
-    <label>${pack === 'studio' ? 'Gerätestimme (für Namen)' : 'Stimme'}</label><select onchange="APP.settings.voiceName=this.value;saveApp();voice=null">${voiceOpts}</select>
-    ${vs.length ? '' : '<p class="hint">Keine passende Stimme gefunden – das Gerät nutzt seine Standardstimme.</p>'}
-    <label>Tempo · <span id="vr">${(st.voiceRate || 1).toFixed(2).replace('.', ',')}</span></label><input type="range" min="0.7" max="1.3" step="0.05" value="${st.voiceRate || 1}" oninput="APP.settings.voiceRate=+this.value;$('#vr').textContent=(+this.value).toFixed(2).replace('.',',');saveApp()">
-    <label>Tonhöhe · <span id="vp">${(st.voicePitch ?? 0.85).toFixed(2).replace('.', ',')}</span></label><input type="range" min="0.5" max="1.5" step="0.05" value="${st.voicePitch ?? 0.85}" oninput="APP.settings.voicePitch=+this.value;$('#vp').textContent=(+this.value).toFixed(2).replace('.',',');saveApp()">
-    <button class="btn block" onclick="testCaller()">${ic('play', 16)} Probe hören</button>
-    <div class="sec">Eigene Ansagen</div>
-    <div class="switch nomt"><span>Eigene Aufnahmen verwenden<small>Statt der Computerstimme – zum Beispiel deine eigene Stimme oder die eines Freundes</small></span><input type="checkbox" ${st.ownCalls ? 'checked' : ''} onchange="APP.settings.ownCalls=this.checked;saveApp()"></div>
-    <div class="list callclips">${CALL_CLIPS.map(([k, t, d]) => {
-      const has = !!AUDIO_URLS['call_' + k], rec = recState && recState.key === k;
-      return `<div class="li"><div class="nmc"><b>„${esc(t)}“</b><small>${esc(d)}${has ? ' · aufgenommen' : ''}</small></div>
-        ${has ? `<button class="iconbtn sm" onclick="playCall('${k}')" title="Anhören">${ic('play', 14)}</button><button class="iconbtn sm" onclick="delCall('${k}')" title="Löschen">${ic('trash', 14)}</button>` : ''}
-        <button class="btn sm ${rec ? 'primary' : ''}" onclick="recordCall('${k}')">${rec ? 'Stopp' : has ? 'Neu' : 'Aufnehmen'}</button>
-        <button class="iconbtn sm" onclick="$('#cf_${k}').click()" title="Datei wählen">${ic('plus', 14)}</button><input id="cf_${k}" type="file" accept="audio/*" class="hidden" onchange="pickCallFile('${k}',this.files[0])"></div>`;
-    }).join('')}</div>
-    <p class="hint">Eine Aufnahme dauert höchstens 4 Sekunden. Alles bleibt auf deinem Gerät. Zahlen (Scores, Restpunkte) sagt weiterhin die gewählte Stimme an.</p>
-    <button class="btn primary block" onclick="stopRecord();closeModal();go('profile')">Fertig</button>`);
+    <div class="caller-card">${ic('mic', 22)}<div><b>Harry</b><small>Aufgenommene Ansagen · KI-Stimme · Englisch wie im TV</small></div></div>
+    <p class="hint">${ix && ix.keys ? `${ix.keys.length} Ansagen: alle Scores, Restpunkte, Game on, Game shot und mehr.` : ix === null ? 'Ansagen werden geladen …' : 'Die Ansagen konnten nicht geladen werden – prüfe die Internetverbindung.'}</p>
+    <div class="switch"><span>Caller-Ansagen<small>Scores werden angesagt</small></span><input type="checkbox" ${APP.settings.caller ? 'checked' : ''} onchange="APP.settings.caller=this.checked;saveApp()"></div>
+    <button class="btn block" style="margin-top:12px" onclick="testCaller()">${ic('play', 16)} Probe hören</button>
+    ${ix && ix.keys ? `<button class="btn block" style="margin-top:8px" id="stdl" onclick="studioOffline(this)">${ic('save', 16)} ${localStorage.getItem('dc_calls_off') ? 'Offline gespeichert – erneut speichern' : 'Für offline speichern'}</button>` : ''}
+    ${typeof studioDiagHTML === 'function' ? studioDiagHTML() : ''}
+    <button class="btn primary block" style="margin-top:14px" onclick="closeModal()">Fertig</button>`);
 }
 
 /* ---------------- Soundpakete ---------------- */
@@ -237,7 +215,7 @@ function prefsSectionHTML() {
       <p class="hint">Die Schriftgröße gilt für Menüs, Listen und Statistiken. Im Match gibt es zusätzlich die Großanzeige.</p>
     </div>
     <div class="sec">Caller, Sound & Vibration</div><div class="card">
-      <button class="rowbtn" onclick="callerSetup()">${ic('mic', 18)}<span>Caller einstellen</span><small>${callerLangCode() === 'de' ? 'Deutsch' : 'Englisch'}${st.ownCalls ? ' · eigene Ansagen' : ''}</small></button>
+      <button class="rowbtn" onclick="callerSetup()">${ic('mic', 18)}<span>Caller</span><small>Harry${st.caller ? '' : ' · aus'}</small></button>
       <label>Soundpaket</label><div class="chips">${Object.entries(SOUND_PACKS).map(([k, t]) => `<button class="chip ${(st.soundPack || 'classic') === k ? 'on' : ''}" onclick="APP.settings.soundPack='${k}';saveApp();previewPack('${k}');go('profile')">${t}</button>`).join('')}</div>
       <div class="switch"><span>Vibration bei Treffern<small>${esc(hapticSupportText())}</small></span><input type="checkbox" ${st.haptics ? 'checked' : ''} onchange="APP.settings.haptics=this.checked;saveApp();if(this.checked)haptic('big')"></div>
       <div class="switch"><span>TV-Kommentator<small>Einblendungen in Karriere-Matches: Finishes, Breaks, Matchdarts, andere Boards</small></span><input type="checkbox" ${st.commentary !== false ? 'checked' : ''} onchange="APP.settings.commentary=this.checked;saveApp()"></div>

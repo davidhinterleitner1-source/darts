@@ -23,9 +23,8 @@ function pickVoice() {
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = pickVoice;
 function speak(t) {
   if (!setting('caller')) return;
-  if (typeof callerClip === 'function' && callerClip(t)) return; // eigene Aufnahme
-  if (typeof studioCall === 'function' && studioCall(t)) return; // Studio-Caller (fertige Aufnahmen)
-  speakDevice(t);
+  // Nur ein Caller: Harry (fertige Aufnahmen). Ansagen ohne Aufnahme (z. B. mit Namen) bleiben stumm.
+  if (typeof studioCall === 'function') studioCall(t);
 }
 // Gerätestimme (Text-zu-Sprache des Browsers)
 function speakDevice(t) {

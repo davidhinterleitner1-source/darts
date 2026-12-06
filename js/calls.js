@@ -73,30 +73,41 @@ function callKey(t) {
 if (typeof module !== 'undefined') module.exports = { CALL_SET, callKey, enWords, deWords };
 
 /* ---------- Abspielen im Browser ---------- */
-const STUDIO = { idx: {}, buf: new Map(), cur: null };
+const STUDIO = { idx: {}, tried: {}, buf: new Map(), cur: null, el: null, log: [] };
 const studioLang = () => (typeof callerLangCode === 'function' ? callerLangCode() : 'en');
 const studioUrl = (lang, key) => `audio/calls/${lang}/${key}.mp3`;
-// Liste der vorhandenen Ansagen laden (einmal pro Sprache)
+function studioNote(m) { STUDIO.log.unshift(new Date().toTimeString().slice(0, 8) + ' ' + m); STUDIO.log.length = Math.min(STUDIO.log.length, 8); }
+// Liste der vorhandenen Ansagen laden (einmal pro Sprache; nach einem Fehler neuer Versuch nach 20 s)
 function studioIndex(lang = studioLang()) {
-  if (STUDIO.idx[lang] !== undefined) return STUDIO.idx[lang];
-  STUDIO.idx[lang] = null;
-  fetch(`audio/calls/${lang}/index.json`).then(r => r.ok ? r.json() : null).then(j => { STUDIO.idx[lang] = j && j.keys ? j : false; }).catch(() => { STUDIO.idx[lang] = false; });
-  return null;
+  const cur = STUDIO.idx[lang];
+  if (cur || cur === null) return cur;
+  if (cur === false && Date.now() - (STUDIO.tried[lang] || 0) < 20000) return false;
+  STUDIO.tried[lang] = Date.now();
+  STUDIO.idx[lang] = cur === false ? false : null;
+  fetch(`audio/calls/${lang}/index.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
+    .then(j => { STUDIO.idx[lang] = j && j.keys ? j : false; if (!j && lang === 'en') studioNote('Liste en nicht gefunden'); })
+    .catch(e => { STUDIO.idx[lang] = false; studioNote('Liste ' + lang + ' Fehler: ' + e.message); });
+  return STUDIO.idx[lang];
 }
 function studioOn() {
-  if (typeof setting !== 'function' || setting('callerPack') === 'device') return false;
-  const ix = studioIndex();
+  const ix = studioIndex('en');
   return !!(ix && ix.keys);
 }
 function studioCtx() {
   if (typeof actx === 'undefined') return null;
-  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; } catch (e) { return null; }
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume().catch(() => { }); return actx; } catch (e) { return null; }
+}
+// Ein gemeinsames Audio-Element: einmal per Tipp freigeschaltet, darf es danach jederzeit spielen (iPhone)
+function studioEl() {
+  if (!STUDIO.el) { STUDIO.el = new Audio(); STUDIO.el.preload = 'auto'; STUDIO.el.setAttribute('playsinline', ''); }
+  return STUDIO.el;
 }
 async function studioBuffer(lang, key) {
   const id = lang + '/' + key;
   if (STUDIO.buf.has(id)) { const b = STUDIO.buf.get(id); STUDIO.buf.delete(id); STUDIO.buf.set(id, b); return b; }
-  const ctx = studioCtx(); if (!ctx) throw new Error('kein Audio');
-  const ab = await (await fetch(studioUrl(lang, key))).arrayBuffer();
+  const ctx = studioCtx(); if (!ctx) throw new Error('kein Web-Audio');
+  const r = await fetch(studioUrl(lang, key)); if (!r.ok) throw new Error('Datei ' + r.status);
+  const ab = await r.arrayBuffer();
   const b = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no));
   // Stille am Anfang und Ende abschneiden (beim Abspielen), damit die Ansage sofort kommt und schnell endet
   const d = b.getChannelData(0), thr = 0.02; let i = 0, j = d.length - 1;
@@ -107,26 +118,50 @@ async function studioBuffer(lang, key) {
   while (STUDIO.buf.size > 40) STUDIO.buf.delete(STUDIO.buf.keys().next().value); // nur die letzten 40 im Speicher
   return b;
 }
+const voiceMute = on => { if (typeof VOICE !== 'undefined') VOICE.mute = on; };
+function studioPlayWA(b, key) {
+  const ctx = studioCtx();
+  if (!ctx || ctx.state !== 'running') throw new Error('Web-Audio ' + (ctx ? ctx.state : 'fehlt'));
+  if (STUDIO.cur) { try { STUDIO.cur.stop(); } catch (e) { } }
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  g.gain.value = (typeof setting === 'function' && setting('callerVol') != null ? setting('callerVol') : 1) * (key === 's180' ? 1.35 : 1); // die 180 extra laut
+  src.buffer = b; src.playbackRate.value = typeof setting === 'function' ? clamp(setting('voiceRate') || 1, 0.85, 1.15) : 1;
+  src.connect(g); g.connect(ctx.destination);
+  voiceMute(true);
+  src.onended = () => { if (STUDIO.cur === src) STUDIO.cur = null; setTimeout(() => voiceMute(false), 350); };
+  STUDIO.cur = src; src.start(0, b._from || 0, (b._to || b.duration) - (b._from || 0));
+}
+// Zweiter Weg: normales Audio-Element (spielt auf dem iPhone auch bei Lautlos-Schalter)
+function studioPlayEl(lang, key) {
+  const el = studioEl();
+  if (STUDIO.cur) { try { STUDIO.cur.stop(); } catch (e) { } STUDIO.cur = null; }
+  el.src = studioUrl(lang, key); el.volume = 1;
+  voiceMute(true); el.onended = () => setTimeout(() => voiceMute(false), 350);
+  return el.play();
+}
 // Spielt eine Ansage, wenn es dafür eine Aufnahme gibt. true = übernommen
 function studioCall(t) {
-  if (!studioOn()) return false;
-  studioCtx(); // Audio sofort (noch im Tipp) freischalten – iPhone spielt sonst nichts ab
-  const key = callKey(t), lang = studioLang(), ix = STUDIO.idx[lang];
-  if (!key || !ix.keys.includes(key)) return false;
-  studioBuffer(lang, key).then(b => {
-    const ctx = studioCtx(); if (!ctx) return;
-    if (STUDIO.cur) { try { STUDIO.cur.stop(); } catch (e) { } }
-    const src = ctx.createBufferSource(), g = ctx.createGain();
-    g.gain.value = (typeof setting === 'function' && setting('callerVol') != null ? setting('callerVol') : 1) * (key === 's180' ? 1.35 : 1); // die 180 extra laut
-    src.buffer = b; src.playbackRate.value = typeof setting === 'function' ? clamp(setting('voiceRate') || 1, 0.85, 1.15) : 1;
-    src.connect(g); g.connect(ctx.destination);
-    if (typeof VOICE !== 'undefined') VOICE.mute = true;
-    src.onended = () => { if (STUDIO.cur === src) STUDIO.cur = null; setTimeout(() => { if (typeof VOICE !== 'undefined') VOICE.mute = false; }, 350); };
-    STUDIO.cur = src; src.start(0, b._from || 0, (b._to || b.duration) - (b._from || 0));
-  }).catch(() => { // Datei fehlt oder offline nicht gespeichert: Gerätestimme springt ein
-    if (typeof speakDevice === 'function') speakDevice(t);
-  });
+  const lang = 'en', ix = studioIndex(lang);
+  if (!ix || !ix.keys) { studioNote(`„${t}“ → stumm (Liste ${ix === null ? 'lädt noch' : 'fehlt'})`); return false; }
+  const key = callKey(t);
+  if (!key || !ix.keys.includes(key)) { studioNote(`„${t}“ → stumm (keine Aufnahme)`); return false; }
+  const ctx = studioCtx(); // Audio sofort (noch im Tipp) freischalten
+  const viaEl = err => studioPlayEl(lang, key).then(() => studioNote(`„${t}“ → Studio über Audio-Element${err ? ' (' + err + ')' : ''}`))
+    .catch(e => studioNote(`„${t}“ → nicht abgespielt (${e.message || e})`));
+  // Ist Web-Audio nicht freigegeben (iPhone ohne Tipp), gleich das Audio-Element nehmen
+  if (!ctx || STUDIO.useEl) { viaEl(ctx ? '' : 'kein Web-Audio'); return true; }
+  studioBuffer(lang, key).then(b => { studioPlayWA(b, key); studioNote(`„${t}“ → Studio`); })
+    .catch(e => viaEl(e.message || String(e)));
   return true;
+}
+function studioDiagHTML() {
+  const ix = STUDIO.idx.en, ctx = typeof actx !== 'undefined' ? actx : null;
+  const row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
+  return `<details class="sdiag"><summary>Diagnose</summary>
+    ${row('Version', 'Caller 3')}${row('Ansagen', setting('caller') ? 'an' : '<em>aus</em>')}
+    ${row('Ansagen-Liste', ix ? ix.keys.length + ' Ansagen' : ix === null ? 'lädt …' : '<em>fehlt</em>')}
+    ${row('Web-Audio', ctx ? ctx.state : 'noch nicht gestartet')}${row('Audio-Element', STUDIO.elOk ? 'freigeschaltet' : 'noch nicht')}
+    <small>${STUDIO.log.length ? STUDIO.log.map(esc).join('<br>') : 'Noch keine Ansage – tippe auf „Probe hören“.'}</small></details>`;
 }
 // Alle Ansagen einer Sprache vorab laden, damit sie offline klappen
 async function studioDownload(lang = studioLang(), onProg) {
@@ -139,13 +174,22 @@ async function studioDownload(lang = studioLang(), onProg) {
 }
 // Liste schon beim Start holen, damit die erste Ansage nicht auf die Gerätestimme fällt
 if (typeof window !== 'undefined') {
-  window.addEventListener('load', () => setTimeout(() => { try { studioIndex('en'); studioIndex('de'); } catch (e) { } }, 800));
+  window.addEventListener('load', () => setTimeout(() => {
+    try {
+      studioIndex('en');
+      // einmalig alle Ansagen im Hintergrund speichern, damit Harry auch offline spricht
+      if (!localStorage.getItem('dc_calls_off') && navigator.onLine !== false) setTimeout(() => {
+        if (STUDIO.idx.en && STUDIO.idx.en.keys) studioDownload('en').then(n => { if (n) localStorage.setItem('dc_calls_off', '1'); });
+      }, 4000);
+    } catch (e) { }
+  }, 800));
   // iPhone: auch bei Lautlos-Schalter abspielen (wie Musik), und Audio bei der ersten Berührung freischalten
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
   const unlock = () => {
     const ctx = studioCtx(); if (!ctx) return;
     try { const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) { }
-    if (ctx.state === 'running') ['touchend', 'pointerup', 'keydown'].forEach(ev => document.removeEventListener(ev, unlock, true));
+    if (!STUDIO.elOk) { const el = studioEl(); el.src = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'; el.play().then(() => { STUDIO.elOk = true; }).catch(() => { }); }
+    if (ctx.state === 'running' && STUDIO.elOk) ['touchend', 'pointerup', 'keydown'].forEach(ev => document.removeEventListener(ev, unlock, true));
   };
   ['touchend', 'pointerup', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
 }

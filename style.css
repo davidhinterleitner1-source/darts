@@ -1792,3 +1792,14 @@ html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 
 .chal .nmc { flex: 1; min-width: 0; }
 .chal .nmc b { display: block; font-size: 14px; white-space: normal; overflow: visible; line-height: 1.25; }
 .chal .nmc small { color: var(--mut); font-size: 12px; }
+
+/* ---------- Caller (Harry) ---------- */
+.caller-card { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 10px; background: var(--surf2); border: 1px solid var(--line); margin: 8px 0 4px; }
+.caller-card > svg, .caller-card > i { color: var(--accent); flex: none; }
+.caller-card b { display: block; font-size: 17px; }
+.caller-card small { color: var(--mut); font-size: 12px; }
+.sdiag { margin-top: 14px; font-size: 12px; color: var(--mut); }
+.sdiag summary { cursor: pointer; font-weight: 600; }
+.sdiag div { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.sdiag b { color: var(--txt); font-weight: 600; } .sdiag em { color: var(--accent); font-style: normal; }
+.sdiag small { display: block; margin-top: 8px; line-height: 1.5; word-break: break-word; }
