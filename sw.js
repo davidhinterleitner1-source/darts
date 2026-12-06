@@ -1,10 +1,10 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v55';
+const VERSION = 'dc-v56';
 const AUDIO = 'dc-audio-1';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/core.js', './js/career.js', './js/app.js', './js/ui.js', './js/match.js', './js/home.js', './js/training.js', './js/cricket.js', './js/wcup.js',
   './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/calls.js', './js/faces.js', './js/logos.js', './js/tv.js', './js/paths.js', './js/brand.js', './js/extras.js', './js/attrs.js', './js/world.js', './js/board.js', './js/storage.js', './js/backup.js',
-  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
+  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== AUDIO).map(k => caches.delete(k)))));
@@ -18,9 +18,15 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(AUDIO).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
     return;
   }
-  e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone();
-    if (r.ok && new URL(e.request.url).origin === location.origin) caches.open(VERSION).then(c => c.put(e.request, copy));
+  // bei schlechtem Netz (Vereinsheim, Keller) nicht ewig warten: nach 3 s die gespeicherte Fassung nehmen,
+  // die frische Datei landet trotzdem im Hintergrund im Speicher und gilt beim nächsten Start
+  const same = new URL(e.request.url).origin === location.origin;
+  const net = fetch(e.request).then(r => {
+    if (r.ok && same) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
     return r;
-  }).catch(() => caches.match(e.request)));
+  });
+  e.respondWith(caches.match(e.request).then(hit => {
+    if (!hit) return net.catch(() => Response.error());
+    return Promise.race([net.then(r => r.ok ? r : hit).catch(() => hit), new Promise(res => setTimeout(() => res(hit), 3000))]);
+  }));
 });

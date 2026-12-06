@@ -188,7 +188,11 @@ function pgOptsText(game, o) {
   return '13 Ziele';
 }
 function resumeParty() { PG = APP.activeParty; if (!PG) return go('play'); pgEnter(); }
-function pgEnter() { pgBusy = false; pgMult = 1; pgPersist(); renderParty(); pgMaybeBot(500); }
+function pgEnter() {
+  pgBusy = false; pgMult = 1; pgPersist(); renderParty();
+  if (PG.done) return setTimeout(() => { if (PG && PG.done && $('#modal').classList.contains('hidden')) pgEnd(); }, 300); // beendet, aber nie bestätigt
+  pgMaybeBot(500);
+}
 function pgPersist() { APP.activeParty = PG; saveApp(); }
 
 /* ---------------- Anzeige ---------------- */

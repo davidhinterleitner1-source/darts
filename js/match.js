@@ -200,6 +200,8 @@ function enterMatch() {
   document.removeEventListener('keydown', onKey);
   document.addEventListener('keydown', onKey);
   renderMatch();
+  // App wurde während der Siegeranzeige geschlossen: Ergebnis wieder zeigen statt festzuhängen
+  if (AM.M.done) return setTimeout(() => { if (AM && AM.M.done && $('#modal').classList.contains('hidden')) matchEnd(); }, 300);
   maybeAI(500);
 }
 function persist() {
@@ -450,7 +452,7 @@ function commit(v) {
   afterVisit(ev, i, pre, flashed);
 }
 function undo() {
-  if (busy || !AM || !AM.undo.length) return;
+  if (busy || !AM || AM.M.done || !AM.undo.length) return; // nach dem Matchgewinn nichts mehr zurückdrehen
   if (typeof hcBlockUndo === 'function' && hcBlockUndo()) return;
   AM.M = JSON.parse(AM.undo.pop());
   inp = ''; AM.dIn = []; AM.replay = null;

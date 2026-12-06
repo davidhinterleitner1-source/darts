@@ -332,7 +332,7 @@ function applyVisit(M, i, v) {
     st.legsWon++;
     if (mem) { mem.coHit++; mem.hiCo = Math.max(mem.hiCo, pts); mem.legsWon++; }
     if (!st.bestLeg || M.legDarts[i] < st.bestLeg) st.bestLeg = M.legDarts[i];
-    if (M.legDarts[i] <= 9) { st.nine++; ev.nine = true; }
+    if (M.start === 501 && M.legDarts[i] <= 9) { st.nine++; ev.nine = true; } // Neun-Darter gibt es nur bei 501
     ev.leg = true; ev.legDarts = M.legDarts[i];
     M.legWinners.push(i);
     // Leg-Verlauf für die Übersicht am Matchende
@@ -397,8 +397,8 @@ function simMatch(skA, skB, fmt, press) {
 }
 function fmtText(fmt) {
   const din = fmt.din ? ' · Double-In' : '';
-  if (fmt.sets) return `First to ${fmt.sets} Sets${fmt.legs && fmt.legs !== 3 ? ` (Satz FT ${fmt.legs})` : ''}${din}`;
-  return `First to ${fmt.legs} Legs${din}`;
+  if (fmt.sets) return `First to ${fmt.sets} ${fmt.sets === 1 ? 'Set' : 'Sets'}${fmt.legs && fmt.legs !== 3 ? ` (Set: FT ${fmt.legs} Legs)` : ''}${din}`;
+  return `First to ${fmt.legs} ${fmt.legs === 1 ? 'Leg' : 'Legs'}${din}`;
 }
 function scoreText(M, i = 0) {
   const arr = M.fmt.sets ? M.sets : M.legs;

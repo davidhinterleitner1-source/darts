@@ -199,7 +199,7 @@ function trainPad(hint) {
 function tPress(d) { const n = String(+(tinp + d)); if (+n > 180) return; tinp = n; sfx('tick'); tUpd(); }
 function tUpd() { const d = $('#tdisp'); if (d) { d.textContent = tinp || 'Score'; d.classList.toggle('ph', !tinp); } }
 function trSnap() { TRundo.push(JSON.stringify(TR)); if (TRundo.length > 40) TRundo.shift(); }
-function trUndo() { if (!TRundo.length) return; TR = JSON.parse(TRundo.pop()); tinp = ''; renderTraining(); }
+function trUndo() { if (!TRundo.length || !TR || TR.done) return; TR = JSON.parse(TRundo.pop()); tinp = ''; renderTraining(); }
 function quitTraining() {
   if (TR && (TR.darts > 0 || TR.visits?.length || TR.cur?.length) && !confirm('Training abbrechen? Es wird nicht gewertet.')) return;
   stopRace(); TR = null; go('train');
@@ -225,7 +225,7 @@ function trainingVoice(text) {
 
 /* ---------------- Logik ---------------- */
 function trHits(h) {
-  const T = TR; trSnap(); sfx('dart');
+  const T = TR; if (!T || T.done) return; trSnap(); sfx('dart');
   if (T.game === 'atc') {
     const left = 21 - T.idx;
     if (h >= left) {
@@ -260,6 +260,7 @@ function trHits(h) {
   renderTraining();
 }
 function trDart(m) {
+  if (!TR || TR.done) return;
   const T = TR, st = JUNIOR_STEPS[T.step]; trSnap(); sfx('dart');
   T.cur.push(m); T.darts++;
   if (T.cur.length < 3) return renderTraining();
@@ -274,7 +275,7 @@ function juniorNext() {
   renderTraining();
 }
 function trRace(hit) {
-  const T = TR;
+  const T = TR; if (!T || T.done) return;
   if (raceLeft() <= 0) return raceTick();
   trSnap(); sfx('dart'); haptic('tap');
   T.darts++;
@@ -285,7 +286,7 @@ function trRace(hit) {
   renderTraining();
 }
 function trScore(v) {
-  const T = TR;
+  const T = TR; if (!T || T.done) return;
   if (v > 180 || IMPOSSIBLE_VISITS.has(v)) { toast(`${v} ist nicht möglich`); tinp = ''; tUpd(); return; }
   trSnap(); tinp = ''; sfx('dart');
   if (T.game === 'scoring') {
@@ -370,6 +371,8 @@ function nextAttempt() {
 function fmtSecs(s) { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 function trainDone() {
   const T = TR, t = TRAININGS[T.game];
+  if (!T || T.recorded) return; // nie doppelt werten
+  T.recorded = true; T.done = true; stopRace();
   let value, lines = [];
   if (T.game === 'atc') { value = T.darts; lines = [['Darts', T.darts], ['Trefferquote', pct(21, T.darts)]]; }
   if (T.game === 'bobs') { value = Math.max(0, T.score); lines = [['Punkte', T.score < 0 ? `${T.score} (raus)` : T.score], ['Runden', `${Math.min(T.round + 1, 21)}/21`], ['Treffer', `${T.hits} (${pct(T.hits, T.darts)})`]]; }
@@ -407,6 +410,5 @@ function trainDone() {
     <div class="sg-list">${lines.map(([l, v]) => sgStat(l, v)).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="btn" onclick="closeModal();TR=null;go('train')">Fertig</button>
     <button class="btn primary" onclick="closeModal();trainSetup('${T.game}')">${ic('undo', 16)} Nochmal</button></div>`);
-  $('#modal').dataset.lock = '1';
-  setTimeout(() => delete $('#modal').dataset.lock, 50);
+  $('#modal').dataset.lock = '1'; // nur über Fertig / Nochmal schließen – sonst bliebe das beendete Training offen
 }

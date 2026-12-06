@@ -120,8 +120,12 @@ function beginCricket(players, opts) {
     crEnter();
   });
 }
-function resumeCricket() { CG = APP.activeCricket; crEnter(); }
-function crEnter() { crBusy = false; crMult = 1; crPersist(); renderCricket(); crMaybeBot(500); }
+function resumeCricket() { CG = APP.activeCricket; if (!CG) return go('play'); crEnter(); }
+function crEnter() {
+  crBusy = false; crMult = 1; crPersist(); renderCricket();
+  if (CG.done) return setTimeout(() => { if (CG && CG.done && $('#modal').classList.contains('hidden')) crEnd(); }, 300); // beendet, aber nie bestätigt
+  crMaybeBot(500);
+}
 function crPersist() { APP.activeCricket = CG; saveApp(); }
 function crStartVisit() { CG.cur = []; CG.visitStart = crSnapshot(); CG.legWon = false; CG.curMarks = 0; }
 
@@ -304,6 +308,7 @@ function crEnd() {
   modal(`${resultHTML({ kicker: `Cricket · ${CR_VARIANTS[G.opts.variant]}`, title: `${esc(W.name)} gewinnt`, score: G.legs.join('–'), won: !W.bot,
       sides: G.players.map(p => ({ badge: avatar(p, n === 2 ? 52 : 30, n === 2 ? 'ring' + (p.bot ? ' red' : '') : ''), name: esc(firstName(p.name)), full: esc(p.name) })), winner: G.winner, rows, stats: G.stats })}
     <button class="btn primary block" style="margin-top:16px" onclick="closeModal();crFinish()">Weiter</button>`);
+  $('#modal').dataset.lock = '1'; // nur über „Weiter“ – sonst würde das Spiel nie gewertet
 }
 function crFinish() {
   const G = CG; CG = null;

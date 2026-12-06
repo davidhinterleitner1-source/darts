@@ -19,10 +19,17 @@ function defaultApp() {
   };
 }
 function loadApp() {
-  try { const t = localStorage.getItem(APP_KEY); APP = t ? JSON.parse(t) : defaultApp(); }
-  catch (e) { APP = defaultApp(); }
+  let t = null;
+  try { t = localStorage.getItem(APP_KEY); APP = t ? JSON.parse(t) : defaultApp(); }
+  catch (e) {
+    // unlesbare Daten nicht still überschreiben: Rohfassung aufheben, damit nichts verloren geht
+    if (t) try { localStorage.setItem(APP_KEY + '_unlesbar', t); } catch (_) { }
+    APP = defaultApp();
+  }
   APP = Object.assign(defaultApp(), APP);
   APP.settings = Object.assign(defaultApp().settings, APP.settings);
+  // früher zählten Legs unter 9 Darts (101/301) als Neun-Darter und bestes Leg – das bereinigen
+  for (const s of Object.values(APP.stats || {})) { const C = s && s.x01; if (C && C.bestLeg && C.bestLeg < 9) { C.bestLeg = 0; C.nine = 0; } }
 }
 function saveApp() { try { localStorage.setItem(APP_KEY, JSON.stringify(APP)); } catch (e) { console.warn(e); } }
 function setting(k) { return APP ? APP.settings[k] : true; }
@@ -75,7 +82,7 @@ function recordLocalMatch(M) {
     for (const k of ['points', 'darts', 'f9p', 'f9d', 's100', 's140', 's180', 'coHit', 'coAtt', 'nine']) C[k] += st[k];
     C.hiCo = Math.max(C.hiCo, st.hiCo);
     C.hiScore = Math.max(C.hiScore || 0, st.hiScore);
-    if (st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
+    if (M.start === 501 && st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
     C.hiAvg = Math.max(C.hiAvg, avg);
     C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
     if (st.seg) C.seg = segMerge(C.seg, st.seg);
