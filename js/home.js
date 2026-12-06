@@ -128,44 +128,62 @@ function openSetup(withBot, game, pgame) {
   renderSetup();
 }
 function renderSetup() {
-  const S_ = SETUP;
-  const teams = S_.game === 'x01' && !!S_.teams;
+  const S_ = SETUP, g = S_.game || 'x01';
+  const teams = g === 'x01' && !!S_.teams;
   if (teams) { while (S_.players.length < 4) S_.players.push({ t: 'g', name: `Gast ${S_.players.length}` }); S_.players.length = 4; }
+  const seg = (cur, opts, set) => `<div class="sg-seg">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" onclick="${set}=${JSON.stringify(v).replace(/"/g, '&quot;')};renderSetup()">${l}</button>`).join('')}</div>`;
+  const rule = (t, x) => `<div class="su-rule"><span class="su-l">${t}</span>${x}</div>`;
+  const who = pl => pl.t === 'p' ? profile(pl.pid) || { name: '?' } : pl.t === 'b' ? { name: 'Bot', bot: true } : { name: pl.name || 'Gast' };
+  const nm = pl => pl.t === 'b' ? 'Bot' : pl.t === 'g' ? esc((pl.name || '').trim() || 'Gast') : esc(firstName(who(pl).name || '?'));
   const slot = (pl, i) => {
     const opts = APP.profiles.map(p => `<option value="p:${p.pid}" ${pl.t === 'p' && pl.pid === p.pid ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
       + `<option value="g" ${pl.t === 'g' ? 'selected' : ''}>Gast</option><option value="b" ${pl.t === 'b' ? 'selected' : ''}>Bot</option>`;
-    const obj = pl.t === 'p' ? profile(pl.pid) : pl.t === 'b' ? { name: 'Bot', bot: true } : { name: pl.name || 'Gast' };
     let extra = '';
-    if (pl.t === 'b') extra = `<div class="slot-x"><span class="small">Ø <b id="ba${i}">${pl.avg}</b></span><input type="range" min="25" max="110" value="${pl.avg}" oninput="SETUP.players[${i}].avg=+this.value;$('#ba${i}').textContent=this.value"></div>`;
-    if (pl.t === 'g') extra = `<div class="slot-x"><input maxlength="20" value="${esc(pl.name || '')}" placeholder="Name" oninput="SETUP.players[${i}].name=this.value"></div>`;
+    if (pl.t === 'b') extra = `<div class="su-bot"><input type="range" min="25" max="110" value="${pl.avg}" aria-label="Bot-Average"
+      oninput="SETUP.players[${i}].avg=+this.value;$('#ba${i}').textContent=this.value;$('#bl${i}').textContent=avgLevel(+this.value);const v=$('#bv${i}');if(v)v.textContent='Ø '+this.value"><span class="su-avg"><b>Ø <em id="ba${i}">${pl.avg}</em></b><small id="bl${i}">${avgLevel(pl.avg)}</small></span></div>`;
+    if (pl.t === 'g') extra = `<input class="su-name" maxlength="20" value="${esc(pl.name || '')}" placeholder="Name des Gasts" oninput="SETUP.players[${i}].name=this.value">`;
     const head = teams && i % 2 === 0 ? `<div class="team-h">Team ${i / 2 + 1}</div>` : '';
-    return `${head}<div class="slot ${teams ? 'tslot' : ''}"><span class="slot-n">${i + 1}</span>${avatar(obj || { name: '?' }, 38)}<div class="slot-m">
-      <select onchange="setSlot(${i},this.value)">${opts}</select>${extra}</div>
-      ${S_.players.length > 2 && !teams ? `<button class="iconbtn ghost sm" onclick="SETUP.players.splice(${i},1);renderSetup()">${ic('close', 16)}</button>` : ''}</div>`;
+    return `${head}<div class="su-pl"><span class="su-n">${i + 1}</span>${avatar(who(pl), 42)}<div class="su-m">
+      <label class="su-sel"><select onchange="setSlot(${i},this.value)" aria-label="Spieler ${i + 1}">${opts}</select><i>${ic('chev', 16)}</i></label>${extra}</div>
+      ${S_.players.length > 2 && !teams ? `<button class="su-x" onclick="SETUP.players.splice(${i},1);renderSetup()" aria-label="Spieler entfernen">${ic('close', 15)}</button>` : ''}</div>`;
   };
-  const chip = (cur, val, label, set) => `<button class="chip ${cur === val ? 'on' : ''}" onclick="${set}=${JSON.stringify(val).replace(/"/g, '&quot;')};renderSetup()">${label}</button>`;
-  show(`<div class="page">
-    <div class="pagehead"><button class="iconbtn" onclick="go('play')">${ic('back')}</button><div class="t"><span class="kicker">Lokales Spiel</span><h1>${S_.game === 'cricket' ? 'Cricket' : S_.game === 'party' ? PARTY[S_.pgame || 'killer'].name : 'X01'}</h1></div></div>
-    <div class="seg">${[['x01', 'X01'], ['cricket', 'Cricket'], ['party', 'Party']].map(([k, t]) => `<button class="${S_.game === k ? 'on' : ''}" onclick="SETUP.game='${k}';renderSetup()">${t}</button>`).join('')}</div>
-    ${S_.game === 'x01' ? `<div class="chips" style="margin-top:12px">${chip(teams, false, 'Jeder gegen jeden', 'SETUP.teams')}${chip(teams, true, '2 gegen 2', 'SETUP.teams')}</div>` : ''}
-    <div class="sec">Spieler${S_.game === 'party' ? ' <span>bis 8</span>' : teams ? ' <span>Partner werfen abwechselnd</span>' : ''}</div>
-    <div class="card">${S_.players.map(slot).join('')}
-      ${S_.players.length < (S_.game === 'party' ? 8 : 4) && !teams ? `<button class="btn block sm" style="margin-top:10px" onclick="SETUP.players.push({t:'g',name:'Gast ${S_.players.length}'});renderSetup()">${ic('plus', 16)} Spieler hinzufügen</button>` : ''}</div>
-    <div class="sec">Regeln</div>
-    <div class="card">
-      ${S_.game === 'party' ? partySetupHTML(S_, chip) : S_.game === 'cricket' ? `
-      <div class="chips">${Object.entries(CR_VARIANTS).map(([k, t]) => chip(S_.variant, k, t, 'SETUP.variant')).join('')}</div>
-      <p class="hint">${{ std: 'Schließe 15–20 und Bull. Treffer auf deine geschlossenen Zahlen bringen Punkte, solange ein Gegner sie noch offen hat.', cut: 'Wie Standard, aber deine Punkte bekommen die Gegner. Es gewinnt, wer am wenigsten hat.', noscore: 'Nur schließen: Wer zuerst alle Zahlen zu hat, gewinnt.' }[S_.variant]}</p>
-      <label>Rundenlimit</label>
-      <div class="chips">${[[0, 'Keins'], [15, '15'], [20, '20'], [25, '25']].map(([v, t]) => chip(S_.rounds, v, t, 'SETUP.rounds')).join('')}</div>`
-      : `<label class="nomt">Startpunktzahl</label><div class="chips">${[301, 501, 701].map(v => chip(S_.start, v, v, 'SETUP.start')).join('')}</div>
-      <label>Format</label>
-      <div class="chips">${chip(S_.mode, 'legs', 'Legs', 'SETUP.mode')}${chip(S_.mode, 'sets', 'Sets (Set = FT 3 Legs)', 'SETUP.mode')}</div>
-      <label>Start</label>
-      <div class="chips">${chip(!!S_.din, false, 'Straight In', 'SETUP.din')}${chip(!!S_.din, true, 'Double-In', 'SETUP.din')}</div>`}
-      ${S_.game === 'party' ? '' : `<div class="stepper"><span>First to</span><button onclick="SETUP.to=Math.max(1,SETUP.to-1);renderSetup()">${ic('minus', 18)}</button><b>${S_.to}</b><button onclick="SETUP.to=Math.min(15,SETUP.to+1);renderSetup()">${ic('plus', 18)}</button><span class="mut">${S_.mode === 'sets' && S_.game !== 'cricket' ? 'Sets' : 'Legs'}</span></div>`}
-      ${S_.game === 'x01' || !S_.game ? '<p class="hint">Double Out · Checkout-Wege und Caller inklusive.</p>' : ''}</div>
-    <button class="btn primary block lg" onclick="startLocal()">Spiel starten</button>
+  // Kopf: wer gegen wen
+  const sides = teams ? [[0, 1], [2, 3]] : S_.players.map((_, i) => [i]);
+  const sideHTML = ix => `<div class="su-side"><div class="su-avs">${ix.map(i => avatar(who(S_.players[i]), ix.length > 1 ? 44 : 58)).join('')}</div>
+    <b>${ix.map(i => nm(S_.players[i])).join(' & ')}</b>${ix.length === 1 && S_.players[ix[0]].t === 'b' ? `<small id="bv${ix[0]}">Ø ${S_.players[ix[0]].avg}</small>` : `<small>${ix.length > 1 ? 'Team' : S_.players[ix[0]].t === 'p' ? 'Profil' : 'Gast'}</small>`}</div>`;
+  const unit = S_.mode === 'sets' && g === 'x01' ? 'Sets' : 'Legs';
+  const sum = g === 'party' ? `${PARTY[S_.pgame || 'killer'].name} · ${S_.players.length} Spieler`
+    : g === 'cricket' ? `${CR_VARIANTS[S_.variant || 'std']} · First to ${S_.to} Legs`
+    : `${S_.start} · First to ${S_.to} ${unit}${S_.din ? ' · Double-In' : ''}`;
+  const vs = sides.length === 2 ? `<div class="su-vs">${sideHTML(sides[0])}<div class="su-mid"><b>VS</b></div>${sideHTML(sides[1])}</div>`
+    : `<div class="su-vs multi"><div class="su-avs">${S_.players.map(pl => avatar(who(pl), 40)).join('')}</div><b>${S_.players.length} Spieler · jeder gegen jeden</b></div>`;
+  const modes = [['x01', 'X01', '301 · 501 · 701', 'target'], ['cricket', 'Cricket', '15–20 & Bull', 'grid'], ['party', 'Party', 'bis 8 Spieler', 'users']];
+  let rules;
+  if (g === 'party') rules = `<div class="su-party">${Object.entries(PARTY).map(([key, t]) => `<button class="${(S_.pgame || 'killer') === key ? 'on' : ''}" onclick="SETUP.pgame='${key}';renderSetup()"><b>${t.name}</b><small>${t.short}</small></button>`).join('')}</div>
+      <div class="su-card">${partySetupHTML(S_, seg)}</div>`;
+  else {
+    const step = rule('Länge', `<div class="su-stepper"><button onclick="SETUP.to=Math.max(1,SETUP.to-1);renderSetup()" ${S_.to <= 1 ? 'disabled' : ''} aria-label="weniger">${ic('minus', 20)}</button>
+      <div><b>${S_.to}</b><small>First to ${S_.to} ${unit} · Best of ${S_.to * 2 - 1}</small></div>
+      <button onclick="SETUP.to=Math.min(15,SETUP.to+1);renderSetup()" ${S_.to >= 15 ? 'disabled' : ''} aria-label="mehr">${ic('plus', 20)}</button></div>`);
+    rules = g === 'cricket' ? `<div class="su-card">${rule('Variante', seg(S_.variant || 'std', Object.entries(CR_VARIANTS), 'SETUP.variant')
+        + `<p class="su-desc">${{ std: 'Schließe 15–20 und Bull. Treffer auf deine geschlossenen Zahlen bringen Punkte, solange ein Gegner sie noch offen hat.', cut: 'Wie Standard, aber deine Punkte bekommen die Gegner. Es gewinnt, wer am wenigsten hat.', noscore: 'Nur schließen: Wer zuerst alle Zahlen zu hat, gewinnt.' }[S_.variant || 'std']}</p>`)}
+        ${rule('Rundenlimit', seg(S_.rounds, [[0, 'Keins'], [15, '15'], [20, '20'], [25, '25']], 'SETUP.rounds'))}${step}</div>`
+      : `<div class="su-card">${rule('Startpunktzahl', seg(S_.start, [[301, '301'], [501, '501'], [701, '701']], 'SETUP.start').replace('class="sg-seg"', 'class="sg-seg big"'))}
+        ${rule('Format', seg(S_.mode, [['legs', 'Legs'], ['sets', 'Sets']], 'SETUP.mode') + (S_.mode === 'sets' ? '<p class="su-desc">Ein Set geht über First to 3 Legs.</p>' : ''))}
+        ${rule('Start', seg(!!S_.din, [[false, 'Straight In'], [true, 'Double-In']], 'SETUP.din'))}${step}
+        <p class="su-foot">${ic('check', 14)} Double Out · Checkout-Wege und Caller inklusive</p></div>`;
+  }
+  show(`<div class="page su-page">
+    <div class="pagehead"><button class="iconbtn" onclick="go('play')">${ic('back')}</button><div class="t"><span class="kicker">Lokales Spiel</span><h1>${g === 'cricket' ? 'Cricket' : g === 'party' ? PARTY[S_.pgame || 'killer'].name : 'X01'}</h1></div></div>
+    <div class="su-modes">${modes.map(([k, t, s, i]) => `<button class="${g === k ? 'on' : ''}" onclick="SETUP.game='${k}';renderSetup()">${ic(i, 20)}<b>${t}</b><small>${s}</small></button>`).join('')}</div>
+    ${vs}
+    <div class="sgrp"><div class="sg-h">Spieler${g === 'party' ? ' <span>bis 8</span>' : teams ? ' <span>Partner werfen abwechselnd</span>' : ''}</div>
+      ${g === 'x01' ? seg(teams, [[false, 'Jeder gegen jeden'], [true, '2 gegen 2']], 'SETUP.teams').replace('class="sg-seg"', 'class="sg-seg su-teams"') : ''}
+      <div class="su-list">${S_.players.map(slot).join('')}</div>
+      ${S_.players.length < (g === 'party' ? 8 : 4) && !teams ? `<button class="su-add" onclick="SETUP.players.push({t:'g',name:'Gast ${S_.players.length}'});renderSetup()">${ic('plus', 18)} Spieler hinzufügen</button>` : ''}</div>
+    <div class="sgrp"><div class="sg-h">${g === 'party' ? 'Spiel & Regeln' : 'Regeln'}</div>${rules}</div>
+    <div class="su-go"><div class="su-go-in"><div class="su-sum"><b>${g === 'party' ? 'Partyspiel' : g === 'cricket' ? 'Cricket' : teams ? '2 gegen 2' : 'X01'}</b><small>${esc(sum)}</small></div>
+      <button class="btn primary" onclick="startLocal()">${ic('play', 18)} Starten</button></div></div>
   </div>`);
 }
 function setSlot(i, v) {

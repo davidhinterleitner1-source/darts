@@ -428,23 +428,23 @@ function partyStatsHTML(pid) {
 }
 
 /* ---------------- Setup-Optionen ---------------- */
-function partySetupHTML(S_, chip) {
+function partySetupHTML(S_, seg) {
   const g = S_.pgame || (S_.pgame = 'killer');
   S_.popts = S_.popts || {};
   const o = S_.popts[g] = Object.assign(pgDefaults(g), S_.popts[g] || {});
   const k = `SETUP.popts.${g}`;
-  let h = `<div class="chips">${Object.entries(PARTY).map(([key, t]) => `<button class="chip ${g === key ? 'on' : ''}" onclick="SETUP.pgame='${key}';renderSetup()">${t.name}</button>`).join('')}</div>
-    <p class="hint">${esc(PARTY[g].desc)}</p>`;
-  if (g === 'killer') h += `<label>Leben</label><div class="chips">${[3, 5].map(v => chip(o.lives, v, v + ' Leben', k + '.lives')).join('')}</div>
-    <label>Killer werden und treffen mit</label><div class="chips">${chip(o.mode, 'double', 'Doppel', k + '.mode')}${chip(o.mode, 'segment', 'ganzem Segment', k + '.mode')}</div>
-    <p class="hint">${o.mode === 'double' ? 'Ein Treffer im eigenen Doppel macht dich zum Killer. Jedes Doppel eines Gegners kostet ihn ein Leben.' : 'Drei Treffer auf die eigene Zahl (Double zählt 2, Triple 3) machen dich zum Killer. Jeder Treffer auf die Zahl eines Gegners kostet ihn entsprechend viele Leben.'}</p>
-    <div class="switch"><span>Eigentreffer kostet Leben<small>Als Killer die eigene Zahl getroffen</small></span><input type="checkbox" ${o.selfHit ? 'checked' : ''} onchange="SETUP.popts.killer.selfHit=this.checked"></div>`;
-  if (g === 'shanghai') h += `<label>Runden</label><div class="chips">${[7, 10, 20].map(v => chip(o.rounds, v, '1–' + v, k + '.rounds')).join('')}</div>
-    <div class="switch"><span>Shanghai = Sofortsieg<small>Single, Double und Triple derselben Zahl in einer Aufnahme</small></span><input type="checkbox" ${o.instant ? 'checked' : ''} onchange="SETUP.popts.shanghai.instant=this.checked"></div>`;
-  if (g === 'halveit') h += `<label>Startpunkte</label><div class="chips">${[0, 40].map(v => chip(o.start, v, String(v), k + '.start')).join('')}</div>`;
+  const rule = (t, x) => `<div class="su-rule"><span class="su-l">${t}</span>${x}</div>`;
+  let h = `<div class="su-rule"><p class="su-desc nomt">${esc(PARTY[g].desc)}</p></div>`;
+  if (g === 'killer') h += rule('Leben', seg(o.lives, [[3, '3 Leben'], [5, '5 Leben']], k + '.lives'))
+    + rule('Killer werden und treffen mit', seg(o.mode, [['double', 'Doppel'], ['segment', 'Ganzes Segment']], k + '.mode')
+      + `<p class="su-desc">${o.mode === 'double' ? 'Ein Treffer im eigenen Doppel macht dich zum Killer. Jedes Doppel eines Gegners kostet ihn ein Leben.' : 'Drei Treffer auf die eigene Zahl (Double zählt 2, Triple 3) machen dich zum Killer. Jeder Treffer auf die Zahl eines Gegners kostet ihn entsprechend viele Leben.'}</p>`)
+    + sgSwitch('target', 'c-red', 'Eigentreffer kostet Leben', 'Als Killer die eigene Zahl getroffen', o.selfHit, 'SETUP.popts.killer.selfHit=this.checked');
+  if (g === 'shanghai') h += rule('Runden', seg(o.rounds, [7, 10, 20].map(v => [v, '1–' + v]), k + '.rounds'))
+    + sgSwitch('star', 'c-gold', 'Shanghai = Sofortsieg', 'Single, Double und Triple derselben Zahl in einer Aufnahme', o.instant, 'SETUP.popts.shanghai.instant=this.checked');
+  if (g === 'halveit') h += rule('Startpunkte', seg(o.start, [[0, '0'], [40, '40']], k + '.start'));
   if (g === 'halveit' || g === 'bermuda') {
     const G = { game: g };
-    h += `<label>Ziele</label><div class="pg-seq static">${(g === 'halveit' ? HALVE_SEQ : BERMUDA_SEQ).map(x => `<span>${esc(pgTargetLabel(G, x).replace(' · Bull', ''))}</span>`).join('')}</div>`;
+    h += rule('Ziele', `<div class="pg-seq static">${(g === 'halveit' ? HALVE_SEQ : BERMUDA_SEQ).map(x => `<span>${esc(pgTargetLabel(G, x).replace(' · Bull', ''))}</span>`).join('')}</div>`);
   }
   return h;
 }
