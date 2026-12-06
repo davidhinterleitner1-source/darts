@@ -157,6 +157,33 @@ try {
   console.log('Social Media: ' + r.all + ' Texte, Feed ' + r.n + ' Beiträge (' + r.uniq + ' verschieden; ' + r.kinds + ')');
 } catch (e) { errors.push('Social Media: ' + e.message); }
 
+// ---------- Design: Spielerkarte, Zeitstrahl, Turnierbaum und „Mein Weg“ ----------
+try {
+  const ui = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8');
+  const grab = name => { const i = ui.indexOf(name); if (i < 0) throw new Error(name + ' fehlt in ui.js'); const line = ui.slice(i, ui.indexOf('\n', i)); if (/\}\s*$/.test(line) && !/\{\s*$/.test(line)) return line + '\n'; const j = ui.indexOf('\n}\n', i); return ui.slice(i, j + 3); };
+  vm.runInContext(['function pname(', 'function bkMatch(', 'function bkLosers(', 'function bkAlive(', 'function bkName(', 'function bracketHTML(', 'function pathHTML(', 'function playerBannerHTML(', 'function seasonStripHTML('].map(grab).join('\n')
+    + "\nvar RES_SHORT = { Sieger: 'Titel', Finalist: 'Finale' }; function homeCity() { return 'X'; } function money(n) { return n + ' €'; } function startTourMatch() {}", ctx);
+  const r = run(`(() => {
+    const bad = [], chk = (what, h) => { if (/undefined|NaN|[[]object/.test(h)) bad.push(what + ': ' + h.match(/.{0,40}(undefined|NaN|[[]object).{0,20}/)[0]); };
+    chk('Spielerkarte', playerBannerHTML()); chk('Zeitstrahl', seasonStripHTML());
+    // Turnier mit dir im Feld: vor dem ersten Match, nach Siegen, nach dem Aus
+    const i = S.calendar.findIndex(e => e.type === 'pc');
+    const field = [0].concat(ranking().filter(p => !p.user && !p.retired).slice(0, 127).map(p => p.id));
+    const T = createTour(i, field);
+    let steps = 0;
+    while (!T.done && steps++ < 10) {
+      chk('Weg R' + T.round, pathHTML(T)); chk('Baum R' + T.round, bracketHTML(T, true)); chk('Endrunde R' + T.round, bracketHTML(T, false));
+      if (T.pending != null) { const x = T.res[T.round - 1][T.pending]; const me = x.a === 0; x.w = steps < 4 ? 0 : (me ? x.b : x.a); x.sa = me ? 6 : 3; x.sb = me ? 3 : 6; if (x.w !== 0) { T.userOut = true; T.elim[0] = T.round; } T.pending = null; }
+      advanceTour(T);
+    }
+    chk('Weg Ende', pathHTML(T)); chk('Baum Ende', bracketHTML(T, false));
+    return { bad: bad.slice(0, 3), rounds: T.rounds, won: (pathHTML(T).match(/wp-step won/g) || []).length };
+  })()`);
+  check(r.bad.length === 0, 'Design-Ansichten: ' + r.bad.join(' | '));
+  check(r.won >= 3, 'Mein Weg zeigt die Siege nicht: ' + r.won);
+  console.log('Design: Spielerkarte, Zeitstrahl, Turnierbaum und Mein Weg über ' + r.rounds + ' Runden ohne Fehler');
+} catch (e) { errors.push('Design: ' + e.message); }
+
 // ---------- Studio-Caller: jede feste Ansage hat einen Clip ----------
 try {
   const miss = run(`['Game on!', 'No score', 'One hundred and eighty!', 'Game shot, and the leg!', 'Game shot, and the set!', 'Game shot, and the match!', 'Game shot!',

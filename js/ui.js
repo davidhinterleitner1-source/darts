@@ -8,9 +8,22 @@ let TAB = 'home';
 let SUBTAB = { rank: 'oom', stats: 'season' };
 let lastTourResult = null;
 
+let SCREEN_KEY = '';
 function show(html) {
-  $('#app').innerHTML = html; window.scrollTo(0, 0);
-  if (typeof setAwake === 'function') setAwake(html.indexOf('class="match') >= 0);
+  const isMatch = html.indexOf('class="match') >= 0;
+  const title = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || html.match(/class="t">(?:<span class="kicker">[\s\S]*?<\/span>)?<b>([\s\S]*?)<\/b>/) || [])[1] || html.slice(0, 40);
+  const key = (typeof NAV !== 'undefined' ? NAV : '') + '|' + (NAV === 'career' && typeof TAB !== 'undefined' && html.indexOf('class="chead') >= 0 ? TAB : '') + '|' + title;
+  const same = key === SCREEN_KEY && !isMatch, y = window.scrollY;
+  SCREEN_KEY = isMatch ? '' : key;
+  const app = $('#app');
+  app.innerHTML = html;
+  // gleicher Bildschirm (z. B. Filter umgeschaltet): an der Stelle bleiben; neuer Bildschirm: nach oben und sanft einblenden
+  if (same) window.scrollTo(0, y);
+  else {
+    window.scrollTo(0, 0);
+    if (!isMatch && !(typeof PREFS !== 'undefined' && PREFS.calm)) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); clearTimeout(show.t); show.t = setTimeout(() => app.classList.remove('enter'), 900); }
+  }
+  if (typeof setAwake === 'function') setAwake(isMatch);
 }
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); }
 function closeModal() { $('#modal').classList.add('hidden'); $('#modal').innerHTML = ''; }
@@ -287,13 +300,16 @@ function renderCareerMenu() {
   };
   show(`<div class="page career-menu">
     <div class="pagehead"><button class="iconbtn" onclick="go('play')">${ic('back')}</button><div class="t"><span class="kicker">Hauptmenü</span><h1>Karriere</h1></div></div>
-    <p class="lead">Von der Q-School bis zum WM-Titel. Du spielst jedes Match am echten Board, der Rest der Tour läuft drumherum.</p>
+    <div class="cm-hero"><div class="cm-board">${boardSVG(260)}</div>
+      <span class="kicker">Karriere-Modus</span><h2>Vom Kneipenboard<br>zum <em>Weltmeister</em></h2>
+      <p>Du spielst jedes Match am echten Board. Um dich herum lebt eine ganze Tour: Rangliste, Sponsoren, Rivalen, Presse und Fans.</p>
+      <div class="cm-road">${['Q-School', 'Tour Card', 'Euro Tour', 'Majors', 'WM-Titel'].map((t, i) => `<span${i === 4 ? ' class="gold"' : ''}>${t}</span>`).join('<i></i>')}</div></div>
     <div class="sec">Spielstände</div>
     ${[1, 2, 3].map(slot).join('')}
     <button class="rowbtn" onclick="renderHallOfFame('menu')">${ic('trophy', 20)}<span>Hall of Fame</span><small>${(APP.hof || []).length ? (APP.hof || []).length + ' abgeschlossene Karriere' + ((APP.hof || []).length > 1 ? 'n' : '') : 'noch leer'}</small></button>
     <div class="sec">Saisonablauf</div>
     <div class="facts">
-      <div><b>80</b><span>Turniere pro Saison, nach Kalenderwoche</span></div>
+      <div><b>90+</b><span>Turniere pro Saison, nach Kalenderwoche</span></div>
       <div><b>215</b><span>Spieler mit Entwicklung und Karriereende</span></div>
       <div><b>16</b><span>Liga-Abende: Top 4 + 4 Nominierte</span></div>
       <div><b>128</b><span>Spieler bei der Weltmeisterschaft</span></div>
@@ -447,18 +463,10 @@ function renderHub() {
   const top = `<header class="chead">
     <div class="chead-row">
       <button class="iconbtn" onclick="careerMenu()" title="Menü">${ic('menu')}</button>
-      <div class="chead-who" onclick="editPlayer(0)">${avatar(u, 40)}
-        <div><b>${esc(u.name)}</b><span>${u.card ? 'Tour Card bis ' + seasonYear(u.cardUntil) : 'Ohne Tour Card'} · ${esc(homeCity())}</span></div></div>
+      <div class="chead-who" onclick="editPlayer(0)">${avatar(u, 36)}
+        <div><b>${esc(u.name)}</b><span>${oom(u) > 0 ? '#' + rk + ' der Welt' : 'Noch ohne Weltrang'}${mv ? ` <i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</i>` : ''} · ${ev ? 'KW ' + ev.kw : 'Saisonende'} ${seasonYear()}</span></div></div>
       <div class="chead-btns">${typeof feedBtn === 'function' ? feedBtn() : ''}${inboxBtn()}</div>
-    </div>
-    <div class="rankcard">
-      <div class="rc-rank"><span>Welt­rang</span><b>${oom(u) > 0 ? rk : '–'}</b>${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'} ${Math.abs(mv)}</i>` : '<i class="mut">–</i>'}</div>
-      <div class="rc-stats">
-        <div><b>${shortMoney(oom(u))}</b><span>Ranglisten-€</span></div>
-        <div><b>${f1(userRating())}</b><span>Form-Ø</span></div>
-        <div><b>${u.sw}–${u.sl}</b><span>Bilanz</span></div>
-        <div><b>${ev ? 'KW ' + ev.kw : 'Ende'}</b><span>${seasonYear()}</span></div>
-      </div></div></header>`;
+    </div></header>`;
   let body = '';
   if (TAB === 'home') body = hubHome();
   else if (TAB === 'cal') body = hubCalendar();
@@ -469,9 +477,28 @@ function renderHub() {
   else if (TAB === 'brand') body = typeof hubBrand === 'function' ? hubBrand() : '';
   else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
+  const now = document.querySelector('.ss-row .now'); if (now) now.parentNode.scrollLeft = Math.max(0, now.offsetLeft - 70);
+  // lange Reiter: Sprungleiste zu den Abschnitten
+  if (['pro', 'stats', 'more', 'brand'].includes(TAB)) jumpBar();
+  // Kalender: beim Öffnen direkt zur aktuellen Woche
+  if (TAB === 'cal' && window.scrollY === 0) { const k = document.querySelector('.kwhead.now'); if (k) window.scrollTo(0, Math.max(0, k.getBoundingClientRect().top + window.scrollY - 76)); }
   flushAchievements();
   if (S.ivPending && $('#modal').classList.contains('hidden')) setTimeout(showInterview, 300);
   else if (S.pressPending && $('#modal').classList.contains('hidden')) setTimeout(showPress, 300);
+}
+function jumpBar() {
+  const main = document.querySelector('main.content'); if (!main) return;
+  const secs = [...main.querySelectorAll(':scope > .sec')];
+  if (secs.length < 4) return;
+  const bar = document.createElement('div'); bar.className = 'jumpbar';
+  secs.forEach((el, i) => {
+    const t = (el.childNodes[0] && el.childNodes[0].textContent || el.textContent).trim(); if (!t) return;
+    el.id = 'sec' + i;
+    const b = document.createElement('button'); b.className = 'chip'; b.textContent = t;
+    b.onclick = () => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120, behavior: 'smooth' });
+    bar.appendChild(b);
+  });
+  main.insertBefore(bar, main.firstChild);
 }
 function careerMenu() {
   modal(`<h2>Karriere-Menü</h2>
@@ -491,16 +518,9 @@ function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
   let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h += nextEventCard() + (typeof feedHomeHTML === 'function' ? feedHomeHTML() : '') + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML()) + (typeof chalHTML === 'function' && !S.post ? chalHTML() : '');
+  h = playerBannerHTML() + h;
+  h += nextEventCard() + seasonStripHTML() + (typeof feedHomeHTML === 'function' ? feedHomeHTML() : '') + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML()) + (typeof chalHTML === 'function' && !S.post ? chalHTML() : '');
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
-  const lastM = S.avgHistory.slice(-10);
-  const u = U();
-  h += `<div class="sec">Saison ${seasonYear()}</div><div class="statline">
-    <div><b>${u.sw}–${u.sl}</b><span>Matches</span></div>
-    <div><b>${f1(seasonStatsObj().darts ? seasonStatsObj().points / seasonStatsObj().darts * 3 : 0)}</b><span>Average</span></div>
-    <div><b>${S.titles.filter(t => t.season === S.season).length}</b><span>Titel</span></div>
-    <div><b>${shortMoney(S.money)}</b><span>Kontostand</span></div></div>
-    <div class="formrow"><span>Form</span><div class="form-dots">${lastM.length ? lastM.map(x => `<i class="${x.w ? 'w' : 'l'}" title="Ø ${x.a}">${x.w ? 'S' : 'N'}</i>`).join('') : '<em>noch keine Matches</em>'}</div></div>`;
   h += sponsorsHTML();
   const cur = currentEvent();
   const upcoming = S.calendar.slice(S.evIdx + 1).filter(ev => ['open', 'masters', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc', 'plo', 'wcup', 'wsf'].includes(ev.type)).slice(0, 3);
@@ -508,6 +528,47 @@ function hubHome() {
     return `<div class="li">${emblem(ev.type, 34, ev)}<div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw} · ${fmtRange(ev)} · ${esc(ev.city || '')}</small></div><div class="val small">${w <= 0 ? 'diese Woche' : 'in ' + w + ' Wo.'}</div></div>`; }).join('')}</div>`;
   h += `<div class="sec">Nachrichten</div><div class="list news">${newsList(8)}</div>`;
   return h;
+}
+// Spielerkarte: wer du bist, wo du stehst, wie du drauf bist
+function playerBannerHTML() {
+  const u = U(), rk = oom(u) > 0 ? rankOf(0) : null, mv = rankMove(0);
+  const st = seasonStatsObj(), savg = st.darts ? st.points / st.darts * 3 : 0;
+  const lastM = S.avgHistory.slice(-10), tit = S.titles.filter(t => t.season === S.season).length;
+  const c = COUNTRIES[u.country] || {};
+  return `<div class="pbanner">
+    <div class="pb-num" aria-hidden="true">${rk || ''}</div>
+    <div class="pb-main" onclick="editPlayer(0)">${avatar(u, 66, 'pb-av')}
+      <div class="pb-id"><span class="pb-k"><span class="fl">${flagOf(u.country)}</span> ${esc(c.name || '')}${u.nick ? ' · „' + esc(u.nick) + '“' : ''}</span><b>${esc(u.name)}</b>
+        <small>${u.card ? 'Tour Card bis ' + seasonYear(u.cardUntil) : 'Ohne Tour Card'} · ${esc(homeCity())}</small></div></div>
+    <button class="pb-rank" onclick="TAB='rank';renderHub()"><span>Weltrang</span><b class="${rk ? '' : 'nr'}">${rk ? rk : 'NR'}</b>${mv ? `<i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'} ${Math.abs(mv)}</i>` : `<i class="mut">${rk ? 'unverändert' : 'noch offen'}</i>`}</button>
+    <div class="pb-stats">
+      <div><b>${shortMoney(oom(u))}</b><span>Ranglisten-€</span></div>
+      <div><b>${savg ? f1(savg) : f1(userRating())}</b><span>${savg ? 'Saison-Ø' : 'Form-Ø'}</span></div>
+      <div><b>${u.sw}–${u.sl}</b><span>Bilanz</span></div>
+      <div><b>${shortMoney(S.money)}</b><span>Konto</span></div></div>
+    <div class="pb-form"><span>Form</span><div class="form-dots">${lastM.length ? lastM.map(x => `<i class="${x.w ? 'w' : 'l'}" title="Ø ${x.a}">${x.w ? 'S' : 'N'}</i>`).join('') : '<em>noch keine Matches</em>'}</div>${tit ? `<span class="pb-tit">${ic('trophy', 13)} ${tit} Titel ${seasonYear()}</span>` : ''}</div>
+  </div>`;
+}
+// Saison-Zeitstrahl: zuletzt gespielte und kommende Turniere auf einen Blick
+const RES_SHORT = { Sieger: 'Titel', Finalist: 'Finale', Halbfinale: 'Halbfinale', Viertelfinale: 'Viertelf.' };
+function seasonStripHTML() {
+  const L = S.calendar; if (!L || !L.length || S.ended) return '';
+  const cur = Math.min(S.evIdx, L.length), from = Math.max(0, cur - 3), to = Math.min(L.length, cur + 10);
+  const curKw = currentEvent() ? currentEvent().kw : 53;
+  const items = [];
+  for (let i = from; i < to; i++) {
+    const ev = L[i], past = i < cur, now = i === cur;
+    let badge = '', cls = '';
+    if (past) {
+      const h = S.history.find(x => x.season === S.season && x.name === ev.name);
+      if (h) { badge = RES_SHORT[h.res] || String(h.res).replace('Letzte ', 'L'); cls = h.res === 'Sieger' ? 'win' : h.res === 'Finalist' ? 'fin' : 'played'; }
+      else { badge = ev.winner != null && P(ev.winner) ? P(ev.winner).name.split(' ').slice(-1)[0] : '–'; cls = 'skip'; }
+    } else if (now) badge = 'Jetzt';
+    else { const w = ev.kw - curKw; badge = w <= 0 ? 'diese Woche' : 'in ' + w + ' Wo.'; }
+    items.push(`<button class="ss-it t-${tierCls(ev.type)} ${past ? 'past ' + cls : ''} ${now ? 'now' : ''}" onclick="TAB='cal';renderHub()">${emblem(ev.type, 38, ev)}<b>${esc(ev.name)}</b><small>KW ${ev.kw}</small><em>${esc(badge)}</em></button>`);
+  }
+  const pct = Math.round(cur / L.length * 100);
+  return `<div class="sstrip"><div class="ss-h"><span class="kicker">Saison ${seasonYear()}</span><i class="ss-bar"><em style="width:${pct}%"></em></i><span class="ss-p">${cur}/${L.length}</span></div><div class="ss-row">${items.join('')}</div></div>`;
 }
 function tierDot(type) { return `<i class="dot t-${tierCls(type)}"></i>`; }
 function newsList(n) {
@@ -1123,11 +1184,13 @@ function renderTour() {
     top = `<div class="card"><b>${T.userIn ? (T.userGroupOut ? 'In der Gruppenphase ausgeschieden.' : 'Ausgeschieden – ' + roundName(T.rounds, T.elim[0])) : 'Du nimmst nicht teil.'}</b>
       <button class="btn primary block" style="margin-top:12px" onclick="finishRest()">Turnier zu Ende simulieren</button></div>`;
   }
-  const rv = tourViewRound === 'tree' ? 'tree' : tourViewRound != null && tourViewRound <= T.round ? tourViewRound : T.round;
-  const chips = `<button class="chip ${rv === 'tree' ? 'on' : ''}" onclick="tourViewRound='tree';renderTour()">Turnierbaum</button>` + (T.groups ? `<button class="chip ${rv === 0 ? 'on' : ''}" onclick="tourViewRound=0;renderTour()">Gruppen</button>` : '')
+  const inPath = T.userIn && T.res[0] && T.res[0].some(x => x && (x.a === 0 || x.b === 0));
+  const canFocus = inPath && !T.userOut && T.rounds - T.round >= 3;
+  const rv = tourViewRound === 'tree' ? 'tree' : tourViewRound === 'final' ? 'final' : tourViewRound === 'path' && inPath ? 'path' : tourViewRound == null && inPath ? 'path' : tourViewRound != null && tourViewRound !== 'path' && tourViewRound <= T.round ? tourViewRound : T.round;
+  const chips = (inPath ? `<button class="chip ${rv === 'path' ? 'on' : ''}" onclick="tourViewRound='path';renderTour()">Mein Weg</button>` : '') + (canFocus ? `<button class="chip ${rv === 'tree' ? 'on' : ''}" onclick="tourViewRound='tree';renderTour()">Mein Baum</button>` : '') + `<button class="chip ${rv === 'final' || (rv === 'tree' && !canFocus) ? 'on' : ''}" onclick="tourViewRound='final';renderTour()">${canFocus ? 'Endrunde' : 'Turnierbaum'}</button>` + (T.groups ? `<button class="chip ${rv === 0 ? 'on' : ''}" onclick="tourViewRound=0;renderTour()">Gruppen</button>` : '')
     + T.res.map((_, i) => `<button class="chip ${rv === i + 1 ? 'on' : ''}" onclick="tourViewRound=${i + 1};renderTour()">${roundName(T.rounds, i + 1)}</button>`).join('');
-  const body = rv === 'tree' ? bracketHTML(T) : rv === 0 && T.groups ? groupTablesHTML(T, T.groupTabs) : `<div class="list">${(T.res[rv - 1] || []).filter(x => !(x.bye && x.w == null)).map(matchRow).join('')}</div>`;
-  show(tourHead(T) + `<main class="content">${top}<div class="sec">Ergebnisse</div><div class="chips">${chips}</div>${body}</main>`);
+  const body = rv === 'path' ? pathHTML(T) : rv === 'tree' ? bracketHTML(T, canFocus) : rv === 'final' ? bracketHTML(T, false) : rv === 0 && T.groups ? groupTablesHTML(T, T.groupTabs) : `<div class="list">${(T.res[rv - 1] || []).filter(x => !(x.bye && x.w == null)).map(matchRow).join('')}</div>`;
+  show(tourHead(T) + `<main class="content">${top}<div class="sec">Turnier</div><div class="chips">${chips}</div>${body}</main>`);
 }
 function renderGroups(T) {
   const opp = userOpponent(T);
@@ -1154,22 +1217,90 @@ function groupTablesHTML(T, tabs) {
       ${t.map((r, i) => `<div class="li ${r.id === 0 ? 'me' : ''} ${i === 1 ? 'cut' : ''}"><div class="rk">${i + 1}</div><div class="nmc"><b>${pname(r.id)}</b></div><div class="avgc">${r.w}–${r.l}</div><div class="avgc">${r.lf - r.la > 0 ? '+' : ''}${r.lf - r.la}</div><div class="val">${r.p}</div></div>`).join('')}</div>`;
   }).join('');
 }
-function bracketHTML(T) {
-  const from = Math.max(1, T.rounds - 3);
+// Paarung k in Runde r – gespielt, oder aus den Siegern der Vorrunde vorausberechnet
+function bkMatch(T, r, k) {
+  const x = T.res[r - 1] && T.res[r - 1][k];
+  if (x) return x;
+  if (r <= 1 || (T.type === 'open' && r > T.round)) return { a: null, b: null, tbd: true };
+  const fa = bkMatch(T, r - 1, 2 * k), fb = bkMatch(T, r - 1, 2 * k + 1);
+  return { a: fa.w ?? null, b: fb.w ?? null, proj: true, fa, fb };
+}
+function bkLosers(T) { const L = new Set(); T.res.forEach(R_ => (R_ || []).forEach(x => { if (x && x.w != null && !x.bye) L.add(x.w === x.a ? x.b : x.a); })); return L; }
+// Wer kann aus diesem Viertel/Achtel noch kommen?
+function bkAlive(T, r, k, losers) {
+  const n = Math.pow(2, r - 1), out = [];
+  for (let m = k * n; m < (k + 1) * n; m++) { const x = T.res[0] && T.res[0][m]; if (!x) continue; [x.a, x.b].forEach(id => { if (id != null && id !== 0 && !losers.has(id)) out.push(id); }); }
+  return out.sort((a, b) => (rankOf(a) || 999) - (rankOf(b) || 999));
+}
+function bkName(id, T) {
+  if (id == null) return '';
+  const p = P(id); if (!p) return 'Freilos';
+  const sd = T.seeds && T.seeds[id] && T.seeds[id] <= (T.nseeds || 0) ? `<i class="sd">${T.seeds[id]}</i>` : '';
+  return `<span class="fl">${flagOf(p.country)}</span><span class="nm">${esc(id === 0 ? p.name.split(' ')[0] : p.name.split(' ').slice(-1)[0])}</span>${sd}`;
+}
+function bracketHTML(T, focus) {
+  // focus: nur dein Teil des Baums ab der aktuellen Runde (8 Paarungen breit)
+  const k0 = focus && T.res[T.round - 1] ? T.res[T.round - 1].findIndex(x => x && (x.a === 0 || x.b === 0)) : -1;
+  const useFocus = k0 >= 0 && T.rounds - T.round >= 3;
+  const from = useFocus ? T.round : Math.max(1, T.rounds - 3), blk = useFocus ? k0 >> 3 : 0;
+  const feedTxt = f => f && (f.a != null || f.b != null) ? [f.a, f.b].filter(v => v != null).map(id => P(id) ? esc(P(id).name.split(' ').slice(-1)[0]) : '').join(' / ') : '';
+  const box = (x, live) => {
+    const me = x.a === 0 || x.b === 0;
+    const line = (id, sc, win, feed) => `<div class="bk-p ${win ? 'w' : ''} ${x.w != null && !win && id != null ? 'l' : ''} ${id === 0 ? 'me' : ''}">${id != null ? bkName(id, T) : `<span class="nm tbd">${feed ? feed : 'offen'}</span>`}<b>${sc ?? ''}</b></div>`;
+    return `<div class="bk-m ${me ? 'me' : ''} ${live ? 'live' : ''} ${x.proj || x.tbd ? 'proj' : ''}">${line(x.a, x.bye ? '' : x.sa, x.w != null && x.w === x.a, feedTxt(x.fa))}${line(x.b, x.bye ? '' : x.sb, x.w != null && x.w === x.b, feedTxt(x.fb))}</div>`;
+  };
   const cols = [];
-  for (let r = from; r <= T.rounds; r++) {
-    const n = T.size / Math.pow(2, r);
-    const res = T.res[r - 1];
-    const boxes = [];
-    for (let k = 0; k < n; k++) {
-      const x = res && res[k];
-      const line = (id, sc, win) => `<div class="bk-p ${win ? 'w' : ''} ${id === 0 ? 'me' : ''}"><span>${id != null ? esc(P(id).name.split(' ').slice(-1)[0]) : '–'}</span><b>${sc ?? ''}</b></div>`;
-      if (x && (x.a != null || x.b != null)) boxes.push(`<div class="bk-m">${line(x.a, x.bye ? '' : x.sa, x.w != null && x.w === x.a)}${line(x.b, x.bye ? '' : x.sb, x.w != null && x.w === x.b)}</div>`);
-      else boxes.push(`<div class="bk-m empty">${line(null)}${line(null)}</div>`);
-    }
-    cols.push(`<div class="bk-col"><div class="bk-h">${roundName(T.rounds, r)}</div><div class="bk-list">${boxes.join('')}</div></div>`);
+  const upto = useFocus ? from + 3 : T.rounds;
+  for (let r = from; r <= upto; r++) {
+    const n = T.size / Math.pow(2, r), last = r === upto, ms = [];
+    const w = useFocus ? 8 >> (r - from) : n, k1 = useFocus ? blk * w : 0;
+    for (let k = k1; k < k1 + w; k++) { const x = bkMatch(T, r, k); ms.push(box(x, r === T.round && x.user && x.w == null)); }
+    let inner = '';
+    if (last) inner = `<div class="bk-pair solo">${ms[0]}</div>`;
+    else for (let k = 0; k < ms.length; k += 2) inner += `<div class="bk-pair">${ms[k]}${ms[k + 1] || ''}</div>`;
+    cols.push(`<div class="bk-col ${r === T.round ? 'cur' : ''} ${last ? 'fin' : ''}"><div class="bk-h">${roundName(T.rounds, r)}</div><div class="bk-list">${inner}</div></div>`);
   }
-  return `<div class="bracket">${cols.join('')}</div>${from > 1 ? '<p class="hint">Gezeigt werden die letzten Runden. Frühere Runden findest du über die Runden-Auswahl.</p>' : ''}`;
+  if (useFocus) return `<div class="bracket2">${cols.join('')}<div class="bk-col champ"><div class="bk-h">Danach</div><div class="bk-list"><div class="bk-pair solo"><div class="bk-cup next">${ic('trophy', 20)}<b>${roundName(T.rounds, upto + 1)}</b><small>bis zum Titel noch ${T.rounds - upto} Runde${T.rounds - upto > 1 ? 'n' : ''}</small></div></div></div></div></div><p class="hint">Dein Teil des Turnierbaums ab ${roundName(T.rounds, from)}. Die Endrunde siehst du unter „Endrunde“.</p>`;
+  const w = T.winner != null ? P(T.winner) : null;
+  cols.push(`<div class="bk-col champ"><div class="bk-h">Sieger</div><div class="bk-list"><div class="bk-pair solo"><div class="bk-cup">${ic('trophy', 22)}<b>${w ? esc(w.name) : '?'}</b></div></div></div></div>`);
+  return `<div class="bracket2">${cols.join('')}</div>${from > 1 ? '<p class="hint">Gezeigt werden die letzten vier Runden – frühere Runden über die Auswahl oben. Wischen zum Blättern.</p>' : ''}`;
+}
+// Mein Weg: jede Runde deines Turniers – geschafft, jetzt dran, wer noch kommen kann
+function pathHTML(T) {
+  const k0 = T.res[0] ? T.res[0].findIndex(x => x && (x.a === 0 || x.b === 0)) : -1;
+  if (k0 < 0) return '<p class="hint">Du bist in diesem Turnier nicht im Hauptfeld.</p>';
+  const losers = bkLosers(T), steps = [], prize = EV[T.type].prize || [];
+  let out = false;
+  for (let r = 1; r <= T.rounds; r++) {
+    const k = k0 >> (r - 1), x = bkMatch(T, r, k), opp = x.a === 0 ? x.b : x.b === 0 ? x.a : null;
+    const rn = roundName(T.rounds, r);
+    if (out) { steps.push(`<div class="wp-step gone"><i class="wp-dot"></i><div class="wp-r">${rn}</div></div>`); continue; }
+    if (x.w != null && (x.a === 0 || x.b === 0)) {
+      const won = x.w === 0, sc = x.a === 0 ? `${x.sa}–${x.sb}` : `${x.sb}–${x.sa}`;
+      steps.push(`<div class="wp-step ${won ? 'won' : 'lost'}"><i class="wp-dot">${won ? ic('check', 12) : ic('close', 12)}</i><div class="wp-r">${rn}</div>
+        <div class="wp-c">${opp != null ? avatar(P(opp), 34) : ''}<div class="nmc"><b>${opp != null ? pname(opp) : 'Freilos'}</b><small>${x.bye ? 'Freilos' : (won ? 'Gewonnen ' : 'Verloren ') + sc}</small></div></div></div>`);
+      if (!won) out = true;
+      continue;
+    }
+    if (x.user && x.w == null) {
+      steps.push(`<div class="wp-step now"><i class="wp-dot"></i><div class="wp-r">${rn} · jetzt</div>
+        <div class="wp-c">${avatar(P(opp), 40)}<div class="nmc"><b>${pname(opp)}</b><small>${rankOf(opp) ? '#' + rankOf(opp) + ' der Welt' : 'Amateur'} · Ø ${f1(displayAvg(P(opp)))}</small></div><button class="btn primary sm" onclick="startTourMatch()">Spielen</button></div></div>`);
+      continue;
+    }
+    // Zukunft: direkte Zuführung bekannt oder mögliche Gegner aus dem anderen Ast
+    const sib = k ^ 1, fe = r > 1 ? bkMatch(T, r - 1, sib) : null;
+    let body;
+    if (T.type === 'open' && r > T.round) body = '<small>Wird nach jeder Runde neu ausgelost.</small>';
+    else if (fe && fe.w != null) body = `<div class="wp-c">${avatar(P(fe.w), 30)}<div class="nmc"><b>${pname(fe.w)}</b><small>steht schon fest</small></div></div>`;
+    else if (fe && fe.a != null && fe.b != null) body = `<div class="wp-c wp-duo">${[fe.a, fe.b].filter(v => v != null).map(id => `<div class="wp-o">${avatar(P(id), 28)}<b>${pname(id)}</b>${rankOf(id) ? `<small>#${rankOf(id)}</small>` : ''}</div>`).join('<em>oder</em>')}</div>`;
+    else {
+      const al = bkAlive(T, r - 1, sib, losers);
+      body = al.length ? `<small>Noch ${al.length} im Rennen · stärkster: ${pname(al[0])}${rankOf(al[0]) ? ' (#' + rankOf(al[0]) + ')' : ''}</small>` : '<small>offen</small>';
+    }
+    steps.push(`<div class="wp-step next"><i class="wp-dot"></i><div class="wp-r">${rn}${prize[T.rounds - r + 1] ? ` · ab ${shortMoney(prize[T.rounds - r + 1])}` : ''}</div>${body}</div>`);
+  }
+  if (!out) steps.push(`<div class="wp-step cup ${T.winner === 0 ? 'won' : ''}"><i class="wp-dot">${ic('trophy', 12)}</i><div class="wp-r">Titel${prize[0] ? ' · ' + shortMoney(prize[0]) : ''}</div></div>`);
+  return `<div class="wpath">${steps.join('')}</div>`;
 }
 function vsCard(a, b, T) {
   const pa = P(a), pb = P(b);
