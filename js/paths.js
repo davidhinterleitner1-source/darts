@@ -320,7 +320,7 @@ function postCardHTML() {
   const ev = currentEvent();
   if (Po.role === 'tv') {
     const studio = postStudio(ev);
-    return `<div class="hero t-${tierCls(ev.type)}"><div class="hero-head">${emblem(ev.type, 56)}<div><span class="kicker">${studio ? 'Im Studio' : 'Studiofrei'} · KW ${ev.kw}</span><div class="evname">${esc(ev.name)}</div><div class="venue">${esc(ev.city || '')}</div></div></div>
+    return `<div class="hero t-${tierCls(ev.type)}"><div class="hero-head">${emblem(ev.type, 56, ev)}<div><span class="kicker">${studio ? 'Im Studio' : 'Studiofrei'} · KW ${ev.kw}</span><div class="evname">${esc(ev.name)}</div><div class="venue">${esc(ev.city || '')}</div></div></div>
       <div class="facts3"><div><b>${Po.rep}</b><span>Ansehen</span></div><div><b>${Po.tips.hit}/${Po.tips.n}</b><span>Tipps richtig</span></div><div><b>${shortMoney(Po.fees)}</b><span>Gagen</span></div></div>
       ${studio ? `<p class="meta">Gage für diese Sendung: ${money(postFee(ev))}. Wer gewinnt?</p><button class="btn primary block lg" onclick="postTip()">Tipp abgeben</button>`
       : `<div class="row"><button class="btn primary lg" onclick="postToStudio()">Zur nächsten Sendung</button></div>`}</div>`;

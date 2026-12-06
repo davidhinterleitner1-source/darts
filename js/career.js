@@ -108,7 +108,12 @@ const ET_NAMES = ['Rhein Open', 'Baltic Classic', 'Alpen Trophy', 'Flanders Cup'
 // Optional: eigene Turniernamen aus der privaten Kaderdatei (window.PRIVATE_ROSTER.events)
 function evName(type, fallback) {
   const m = (S && S.eventNames) || (typeof window !== 'undefined' && window.PRIVATE_ROSTER && S && S.realNames && window.PRIVATE_ROSTER.events) || null;
-  return (m && m[type]) || fallback;
+  return (m && typeof m[type] === 'string' && m[type]) || fallback;
+}
+// Einzelname aus einer Namensliste der Kaderdatei (z. B. etList, wsList), sonst null
+function evListName(list, i) {
+  const m = S && S.eventNames, L = m && Array.isArray(m[list]) ? m[list] : null;
+  return L && L[i] ? String(L[i]) : null;
 }
 
 /* ---------------- Datum & Kalenderwoche ---------------- */
@@ -145,7 +150,8 @@ function genCalendar() {
     if (type === 'qs' && S && S.user) { const hc = CITY[homeCity()]; city = hc && !UK_IE.includes(hc[2]) ? 'Hildesheim' : 'Wigan'; }
     cal.push({ kw, wd, days, type, name, done: false, city, ...extra });
   };
-  add(2, 5, 'ws', `${evName('ws', 'Global Series')} · Bahrain`, { region: ['BHR'] }, 2);
+  const wsName = (i, place) => evListName('wsList', i) || `${evName('ws', 'Global Series')} · ${place}`;
+  add(2, 5, 'ws', wsName(0, 'Bahrain'), { region: ['BHR'] }, 2);
   add(3, 4, 'qs', 'Q-School · Tag 1', { day: 1 });
   add(3, 5, 'qs', 'Q-School · Tag 2', { day: 2 });
   add(3, 6, 'qs', 'Q-School · Tag 3', { day: 3 });
@@ -153,9 +159,9 @@ function genCalendar() {
   let dt = 0;
   for (const kw of [13, 21, 30, 38]) { add(kw, 6, 'dt', `Development Tour ${++dt}`); add(kw, 7, 'dt', `Development Tour ${++dt}`); }
   add(24, 4, 'wcup', evName('wcup', 'Nations Cup'), {}, 4);
-  add(25, 5, 'ws', `${evName('ws', 'Global Series')} · New York`, { region: ['USA', 'CAN'] }, 2);
-  add(31, 5, 'ws', `${evName('ws', 'Global Series')} · Australien`, { region: ['AUS', 'NZL'] }, 3);
-  add(32, 5, 'ws', `${evName('ws', 'Global Series')} · Neuseeland`, { region: ['NZL', 'AUS'] }, 2);
+  add(25, 5, 'ws', wsName(1, 'New York'), { region: ['USA', 'CAN'] }, 2);
+  add(31, 5, 'ws', wsName(2, 'Australien'), { region: ['AUS', 'NZL'] }, 3);
+  add(32, 5, 'ws', wsName(3, 'Neuseeland'), { region: ['NZL', 'AUS'] }, 2);
   add(43, 5, 'wsf', evName('wsf', 'Global Series Finals'), {}, 3);
   add(5, 6, 'masters', evName('masters', 'Champions Masters'), {}, 2);
   for (let i = 1; i <= 16; i++) add(5 + i, 4, 'pl', `${evName('pl', 'Elite League')} · Abend ${i}`, { night: i });
@@ -170,7 +176,7 @@ function genCalendar() {
     add(kw, 6, 'ct', `Challenge Tour ${++ct}`);
     add(kw, 7, 'ct', `Challenge Tour ${++ct}`);
   }
-  [8, 13, 15, 17, 19, 23, 26, 32, 34, 36, 38, 41].forEach((kw, i) => add(kw, 5, 'et', `${evName('et', 'Euro Tour')} · ${ET_NAMES[i]}`, {}, 3));
+  [8, 13, 15, 17, 19, 23, 26, 32, 34, 36, 38, 41].forEach((kw, i) => add(kw, 5, 'et', evListName('etList', i) || `${evName('et', 'Euro Tour')} · ${ET_NAMES[i]}`, {}, 3));
   add(10, 5, 'open', evName('open', 'Open Cup'), {}, 3);
   add(29, 6, 'matchplay', evName('matchplay', 'Summer Matchplay'), {}, 9);
   add(40, 1, 'gp', evName('gp', 'Grand Prix'), {}, 7);
@@ -213,6 +219,7 @@ function uniqueName(country) {
 }
 function blankRecord() { return { prize: [0, 0], ct: 0, pc: 0, et: 0, earn: 0, titles: 0, majors: 0, wc: 0, titleList: [], recent: [], sw: 0, sl: 0, sAvg: 0, sAvgN: 0, s180: 0, hiCo: 0, nine: 0, hiAvg: 0, s180c: 0, nineC: 0 }; }
 function makeAI(tier) {
+  if (tier === 'young') { const p = fromReserve(); if (p) return p; }
   const country = weightedCountry();
   const usedNicks = new Set(S.players.map(p => p.nick));
   const freeNicks = NICKNAMES.filter(n => !usedNicks.has(n));
@@ -229,6 +236,26 @@ function makeAI(tier) {
   };
   S.players.push(p);
   return p;
+}
+// Nachwuchs aus der Kaderdatei (S.reserve): kommt der Reihe nach als junger Spieler auf die Tour
+function fromReserve() {
+  if (!S.reserve || !S.reserve.length) return null;
+  while (S.reserve.length) {
+    const r = S.reserve.shift();
+    if (!r || !r.name || S.players.some(p => p.name === r.name)) continue;
+    const yr = seasonYear(), age = r.born ? clamp(yr - +r.born, 15, 40) : clamp(+r.age || 19, 15, 40);
+    const p = {
+      id: S.players.length, name: String(r.name).slice(0, 40), nick: r.nick ? String(r.nick).slice(0, 40) : '',
+      country: String(r.country || 'ENG').toUpperCase(), age, ...(r.born ? { born: +r.born } : {}),
+      avg: +clamp(+r.avg || 72, 50, 100).toFixed(1), dbl: +R.normal(0, 0.025).toFixed(3),
+      card: false, cardUntil: 0, retired: false,
+      talent: age < 24 ? +clamp(R.normal(0.9, 0.6), 0.1, 2.5).toFixed(2) : 0, clutch: +clamp(R.normal(0, 0.45), -1, 1).toFixed(2), ...blankRecord()
+    };
+    if (r.werte && typeof setAttrs === 'function') setAttrs(p, r.werte);
+    S.players.push(p);
+    return p;
+  }
+  return null;
 }
 function activePlayers() { return S.players.filter(p => !p.retired && !p.am); }
 function ranking() { return activePlayers().sort((a, b) => oom(b) - oom(a) || b.avg - a.avg); }
@@ -398,7 +425,7 @@ function newCareer(o, slot) {
   S.calendar = genCalendar();
   for (const ev of S.calendar) simulateEvent(ev, false, true);
   endSeason(true);
-  if (o.roster) { applyRoster(o.roster.list, o.roster.history); S.calendar = genCalendar(); }
+  if (o.roster) { applyRoster(o.roster.list, o.roster.history); S.reserve = o.roster.reserve || []; S.calendar = genCalendar(); }
   if (o.startCard) { U().card = true; U().cardUntil = S.season + 1; S.flags.card = true; }
   for (const p of S.players) { p.recent = []; p.sw = 0; p.sl = 0; }
   S.news = [];
@@ -1411,7 +1438,8 @@ function rosterExport() {
   };
 }
 function parseRosterFull(d) {
-  return { list: parseRoster(d), history: d && d.history ? d.history : null, events: d && d.events ? d.events : null, sponsors: d && d.sponsors ? d.sponsors : null };
+  return { list: parseRoster(d), history: d && d.history ? d.history : null, events: d && d.events ? d.events : null, sponsors: d && d.sponsors ? d.sponsors : null,
+    reserve: d && Array.isArray(d.reserve) ? d.reserve.filter(r => r && r.name).slice(0, 400) : null };
 }
 function parseRoster(d) {
   const list = Array.isArray(d) ? d : d && Array.isArray(d.players) ? d.players : null;

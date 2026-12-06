@@ -43,6 +43,8 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Mehr Welt drumherum**: Freundschaftsspiel gegen jeden Profi (zählt nicht für die Karriere, eigene Bilanz im Profil), Ranglisten-Verlauf als Kurve im Profil, Darts-Gala am Saisonende mit Nominierten und Umschlag, Top-Spieler lassen kleine Turniere aus und werden müde, Hall of Fame für zurückgetretene Legenden, wöchentliche Herausforderungen mit Prämie
 - **Studio-Caller**: fertig aufgenommene Ansagen (alle Scores 0–180, Restpunkte, Game shot, Game on …) statt der Gerätestimme – Englisch und Deutsch, offline speicherbar. Namen sagt weiterhin die Gerätestimme. Erzeugt mit `tools/make-calls.js` (siehe unten)
 - **Spielerfotos**: Fotos per Sammel-Import (eine Foto-Datei oder Bilder, die nach dem Spieler benannt sind). Zuordnung über den Namen, gespeichert nur auf dem Gerät – zu finden unter Mehr → Spieler & Kader
+- **Turnier-Logos**: dieselbe Bilder-Datei kann eigene Logos je Turnier enthalten (z. B. `pc:3`, `pl:5`, `wc`). Sie erscheinen im Kalender, auf der Turnierkarte und im Turnier – ebenfalls nur auf dem Gerät gespeichert
+- **Kaderdateien**: optional mit Nachwuchsliste (`reserve`, kommt nach und nach auf die Tour) und eigenen Turniernamen pro Ausgabe (`events.etList`, `events.wsList`); Nationen auch ohne Namensliste möglich
 - **Match-Komfort**: frühere Aufnahme antippen und korrigieren (spätere Aufnahmen werden wieder eingetragen), Schnellwahl lernt deine häufigsten Scores, Hinweis ohne Finish („119 werfen, 40 Rest“), Leg-Übersicht und **Revanche** am Matchende, Tastatur: Esc = Menü, Z = Zurück
 - **Design „Arena“**: dunkles Bühnenlicht, schwebende Navigation, große Tasten; passt auch auf kleine Handys (iPhone SE) ohne Verrutschen oder Scrollen im Match
 - **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil
@@ -138,7 +140,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/attrs.js` – Spielerwerte (Scoring, Doppel, Mentalität, Konstanz, Erfahrung), Anzeige im Profil und Editor
 - `js/world.js` – Freundschaftsspiel, Ranglisten-Verlauf, Gala, Turnierplanung der Gegner, Hall of Fame, Herausforderungen
 - `js/calls.js` – Studio-Caller: Ansage-Liste und Abspielen der Aufnahmen
-- `js/faces.js` – Spielerfotos: Import, Verkleinern, Speichern im Gerät, Zuordnung nach Namen
+- `js/faces.js` – Spielerfotos und Turnier-Logos: Import, Verkleinern, Speichern im Gerät, Zuordnung nach Namen bzw. Turnier
 - `js/board.js` – Dartboard-Anzeige: zeigt, wo die Pfeile stecken (bei Score-Eingabe geschätzt)
 - `js/storage.js` – Spielstände klein halten, Speicheranzeige, Notfall-Speichern
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich

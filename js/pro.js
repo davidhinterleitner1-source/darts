@@ -719,7 +719,7 @@ function hubPro() {
     <p class="hint">Im Trainingslager zählen echte Trainingseinheiten in der App (Around the Clock, Bob's 27, Checkout-Leiter, Scoring, Doppel). Einheiten, die das Ziel deines Niveaus schaffen, zählen fast doppelt. Höchstens 4 Einheiten pro Tag werden gewertet.</p>`;
   // Turnierplanung
   const rows = planRows();
-  h += `<div class="sec">Turnierplanung<span>Frische-Prognose</span></div><div class="list">${rows.length ? rows.map(r => `<div class="li ${r.i === S.evIdx ? 'cur' : ''}"><div class="kw">KW<b>${r.ev.kw}</b></div>${emblem(r.ev.type, 28)}
+  h += `<div class="sec">Turnierplanung<span>Frische-Prognose</span></div><div class="list">${rows.length ? rows.map(r => `<div class="li ${r.i === S.evIdx ? 'cur' : ''}"><div class="kw">KW<b>${r.ev.kw}</b></div>${emblem(r.ev.type, 28, r.ev)}
       <div class="nmc"><b>${esc(r.ev.name)}</b><small>${r.out ? 'verletzt' : r.rest ? 'Pause geplant' : r.el === 'qual' ? 'Qualifikation' : 'du spielst'} · danach ca. ${r.fresh} %</small><i class="fbar sm"><em style="width:${r.fresh}%;${r.fresh < 35 ? 'background:var(--accent)' : ''}"></em></i></div>
       ${r.out ? '<span class="tag">Verletzt</span>' : `<button class="chip ${r.rest ? 'on' : ''}" onclick="toggleRest(${r.i})">${r.rest ? 'Pause' : 'Spielen'}</button>`}</div>`).join('') : '<div class="li mut small">Keine Turniere mehr, für die du qualifiziert bist.</div>'}</div>
     <p class="hint">Geplante Pausen überspringt „Zum nächsten Turnier“ automatisch. In jeder Woche ohne Turnier erholst du dich.</p>`;

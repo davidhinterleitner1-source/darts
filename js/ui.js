@@ -114,7 +114,10 @@ function embLabel(type) {
   if (n) { const w = n.replace(/[^A-Za-zÄÖÜäöü ]/g, '').split(/\s+/).filter(x => x && x[0] === x[0].toUpperCase()); if (w.length) return w.map(x => x[0]).join('').slice(0, 3); }
   return EMB_LABEL[type] || '';
 }
-function emblem(type, size = 48) {
+function emblem(type, size = 48, ev) {
+  // eigenes Turnier-Logo (nur auf diesem Gerät importiert)
+  const lg = ev && typeof eventLogo === 'function' ? eventLogo(ev) : null;
+  if (lg) return `<img class="emb evlogo" src="${lg}" width="${size}" height="${size}" alt="" loading="lazy">`;
   const t = tierCls(type), col = EMB_COLOR[t] || '#8b8d93', lab = embLabel(type);
   const shapes = {
     wm: `<path d="M50 4 L90 18 V50 C90 74 72 90 50 97 C28 90 10 74 10 50 V18 Z" fill="${col}"/><path d="M30 22 L38 12 L50 20 L62 12 L70 22 Z" fill="#fff" opacity=".85"/>`,
@@ -217,7 +220,7 @@ function renderDraw(T) {
     setTimeout(() => spinReel(opp), 60);
   }
   show(tourHead(T) + `<main class="content draw">
-    <div class="draw-hero">${emblem(T.type, 64)}<div><span class="kicker">${esc(ev.city || '')} · ${fmtRange(ev)}</span><h1>Auslosung</h1></div></div>
+    <div class="draw-hero">${emblem(T.type, 64, ev)}<div><span class="kicker">${esc(ev.city || '')} · ${fmtRange(ev)}</span><h1>Auslosung</h1></div></div>
     ${body}
     <button class="btn primary block lg" style="margin-top:16px" onclick="S.activeTour.drawn=true;save();renderTour();tourSetup(true)">Weiter</button></main>`);
 }
@@ -501,7 +504,7 @@ function hubHome() {
   const cur = currentEvent();
   const upcoming = S.calendar.slice(S.evIdx + 1).filter(ev => ['open', 'masters', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc', 'plo', 'wcup', 'wsf'].includes(ev.type)).slice(0, 3);
   if (upcoming.length) h += `<div class="sec">Nächste Highlights</div><div class="list">${upcoming.map(ev => { const w = cur ? ev.kw - cur.kw : 0;
-    return `<div class="li">${emblem(ev.type, 34)}<div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw} · ${fmtRange(ev)} · ${esc(ev.city || '')}</small></div><div class="val small">${w <= 0 ? 'diese Woche' : 'in ' + w + ' Wo.'}</div></div>`; }).join('')}</div>`;
+    return `<div class="li">${emblem(ev.type, 34, ev)}<div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw} · ${fmtRange(ev)} · ${esc(ev.city || '')}</small></div><div class="val small">${w <= 0 ? 'diese Woche' : 'in ' + w + ' Wo.'}</div></div>`; }).join('')}</div>`;
   h += `<div class="sec">Nachrichten</div><div class="list news">${newsList(8)}</div>`;
   return h;
 }
@@ -549,8 +552,8 @@ function nextEventCard() {
   const tp = el !== 'no' ? travelPlan(ev) : null;
   const travel = tp ? `<div class="travel">${ic('plane', 18)}<span>${tp.note ? esc(tp.note) : tp.total ? `Anreise ab ${esc(homeCity())}: <b>${money(tp.total)}</b><small>${tp.items.map(x => esc(x[0].replace(/ \(.*\)/, ''))).join(' · ')}</small>` : 'Keine Reisekosten'}</span></div>` : '';
   return `<div class="hero t-${tierCls(ev.type)}">
-    <div class="hero-wm">${emblem(ev.type, 180)}</div>
-    <div class="hero-head">${emblem(ev.type, 56)}<div>
+    <div class="hero-wm">${emblem(ev.type, 180, ev)}</div>
+    <div class="hero-head">${emblem(ev.type, 56, ev)}<div>
       <span class="kicker">${EV[ev.type].tier} · KW ${ev.kw}</span>
       <div class="evname">${esc(ev.name)}</div>
       <div class="venue">${ev.city ? esc(ev.city) + ' · ' : ''}${fmtRange(ev)}</div></div></div>
@@ -608,7 +611,7 @@ function enterEvent() {
 function renderPreDraw(T) {
   const ev = S.calendar[T.evIdx];
   show(tourHead(T) + `<main class="content draw">
-    <div class="draw-hero">${emblem(T.type, 64)}<div><span class="kicker">${esc(ev.city || '')} · ${fmtRange(ev)}</span><h1>Medientag</h1></div></div>
+    <div class="draw-hero">${emblem(T.type, 64, ev)}<div><span class="kicker">${esc(ev.city || '')} · ${fmtRange(ev)}</span><h1>Medientag</h1></div></div>
     <div class="card center"><p>Vor der Auslosung stellst du dich den Fragen der Presse.</p>
     <button class="btn primary block" onclick="showPress()">Zur Pressekonferenz</button></div></main>`);
 }
@@ -693,7 +696,7 @@ function hubCalendar() {
       let right = '';
       if (ev.done) right = `<div class="val small">${ev.winTeam ? `<span class="fl">${flagOf(ev.winTeam)}</span> ${esc((COUNTRIES[ev.winTeam] || {}).name || ev.winTeam)}` : ev.winner === 0 ? '<b class="gold">Du</b>' : esc(P(ev.winner).name.split(' ').slice(-1)[0])}<small>Sieger</small></div>`;
       else if (cur) right = `<span class="tag t-next">Als Nächstes</span>`;
-      h += `<div class="li ${ev.done ? 'done' : ''} ${cur ? 'cur' : ''}"><div class="date">${fmtD(evDate(ev)).replace(' ', '<br>')}</div>${emblem(ev.type, 30)}
+      h += `<div class="li ${ev.done ? 'done' : ''} ${cur ? 'cur' : ''}"><div class="date">${fmtD(evDate(ev)).replace(' ', '<br>')}</div>${emblem(ev.type, 30, ev)}
         <div class="nmc"><b>${esc(ev.name)}</b><small>${ev.city ? esc(ev.city) + ' · ' : ''}${EV[ev.type].tier}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}${mine ? ' · Du: ' + esc(mine.res) : ''}</small></div>${right}</div>`;
     }
     h += '</div>';
@@ -1018,7 +1021,7 @@ function hubMore() {
       <button class="btn block" onclick="$('#rimp').click()">Kaderdatei importieren</button>
       <input id="rimp" type="file" accept=".json,application/json" class="hidden" onchange="importRosterFile(this.files[0])">
       <button class="btn block" onclick="exportRoster()">Kader als Vorlage exportieren</button>
-      ${typeof facesDialog === 'function' ? `<button class="btn block" onclick="facesDialog()">${ic('plus', 16)} Spielerfotos${FACE_LIST.length ? ` (${FACE_LIST.length})` : ''}</button>` : ''}
+      ${typeof facesDialog === 'function' ? `<button class="btn block" onclick="facesDialog()">${ic('plus', 16)} Fotos & Logos${FACE_LIST.length ? ` (${FACE_LIST.length})` : ''}</button>` : ''}
     </div>
     <div class="sec">Karriere-Einstellungen</div><div class="card">
       <label class="nomt">CPU-Schwierigkeit</label><select onchange="S.settings.diff=this.value;save();renderHub()">
@@ -1070,26 +1073,27 @@ function importSave(file) {
   });
 }
 function exportRoster() { downloadJSON(rosterExport(), 'darts-kader.json'); }
-function confirmRoster(list, history) {
+function confirmRoster(list, history, reserve) {
   if (!confirm(`${list.length} Spieler übernehmen? Namen, Nationen und Stärken der Top ${list.length} werden ersetzt.`)) return;
   const n = applyRoster(list, history);
+  if (reserve) S.reserve = reserve.slice();
   S.realNames = true;
   save(); toast(`${n} Spieler übernommen`); renderHub();
 }
 function importPrivateRoster() {
   if (!window.PRIVATE_ROSTER) return toast('Private Kaderdatei nicht gefunden');
-  const r = parseRosterFull(window.PRIVATE_ROSTER); confirmRoster(r.list, r.history);
+  const r = parseRosterFull(window.PRIVATE_ROSTER); if (r.events) S.eventNames = r.events; confirmRoster(r.list, r.history, r.reserve);
 }
 function importRosterFile(f) {
   if (!f) return;
-  f.text().then(t => { try { const r = parseRosterFull(JSON.parse(t)); if (r.events) S.eventNames = r.events; if (r.sponsors) S.sponsorNames = r.sponsors; confirmRoster(r.list, r.history); } catch (e) { toast('Ungültige Kaderdatei'); } });
+  f.text().then(t => { try { const r = parseRosterFull(JSON.parse(t)); if (r.events) S.eventNames = r.events; if (r.sponsors) S.sponsorNames = r.sponsors; confirmRoster(r.list, r.history, r.reserve); } catch (e) { toast('Ungültige Kaderdatei'); } });
 }
 
 /* ================= Turnier-Bildschirm ================= */
 let tourViewRound = null;
 function tourHead(T) {
   const ev = S.calendar[T.evIdx];
-  return `<header class="pagehead sticky"><button class="iconbtn" onclick="renderHub()">${ic('back')}</button>${emblem(T.type, 36)}
+  return `<header class="pagehead sticky"><button class="iconbtn" onclick="renderHub()">${ic('back')}</button>${emblem(T.type, 36, ev)}
     <div class="t"><span class="kicker">${EV[T.type].tier} · KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''}</span><b>${esc(T.name)}</b></div>
     <button class="iconbtn" onclick="tourSetup(false)" title="Format">${ic('edit', 18)}</button></header>`;
 }

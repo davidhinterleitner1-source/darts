@@ -4,7 +4,12 @@
    Gerät gespeichert (IndexedDB). Import: eine Foto-Datei
    ({ _type: 'darts-faces', faces: { Name: dataURL } }) oder
    beliebig viele Bilder, die nach dem Spieler benannt sind.
+   Turnier-Logos: dieselbe Datei kann zusätzlich { logos: { Schlüssel: dataURL } }
+   enthalten. Schlüssel: Turnierart ('wc', 'matchplay' …) oder Art + Nummer
+   ('pc:3', 'pl:5' = Abend 5, 'et:0' = erstes Euro-Tour-Turnier der Saison).
    ============================================================ */
+const LOGOS = {};            // Schlüssel → Objekt-URL
+let LOGO_LIST = [];
 const FACES = {};            // Schlüssel (normalisierter Name) → Objekt-URL
 let FACE_LIST = [];
 const faceKey = n => String(n || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
@@ -15,7 +20,39 @@ async function loadFaces() {
     FACE_LIST = (await MEDIA.get('faces:list')) || [];
     await Promise.all(FACE_LIST.map(async k => { if (FACES[k]) return; const b = await MEDIA.get('face:' + k); if (b) FACES[k] = URL.createObjectURL(b); }));
   } catch (e) { FACE_LIST = []; }
+  try {
+    LOGO_LIST = (await MEDIA.get('logos:list')) || [];
+    await Promise.all(LOGO_LIST.map(async k => { if (LOGOS[k]) return; const b = await MEDIA.get('logo:' + k); if (b) LOGOS[k] = URL.createObjectURL(b); }));
+  } catch (e) { LOGO_LIST = []; }
   return FACE_LIST.length;
+}
+
+// Logo zu einem Kalender-Turnier: erst die genaue Ausgabe (pc:3, pl:5, et:0 …), dann die Turnierart
+const LOGO_ZERO = ['et', 'ws']; // diese Serien zählen ab 0 (Position in der Saison)
+function eventLogo(ev) {
+  if (!ev || !LOGO_LIST.length) return null;
+  const t = ev.type;
+  let i = ev.night || null;
+  if (i == null && typeof S !== 'undefined' && S && S.calendar) {
+    const k = S.calendar.filter(e => e.type === t).indexOf(ev);
+    if (k >= 0) i = LOGO_ZERO.includes(t) ? k : k + 1;
+  }
+  if (i == null) { const m = String(ev.name || '').match(/(\d+)$/); if (m) i = +m[1]; }
+  return (i != null && LOGOS[t + ':' + i]) || LOGOS[t] || null;
+}
+const dataBlob = u => fetch(u).then(r => r.blob());
+async function storeLogos(map) {
+  let n = 0;
+  for (const [k0, u] of Object.entries(map || {})) {
+    const k = String(k0).replace(/[^a-z0-9:]/gi, '').slice(0, 20); if (!k || typeof u !== 'string' || !/^data:image\//.test(u)) continue;
+    try {
+      const b = await dataBlob(u); await MEDIA.put('logo:' + k, b);
+      if (LOGOS[k]) URL.revokeObjectURL(LOGOS[k]);
+      LOGOS[k] = URL.createObjectURL(b); if (!LOGO_LIST.includes(k)) LOGO_LIST.push(k); n++;
+    } catch (e) { }
+  }
+  await MEDIA.put('logos:list', LOGO_LIST);
+  return n;
 }
 
 // Bild auf 256 × 256 verkleinern (JPEG, dunkler Hintergrund für freigestellte Porträts)
@@ -49,14 +86,18 @@ const readAs = (f, how) => new Promise((ok, no) => { const r = new FileReader();
 
 async function importFaces(files) {
   files = [...(files || [])]; if (!files.length) return;
-  const items = [];
+  const items = []; let logos = 0;
   for (const f of files) {
     if (/\.json$/i.test(f.name) || f.type === 'application/json') {
-      try { const j = JSON.parse(await readAs(f, 'readAsText')); if (j && j.faces) for (const [n, u] of Object.entries(j.faces)) items.push([n, u]); }
+      try {
+        const j = JSON.parse(await readAs(f, 'readAsText'));
+        if (j && j.faces) for (const [n, u] of Object.entries(j.faces)) items.push([n, u]);
+        if (j && j.logos) { const el = $('#facesprog'); if (el) el.textContent = 'Logos werden gespeichert …'; logos += await storeLogos(j.logos); }
+      }
       catch (e) { toast('Datei ' + f.name + ' ist keine Foto-Datei'); }
     } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) items.push([f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), f]);
   }
-  if (!items.length) return toast('Keine Fotos gefunden');
+  if (!items.length) { if (logos) facesDialog(`${logos} Turnier-Logos gespeichert.`); else toast('Keine Fotos gefunden'); return; }
   const known = new Map(); // nur Namen, die es in der App gibt, zählen als Treffer
   const addNames = L => (L || []).forEach(p => p && p.name && known.set(faceKey(p.name), p.name));
   if (typeof S !== 'undefined' && S && S.players) addNames(S.players);
@@ -72,25 +113,27 @@ async function importFaces(files) {
     done++; if (done % 5 === 0 || done === items.length) prog(`Fotos werden gespeichert … ${done}/${items.length}`);
   }
   await MEDIA.put('faces:list', FACE_LIST);
-  facesDialog(`${ok} Fotos gespeichert.${miss.length && known.size ? ` ${miss.length} davon passen (noch) zu keinem Spieler in diesem Spielstand: ${miss.slice(0, 8).map(esc).join(', ')}${miss.length > 8 ? ' …' : ''}` : ''}`);
+  facesDialog(`${ok} Fotos${logos ? ` und ${logos} Turnier-Logos` : ''} gespeichert.${miss.length && known.size ? ` ${miss.length} davon passen (noch) zu keinem Spieler in diesem Spielstand: ${miss.slice(0, 8).map(esc).join(', ')}${miss.length > 8 ? ' …' : ''}` : ''}`);
   if (typeof S !== 'undefined' && S && typeof AM !== 'undefined' && !AM) { /* Ansicht hinter dem Dialog auffrischen */ }
 }
 async function clearFaces() {
   for (const k of FACE_LIST) { try { await MEDIA.del('face:' + k); } catch (e) { } if (FACES[k]) URL.revokeObjectURL(FACES[k]); delete FACES[k]; }
   FACE_LIST = []; await MEDIA.put('faces:list', []);
-  facesDialog('Alle Spielerfotos wurden entfernt.');
+  for (const k of LOGO_LIST) { try { await MEDIA.del('logo:' + k); } catch (e) { } if (LOGOS[k]) URL.revokeObjectURL(LOGOS[k]); delete LOGOS[k]; }
+  LOGO_LIST = []; await MEDIA.put('logos:list', []);
+  facesDialog('Alle Spielerfotos und Logos wurden entfernt.');
 }
 function facesDialog(msg) {
   const inGame = typeof S !== 'undefined' && S && S.players;
   const withFace = inGame ? S.players.filter(p => !p.user && faceUrl(p.name)) : [];
-  modal(`<h2>Spielerfotos</h2>
-    <p class="hint">Fotos werden nach dem Namen zugeordnet und bleiben nur auf diesem Gerät. Wähle eine Foto-Datei (.json) oder Bilder, die wie der Spieler heißen – z. B. „Max Muster.jpg“.</p>
+  modal(`<h2>Spielerfotos & Logos</h2>
+    <p class="hint">Fotos werden nach dem Namen zugeordnet und bleiben nur auf diesem Gerät. Wähle eine Bilder-Datei (.json, auch mit Turnier-Logos) oder Bilder, die wie der Spieler heißen – z. B. „Max Muster.jpg“.</p>
     ${msg ? `<p class="faces-msg">${msg}</p>` : ''}
-    <div class="faces-stat"><b>${FACE_LIST.length}</b><span>Fotos gespeichert${inGame ? ` · ${withFace.length} Spieler in diesem Spielstand mit Foto` : ''}</span></div>
+    <div class="faces-stat"><b>${FACE_LIST.length}</b><span>Fotos gespeichert${inGame ? ` · ${withFace.length} Spieler in diesem Spielstand mit Foto` : ''}${LOGO_LIST.length ? ` · ${LOGO_LIST.length} Turnier-Logos` : ''}</span></div>
     ${withFace.length ? `<div class="faces-row">${withFace.slice(0, 12).map(p => avatar(p, 40)).join('')}</div>` : ''}
     <p class="hint" id="facesprog"></p>
     <button class="btn primary block" onclick="$('#faceimp').click()">${ic('plus', 16)} Fotos importieren</button>
     <input id="faceimp" type="file" accept=".json,application/json,image/*" multiple class="hidden" onchange="importFaces(this.files)">
-    ${FACE_LIST.length ? `<button class="btn block" style="margin-top:8px" onclick="if(confirm('Alle Spielerfotos von diesem Gerät entfernen?'))clearFaces()">${ic('trash', 16)} Alle Fotos entfernen</button>` : ''}
+    ${FACE_LIST.length || LOGO_LIST.length ? `<button class="btn block" style="margin-top:8px" onclick="if(confirm('Alle Spielerfotos und Logos von diesem Gerät entfernen?'))clearFaces()">${ic('trash', 16)} Alles entfernen</button>` : ''}
     <button class="btn block" style="margin-top:8px" onclick="closeModal();if(typeof S!=='undefined'&&S&&typeof renderHub==='function')renderHub()">Fertig</button>`);
 }

@@ -79,6 +79,18 @@ const COUNTRIES = {
   HUN: { flag: '🇭🇺', name: 'Ungarn', first: ['Bence','Gabor'], last: ['Nagy','Horvath'] },
   PHI: { flag: '🇵🇭', name: 'Philippinen', first: ['Paolo','Lourence'], last: ['Reyes','Santos'] },
 };
+// Weitere Nationen nur mit Flagge und Name (für Kaderdateien); neue Fantasie-Spieler kommen nur aus den Ländern oben mit Namenslisten
+Object.assign(COUNTRIES, Object.fromEntries([
+  ['DEN', '🇩🇰', 'Dänemark'], ['FIN', '🇫🇮', 'Finnland'], ['NOR', '🇳🇴', 'Norwegen'], ['ISL', '🇮🇸', 'Island'], ['ITA', '🇮🇹', 'Italien'],
+  ['ESP', '🇪🇸', 'Spanien'], ['CRO', '🇭🇷', 'Kroatien'], ['SLO', '🇸🇮', 'Slowenien'], ['SVK', '🇸🇰', 'Slowakei'], ['SRB', '🇷🇸', 'Serbien'],
+  ['ROU', '🇷🇴', 'Rumänien'], ['GRE', '🇬🇷', 'Griechenland'], ['TUR', '🇹🇷', 'Türkei'], ['CYP', '🇨🇾', 'Zypern'], ['MLT', '🇲🇹', 'Malta'],
+  ['LTU', '🇱🇹', 'Litauen'], ['EST', '🇪🇪', 'Estland'], ['LUX', '🇱🇺', 'Luxemburg'], ['RUS', '🇷🇺', 'Russland'], ['UKR', '🇺🇦', 'Ukraine'],
+  ['GIB', '🇬🇮', 'Gibraltar'], ['JER', '🇯🇪', 'Jersey'], ['GUE', '🇬🇬', 'Guernsey'], ['IOM', '🇮🇲', 'Isle of Man'],
+  ['RSA', '🇿🇦', 'Südafrika'], ['KEN', '🇰🇪', 'Kenia'], ['CPV', '🇨🇻', 'Kap Verde'], ['ISR', '🇮🇱', 'Israel'], ['IND', '🇮🇳', 'Indien'],
+  ['CHN', '🇨🇳', 'China'], ['HKG', '🇭🇰', 'Hongkong'], ['TPE', '🇹🇼', 'Taiwan'], ['KOR', '🇰🇷', 'Südkorea'], ['MGL', '🇲🇳', 'Mongolei'],
+  ['MAS', '🇲🇾', 'Malaysia'], ['SGP', '🇸🇬', 'Singapur'], ['THA', '🇹🇭', 'Thailand'], ['BRA', '🇧🇷', 'Brasilien'], ['ARG', '🇦🇷', 'Argentinien'],
+  ['SUR', '🇸🇷', 'Suriname'], ['MEX', '🇲🇽', 'Mexiko'],
+].filter(([k]) => !COUNTRIES[k]).map(([k, flag, name]) => [k, { flag, name, first: [], last: [] }])));
 const COUNTRY_WEIGHTS = { ENG: 26, NED: 14, GER: 10, SCO: 8, WAL: 6, IRL: 5, NIR: 4, BEL: 6, AUT: 4, POL: 4, AUS: 4, USA: 3, SWE: 3, JPN: 3, SUI: 2 };
 
 const NICKNAMES = [
