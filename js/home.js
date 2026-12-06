@@ -215,32 +215,38 @@ function bigRing(v, max = 110) {
     <circle cx="56" cy="56" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>
     ${f > 0 ? `<circle class="st-ring-arc" cx="56" cy="56" r="${r}" fill="none" stroke="url(#stRingG)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 56 56)"/>` : ''}</svg>`;
 }
-function statsHeroHTML(pr, ps, C) {
+// Spielerkarte mit Average, Level-Ring, Trend und Form (Hauptmenü und Karriere)
+function avgHeroHTML(who, sub, C, A, kicker = 'X01-Average', emptyTxt = 'Noch keine Matches') {
   const avg = C.darts ? C.points / C.darts * 3 : 0;
-  const A = ps.avgs || [], last = A.slice(-5), prev = A.slice(-10, -5);
+  A = A || []; const last = A.slice(-5), prev = A.slice(-10, -5);
   const mean = L => L.reduce((s, x) => s + x.a, 0) / L.length;
   const tr = prev.length === 5 ? mean(last) - mean(prev) : null;
   const form = A.slice(-10).map(x => `<i class="${x.w ? 'w' : 'l'}" title="Ø ${f1(x.a)}">${x.w ? 'S' : 'N'}</i>`).join('');
+  const lv = avgLevel(avg);
   return `<div class="st-hero">
-    <div class="st-top">${pr ? avatar(pr, 40) : ''}<div class="nmc"><b>${esc(pr?.name || '')} <span class="fl">${flagOf(pr?.country)}</span></b><small>${C.matches} Matches · ${C.wins} Siege · ${C.legsWon}/${C.legs} Legs</small></div></div>
-    <div class="st-main"><div class="st-left"><span class="kicker">X01-Average</span><div class="st-avg">${C.darts ? f1(avg) : '–'}</div>
-      ${tr != null ? `<span class="st-trend ${tr >= 0 ? 'up' : 'down'}">${tr >= 0 ? '▲' : '▼'} ${f1(Math.abs(tr))}<small>letzte 5 zu den 5 davor</small></span>` : `<span class="st-trend">${C.matches ? 'Trend ab 10 Matches' : 'Noch keine Matches'}</span>`}</div>
-      <div class="st-ring">${bigRing(avg)}<div><b class="${avgLevel(avg).length > 6 ? 'sm' : ''}">${avgLevel(avg)}</b><small>Level</small></div></div></div>
+    <div class="st-top">${who ? avatar(who, 40) : ''}<div class="nmc"><b>${esc(who?.name || '')} <span class="fl">${flagOf(who?.country)}</span></b><small>${sub}</small></div></div>
+    <div class="st-main"><div class="st-left"><span class="kicker">${kicker}</span><div class="st-avg">${C.darts ? f1(avg) : '–'}</div>
+      ${tr != null ? `<span class="st-trend ${tr >= 0 ? 'up' : 'down'}">${tr >= 0 ? '▲' : '▼'} ${f1(Math.abs(tr))}<small>letzte 5 zu den 5 davor</small></span>` : `<span class="st-trend">${C.matches ? 'Trend ab 10 Matches' : emptyTxt}</span>`}</div>
+      <div class="st-ring">${bigRing(avg)}<div><b class="${lv.length > 6 ? 'sm' : ''}">${lv}</b><small>Level</small></div></div></div>
     ${form ? `<div class="st-form"><span>Form</span><div>${form}</div></div>` : ''}
   </div>`;
+}
+function statsHeroHTML(pr, ps, C) { return avgHeroHTML(pr, `${C.matches} Matches · ${C.wins} Siege · ${C.legsWon}/${C.legs} Legs`, C, ps.avgs); }
+// Kennzahlen, 180er und Rekorde aus einem Statistik-Objekt
+function x01CardsHTML(C) {
+  const f9 = C.f9d ? C.f9p / C.f9d * 3 : 0;
+  const kpi = (v, l, f) => `<div class="st-kpi"><b>${v}</b><span>${l}</span><i><em style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></em></i></div>`;
+  let h = `<div class="st-kpis">${kpi(C.f9d ? f1(f9) : '–', 'First 9', f9 / 110)}${kpi(pct(C.coHit, C.coAtt), 'Checkout', C.coAtt ? C.coHit / C.coAtt / .5 : 0)}${kpi(pct(C.wins, C.matches), 'Siegquote', C.matches ? C.wins / C.matches : 0)}</div>`;
+  const per = n => C.matches ? `${(n / C.matches).toFixed(1).replace('.', ',')} pro Match` : '';
+  h += `<div class="st-tons"><div class="t180"><b>${C.s180}</b><span>180er</span><small>${per(C.s180)}</small></div><div><b>${C.s140}</b><span>140+</span><small>${per(C.s140)}</small></div><div><b>${C.s100}</b><span>100+</span><small>${per(C.s100)}</small></div></div>`;
+  const recs = [['star', C.hiCo || '–', 'High Finish'], ['target', C.bestLeg ? C.bestLeg + '<small> Darts</small>' : '–', 'Bestes Leg'], ['up', C.hiScore || '–', 'Höchster Score'], ['trophy', C.hiAvg ? f1(C.hiAvg) : '–', 'Bester Match-Ø']];
+  h += `<div class="sec">Rekorde${C.nine ? ` <span class="gold">· ${C.nine}× Neun-Darter</span>` : ''}</div><div class="st-recs">${recs.map(([i, v, l]) => `<div><span class="ri">${ic(i, 15)}</span><b>${v}</b><small>${l}</small></div>`).join('')}</div>`;
+  return h;
 }
 function statsOverviewHTML(pid, pr, ps, C) {
   let h = statsHeroHTML(pr, ps, C);
   if (!C.matches) h += `<div class="st-empty">${ic('target', 26)}<div><b>Deine Statistik wartet</b><small>Spiel ein X01-Match – danach siehst du hier Average, Checkout-Quote, 180er und Rekorde.</small></div><button class="btn primary sm" onclick="go('play')">Spielen</button></div>`;
-  else {
-    const f9 = C.f9d ? C.f9p / C.f9d * 3 : 0;
-    const kpi = (v, l, f) => `<div class="st-kpi"><b>${v}</b><span>${l}</span><i><em style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></em></i></div>`;
-    h += `<div class="st-kpis">${kpi(f1(f9), 'First 9', f9 / 110)}${kpi(pct(C.coHit, C.coAtt), 'Checkout', C.coAtt ? C.coHit / C.coAtt / .5 : 0)}${kpi(pct(C.wins, C.matches), 'Siegquote', C.wins / C.matches)}</div>`;
-    const per = n => C.matches ? `${(n / C.matches).toFixed(1).replace('.', ',')} pro Match` : '';
-    h += `<div class="st-tons"><div class="t180"><b>${C.s180}</b><span>180er</span><small>${per(C.s180)}</small></div><div><b>${C.s140}</b><span>140+</span><small>${per(C.s140)}</small></div><div><b>${C.s100}</b><span>100+</span><small>${per(C.s100)}</small></div></div>`;
-    const recs = [['star', C.hiCo || '–', 'High Finish'], ['target', C.bestLeg ? C.bestLeg + '<small> Darts</small>' : '–', 'Bestes Leg'], ['up', C.hiScore || '–', 'Höchster Score'], ['trophy', C.hiAvg ? f1(C.hiAvg) : '–', 'Bester Match-Ø']];
-    h += `<div class="sec">Rekorde${C.nine ? ` <span class="gold">· ${C.nine}× Neun-Darter</span>` : ''}</div><div class="st-recs">${recs.map(([i, v, l]) => `<div><span class="ri">${ic(i, 15)}</span><b>${v}</b><small>${l}</small></div>`).join('')}</div>`;
-  }
+  else h += x01CardsHTML(C);
   if (ps.avgs.length > 1) {
     const L = ps.avgs.slice(-40), best = Math.max(...L.map(x => x.a));
     h += `<div class="sec">Average-Verlauf</div><div class="card chartcard"><div class="cc-h"><span>Letzte ${L.length} Matches</span><b>Bestes ${f1(best)}</b></div>${avgChart(L)}</div>`;

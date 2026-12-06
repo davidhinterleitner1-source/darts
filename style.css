@@ -2412,7 +2412,7 @@ html[data-theme="light"] .st-ring circle:first-of-type { stroke: rgba(0,0,0,.07)
 html[data-theme="light"] .st-form, html[data-theme="light"] .ph-stats div { border-color: rgba(0,0,0,.06); }
 html[data-theme="light"] .ph-stats { background: rgba(0,0,0,.03); border-color: rgba(0,0,0,.06); }
 html[data-theme="light"] .ph-av .av { border-color: #fff; }
-html[data-theme="light"] .ph-song, html[data-theme="light"] .set-tiles .sti { background: rgba(0,0,0,.05); }
+html[data-theme="light"] .ph-song, html[data-theme="light"] .set-tiles button:not(.on) .sti { background: rgba(0,0,0,.05); }
 html[data-theme="light"] .st-kpi, html[data-theme="light"] .st-tons > div, html[data-theme="light"] .st-recs > div, html[data-theme="light"] .trc, html[data-theme="light"] .pr-card, html[data-theme="light"] .set-tiles button, html[data-theme="light"] .pchips button, html[data-theme="light"] .st-empty { background-color: #fff; border-color: rgba(0,0,0,.07); }
 html[data-theme="light"] .st-tons .t180 { background: radial-gradient(120% 100% at 0% 0%, rgba(176,127,18,.14), transparent 70%), #fff; }
 html[data-theme="light"] .set-tiles button.on { background: radial-gradient(120% 100% at 0% 0%, rgba(212,44,35,.10), transparent 70%), #fff; }
@@ -2420,3 +2420,123 @@ html[data-theme="light"] .st-kpi i { background: rgba(0,0,0,.07); }
 html[data-theme="light"] .pr-card.add { background: transparent; border-color: rgba(0,0,0,.15); }
 html[data-theme="light"] .ph-av i { color: #fff; }
 .st-ring b.sm { font-size: 13.5px; letter-spacing: 0; }
+
+/* ============================================================
+   KARRIERE: PROFI, STATISTIK & MEHR v5
+   ============================================================ */
+/* Trophäenschrank-Banner */
+.trophy-banner { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 0 0 10px; padding: 10px 14px 10px 8px; border-radius: 20px; color: var(--txt);
+  background: radial-gradient(90% 120% at 0% 50%, rgba(232,181,62,.22), transparent 60%), linear-gradient(180deg, #1c1e26, #121419); border: 1px solid rgba(232,181,62,.28); box-shadow: 0 12px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+.trophy-banner.empty { border-color: rgba(255,255,255,.07); background: linear-gradient(180deg, #1a1c23, #121419); }
+.trophy-banner.empty .tb-cup { filter: grayscale(1) opacity(.45); }
+.tb-cup { flex: none; display: grid; place-items: center; filter: drop-shadow(0 6px 14px rgba(232,181,62,.35)); }
+.trophy-banner > div { flex: 1; min-width: 0; }
+.trophy-banner b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 24px; line-height: 1.05; text-transform: uppercase; }
+.trophy-banner small { color: var(--mut); font-size: 12px; }
+.tb-go { font-style: normal; font-size: 26px; color: var(--mut); }
+
+/* Turnierergebnisse und Titel */
+.reslist .li { gap: 10px; }
+.resb { flex: none; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 99px; background: rgba(255,255,255,.06); color: var(--mut); white-space: nowrap; }
+.resb.gold { background: var(--gold-grad); color: #1a1406; box-shadow: 0 4px 12px rgba(232,181,62,.35); }
+.resb.silver { background: linear-gradient(135deg, #f1f3f6, #9aa0ad); color: #15171d; }
+.resb.bronze { background: linear-gradient(135deg, #e7a873, #9a5a2c); color: #1d1007; }
+.titlegrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.titlegrid > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px 6px 9px; border-radius: 16px; background: var(--surf); border: 1px solid rgba(255,255,255,.06); min-width: 0; }
+.titlegrid > div.maj { border-color: rgba(232,181,62,.35); background: radial-gradient(100% 70% at 50% 0%, rgba(232,181,62,.16), transparent 70%), var(--surf); }
+.titlegrid svg { filter: drop-shadow(0 4px 10px rgba(0,0,0,.4)); }
+.titlegrid b { font-size: 11.5px; line-height: 1.2; max-width: 100%; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.titlegrid small { font-size: 10.5px; color: var(--mut); }
+
+/* Profi: Form-Karte */
+.pro-hero { position: relative; overflow: hidden; margin: 4px 0 10px; padding: 14px 16px 12px; border-radius: 22px;
+  background: radial-gradient(110% 80% at 0% 0%, rgba(255,255,255,.06), transparent 60%), linear-gradient(180deg, #1b1e27, #111319); border: 1px solid rgba(255,255,255,.07); box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); }
+.pro-hero.good { background: radial-gradient(110% 80% at 0% 0%, rgba(46,204,113,.2), transparent 60%), linear-gradient(180deg, #1b1e27, #111319); }
+.pro-hero.bad { background: radial-gradient(110% 80% at 0% 0%, rgba(255,61,46,.22), transparent 60%), linear-gradient(180deg, #1b1e27, #111319); }
+.prh-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.prh-num { font-family: var(--disp); font-stretch: 85%; font-size: 68px; line-height: .9; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.pro-hero.good .prh-num { color: var(--green); text-shadow: 0 0 24px rgba(46,204,113,.35); }
+.pro-hero.bad .prh-num { color: #ff8a7e; text-shadow: 0 0 24px rgba(255,61,46,.35); }
+.prh-lbl { font-size: 13px; }
+.prh-side { display: flex; flex-direction: column; gap: 6px; min-width: 104px; }
+.prh-side > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 11px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.05); }
+.prh-side b { font-family: var(--disp); font-stretch: 85%; font-size: 16px; white-space: nowrap; }
+.prh-side span { font-size: 10px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; order: -1; }
+.pro-hero .fgauge { height: 10px; border-radius: 6px; }
+.pro-hero .fgauge i { top: -5px; height: 20px; width: 6px; margin-left: -3px; border-radius: 3px; box-shadow: 0 0 0 2px #12141a, 0 0 12px rgba(255,255,255,.6); }
+.pro-hero p { margin: 10px 0 0; font-size: 12.5px; color: var(--mut); line-height: 1.45; }
+
+/* Angebote (Coach, Trainingslager) */
+.protip { margin-bottom: 8px; }
+.pofs { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 6px; margin: 0 -2px; scroll-snap-type: x mandatory; }
+.pofs::-webkit-scrollbar { display: none; }
+.pof { flex: none; width: 236px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: linear-gradient(180deg, #1b1e27, #14161c); border: 1px solid rgba(255,255,255,.07); box-shadow: var(--hl); }
+.pof p { margin: 0; flex: 1; font-size: 12.5px; color: var(--mut); line-height: 1.4; }
+.of-top { display: flex; align-items: center; gap: 10px; }
+.of-top b { display: block; font-size: 14px; line-height: 1.2; }
+.of-top small { display: block; color: var(--gold); font-size: 11.5px; font-weight: 700; }
+.of-ic { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: rgba(46,204,113,.14); color: var(--green); }
+.pof .btn { width: 100%; justify-content: center; }
+.coachcard, .eqcard, .legacycard { border-radius: 18px; }
+.eq.on { margin: 0 -8px; padding: 9px 8px; border-radius: 12px; border-top-color: transparent; background: rgba(255,61,46,.08); box-shadow: inset 0 0 0 1px rgba(255,61,46,.3); }
+.eq.on + .eq { border-top-color: transparent; }
+.vision { border-radius: 18px; border-left-width: 1px; border-color: rgba(232,181,62,.3); background: radial-gradient(100% 100% at 0% 0%, rgba(232,181,62,.14), transparent 70%), var(--surf); }
+
+/* Vermächtnis */
+.legacycard .hof-top b { font-size: 32px; color: var(--gold); }
+.legacycard .tb-cup { filter: drop-shadow(0 6px 14px rgba(232,181,62,.35)); }
+.ach-bar { position: relative; height: 8px; border-radius: 5px; background: rgba(255,255,255,.07); margin: 12px 0 4px; }
+.ach-bar i { display: block; height: 100%; border-radius: 5px; background: var(--gold-grad); box-shadow: 0 0 12px rgba(232,181,62,.45); }
+.ach-bar em { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: rgba(255,255,255,.35); border-radius: 1px; }
+
+/* Mehr: Kacheln */
+.more-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px; }
+.more-tiles button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 10px; border-radius: 16px; background: var(--surf); border: 1px solid rgba(255,255,255,.06); color: var(--txt); min-width: 0; transition: transform .1s; }
+.more-tiles button:active { transform: scale(.96); }
+.more-tiles .sti { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.06); color: var(--mut); margin-bottom: 6px; }
+.more-tiles b { font-size: 12.5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-tiles small { font-size: 10.5px; color: var(--mut); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-tiles button.on { border-color: rgba(255,61,46,.5); background: radial-gradient(120% 100% at 0% 0%, rgba(255,61,46,.16), transparent 70%), var(--surf); box-shadow: 0 8px 22px rgba(255,61,46,.12); }
+.more-tiles button.on .sti { background: var(--acc-grad); color: #fff; box-shadow: var(--glow); }
+
+/* Erfolge */
+.ach-hero { padding: 14px 16px; border-radius: 20px; margin-bottom: 10px; background: radial-gradient(100% 120% at 100% 0%, rgba(232,181,62,.18), transparent 60%), linear-gradient(180deg, #1b1e27, #121419); border: 1px solid rgba(232,181,62,.25); }
+.ach-hero > div:first-child b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 44px; line-height: 1; color: var(--gold); }
+.ach-hero b small { font-size: 22px; color: var(--mut); }
+.ach-hero > small { font-size: 12px; color: var(--mut); }
+.achgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.achb { position: relative; padding: 10px 10px 10px 40px; border-radius: 14px; background: var(--surf); border: 1px solid rgba(255,255,255,.05); min-width: 0; }
+.achb i { position: absolute; left: 9px; top: 10px; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.05); color: var(--mut); }
+.achb b { display: block; font-size: 12.5px; line-height: 1.2; }
+.achb small { display: block; font-size: 10.5px; color: var(--mut); line-height: 1.3; margin-top: 2px; }
+.achb:not(.on) b { color: var(--mut); }
+.achb.on { border-color: rgba(232,181,62,.3); background: radial-gradient(100% 100% at 0% 0%, rgba(232,181,62,.12), transparent 70%), var(--surf); }
+.achb.on i { background: var(--gold-grad); color: #1a1406; box-shadow: 0 4px 12px rgba(232,181,62,.35); }
+
+/* Finanzen */
+.money-hero { padding: 14px 16px 12px; border-radius: 20px; margin-bottom: 4px; background: radial-gradient(100% 120% at 100% 0%, rgba(46,204,113,.16), transparent 60%), linear-gradient(180deg, #1b1e27, #121419); border: 1px solid rgba(255,255,255,.07); }
+.money-hero > b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 44px; line-height: 1; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+.mh-row { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.05); }
+.mh-row div { padding: 8px 6px; text-align: center; border-right: 1px solid rgba(255,255,255,.05); min-width: 0; }
+.mh-row div:last-child { border-right: 0; }
+.mh-row b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 18px; white-space: nowrap; }
+.mh-row span { font-size: 10px; color: var(--mut); }
+
+/* hell */
+html[data-theme="light"] .trophy-banner { background: radial-gradient(90% 120% at 0% 50%, rgba(176,127,18,.14), transparent 60%), #fff; border-color: rgba(176,127,18,.3); box-shadow: 0 8px 22px rgba(20,20,30,.08); }
+html[data-theme="light"] .trophy-banner.empty { background: #fff; border-color: rgba(0,0,0,.07); }
+html[data-theme="light"] .pro-hero, html[data-theme="light"] .pof, html[data-theme="light"] .ach-hero, html[data-theme="light"] .money-hero { background: #fff; border-color: rgba(0,0,0,.07); box-shadow: 0 10px 26px rgba(20,20,30,.08); }
+html[data-theme="light"] .pro-hero.good { background: radial-gradient(110% 80% at 0% 0%, rgba(31,128,72,.12), transparent 60%), #fff; }
+html[data-theme="light"] .pro-hero.bad { background: radial-gradient(110% 80% at 0% 0%, rgba(212,44,35,.12), transparent 60%), #fff; }
+html[data-theme="light"] .ach-hero { background: radial-gradient(100% 120% at 100% 0%, rgba(176,127,18,.12), transparent 60%), #fff; }
+html[data-theme="light"] .money-hero { background: radial-gradient(100% 120% at 100% 0%, rgba(31,128,72,.1), transparent 60%), #fff; }
+html[data-theme="light"] .prh-side > div, html[data-theme="light"] .mh-row { background: rgba(0,0,0,.03); border-color: rgba(0,0,0,.06); }
+html[data-theme="light"] .mh-row div { border-color: rgba(0,0,0,.06); }
+html[data-theme="light"] .pro-hero .fgauge i { box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.3); }
+html[data-theme="light"] .titlegrid > div, html[data-theme="light"] .achb, html[data-theme="light"] .more-tiles button { background-color: #fff; border-color: rgba(0,0,0,.07); }
+html[data-theme="light"] .titlegrid > div.maj, html[data-theme="light"] .achb.on { background: radial-gradient(100% 100% at 0% 0%, rgba(176,127,18,.12), transparent 70%), #fff; border-color: rgba(176,127,18,.3); }
+html[data-theme="light"] .more-tiles button.on { background: radial-gradient(120% 100% at 0% 0%, rgba(212,44,35,.10), transparent 70%), #fff; }
+html[data-theme="light"] .more-tiles button:not(.on) .sti, html[data-theme="light"] .achb:not(.on) i, html[data-theme="light"] .resb:not(.gold):not(.silver):not(.bronze) { background: rgba(0,0,0,.05); }
+html[data-theme="light"] .ach-bar { background: rgba(0,0,0,.07); }
+html[data-theme="light"] .ach-bar em { background: rgba(0,0,0,.25); }
+html[data-theme="light"] .vision { background: radial-gradient(100% 100% at 0% 0%, rgba(176,127,18,.10), transparent 70%), #fff; }

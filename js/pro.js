@@ -1023,21 +1023,23 @@ function hubPro() {
   if (S.ended) return `<div class="hero t-wm"><div class="evname">Karriere beendet</div><div class="meta">${S.ended.tier ? 'Hall of Fame: ' + S.ended.tier : 'Ehrengalerie'} · ${S.ended.score} Punkte</div>
     <button class="btn primary block" onclick="renderHallOfFame()">Hall of Fame ansehen</button></div>${typeof brandRowHTML === 'function' ? '<div class="sec">Geschäfte</div>' + brandRowHTML() : ''}`;
   const c = coachOf(), tip = coachTip();
-  let h = `<div class="bigstat"><div><span class="kicker">Karriere-Form</span><div class="huge">${P.form >= 0 ? '+' : '−'}${f1(Math.abs(P.form)).replace('.', ',')}</div><span class="mut small">${formLabel()}</span></div>
-</div>
-    ${formGaugeHTML(P.form)}
-    <p class="hint">${esc(edgeText())} Form steigt durch echtes Training in der App, Siege, Trainingslager und gute Auftritte vor der Presse.</p>
+  const edge = (1 - proEdge()) * 100, edgeT = Math.abs(edge) < 0.3 ? '±0 %' : (edge > 0 ? '+' : '−') + f1(Math.abs(edge)).replace('.', ',') + ' %';
+  const fc = P.form >= 2.5 ? 'good' : P.form <= -2.5 || P.crisis ? 'bad' : '';
+  let h = `<div class="pro-hero ${fc}"><div class="prh-top"><div><span class="kicker">Karriere-Form</span><div class="prh-num">${P.form >= 0 ? '+' : '−'}${f1(Math.abs(P.form)).replace('.', ',')}</div><b class="prh-lbl">${formLabel()}</b></div>
+      <div class="prh-side"><div><b>${edgeT}</b><span>Vorteil</span></div><div><b>${c ? esc(c.n.split(' ').slice(-1)[0]) : '–'}</b><span>Coach</span></div><div><b>${P.camp ? P.camp.done + '/' + P.camp.need : '–'}</b><span>Lager</span></div></div></div>
+      ${formGaugeHTML(P.form)}
+      <p>${esc(edgeText())} Form steigt durch echtes Training in der App, Siege, Trainingslager und gute Auftritte vor der Presse.</p></div>
     ${proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '')}
     ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}`;
   // Coach
   h += `<div class="sec">Coach</div>`;
   h += c ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(c.n)},30%,30%)">${esc(initials(c.n))}</div><div><b>${esc(c.n)}</b><small>${c.role} · ${money(c.fee)} pro Woche</small></div><button class="btn sm" onclick="fireCoach()">Trennen</button></div>
       <div class="iv-q">${ic('mic', 16)}<p>„${esc(tip.t)}“</p></div>${tip.a ? `<button class="btn sm" onclick="NAV='train';trainPid=APP.main;${tip.a[1]}">${esc(tip.a[0])}</button>` : ''}</div>`
-    : `<div class="card"><div class="iv-q">${ic('mic', 16)}<p>${esc(tip.t)}</p></div><div class="list wrapl">${COACHES.map(x => `<div class="li"><div class="nmc"><b>${esc(x.n)} · ${x.role}</b><small>${esc(x.d)}</small></div><button class="btn sm" onclick="hireCoach('${x.id}')">${money(x.fee)}/Wo.</button></div>`).join('')}</div></div>`;
+    : `<div class="iv-q protip">${ic('mic', 16)}<p>${esc(tip.t)}</p></div><div class="pofs">${COACHES.map(x => `<div class="pof"><div class="of-top"><div class="mail-av" style="background:hsl(${hueOf(x.n)},30%,30%)">${esc(initials(x.n))}</div><div><b>${esc(x.n)}</b><small>${esc(x.role)}</small></div></div><p>${esc(x.d)}</p><button class="btn sm primary" onclick="hireCoach('${x.id}')">${money(x.fee)} / Woche</button></div>`).join('')}</div>`;
   // Trainingslager
   h += `<div class="sec">Trainingslager</div>`;
   if (P.camp) { const cc = CAMPS.find(x => x.id === P.camp.id); h += `<div class="card"><b>${esc(cc.n)}</b><div class="pc-bar"><i style="width:${P.camp.done / P.camp.need * 100}%"></i></div><p class="hint">${P.camp.done} von ${P.camp.need} Einheiten · noch ${Math.max(0, Math.ceil((P.camp.until - Date.now()) / 86400000))} Tage. Trainiere in der App (Training-Tab) – jede Einheit wird beim nächsten Öffnen der Karriere gezählt, höchstens 4 pro Tag.</p><button class="btn sm" onclick="NAV='train';trainPid=APP.main;go('train')">Zum Training</button></div>`; }
-  else h += `<div class="list wrapl">${CAMPS.map(x => `<div class="li"><div class="nmc"><b>${esc(x.n)}</b><small>${esc(x.d)}</small></div><button class="btn sm" onclick="bookCamp('${x.id}')">${money(x.p)}</button></div>`).join('')}</div>
+  else h += `<div class="pofs">${CAMPS.map(x => `<div class="pof camp"><div class="of-top"><span class="of-ic">${ic('train', 18)}</span><div><b>${esc(x.n)}</b></div></div><p>${esc(x.d)}</p><button class="btn sm primary" onclick="bookCamp('${x.id}')">${money(x.p)}</button></div>`).join('')}</div>
     <p class="hint">Im Trainingslager zählen echte Trainingseinheiten in der App (Around the Clock, Bob's 27, Checkout-Leiter, Scoring, Doppel). Einheiten, die das Ziel deines Niveaus schaffen, zählen fast doppelt. Höchstens 4 Einheiten pro Tag werden gewertet.</p>`;
   // Ausrüstung
   h += `<div class="sec">Ausrüstung</div>${Object.entries(EQUIP).map(([cat, C]) => {
@@ -1056,7 +1058,10 @@ function hubPro() {
   h += `<div class="sec">Social Media<span>${fmtFans(fansOf())} Follower</span></div><div class="feed">${P.feed.slice(0, 3).map(feedItemHTML).join('') || '<p class="hint">Noch keine Beiträge.</p>'}</div>
     <button class="btn block" onclick="renderFeed()">Feed öffnen${P.postWk !== wkNow() ? ' · Post verfügbar' : ''}</button>`;
   // Hall of Fame
-  h += `<div class="sec">Vermächtnis</div><div class="card"><div class="statline"><div><b>${careerHofEntry().score}</b><span>HoF-Punkte</span></div><div><b>${hofTier(careerHofEntry().score) || '–'}</b><span>Stand heute</span></div></div>
+  const hs = careerHofEntry().score, steps = [[130, 'Ehrenmitglied'], [320, 'Hall of Fame'], [650, 'Legende']], nx = steps.find(x => hs < x[0]);
+  h += `<div class="sec">Vermächtnis</div><div class="card legacycard"><div class="hof-top"><span class="tb-cup">${trophySVG('wc', 44)}</span><div><span class="kicker">Hall-of-Fame-Punkte</span><b>${hs}</b><small>${hofTier(hs) || 'Noch kein Status'}</small></div></div>
+    <div class="ach-bar"><i style="width:${Math.round(clamp(hs / 650, 0, 1) * 100)}%"></i>${steps.map(x => `<em style="left:${x[0] / 650 * 100}%"></em>`).join('')}</div>
+    <p class="hint">${nx ? `Noch ${nx[0] - hs} Punkte bis „${nx[1]}“.` : 'Du bist eine Legende des Sports.'}</p>
     <button class="btn block" onclick="renderHallOfFame()">Hall of Fame</button><button class="btn block" onclick="askRetire()">Karriere beenden …</button></div>`;
   return h;
 }

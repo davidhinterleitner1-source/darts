@@ -986,32 +986,35 @@ function saveEdit(id) {
 }
 
 /* ================= Statistik ================= */
+function trophyBannerHTML() {
+  const T = S.titles, maj = T.filter(t => t.major).length, wc = T.filter(t => t.type === 'wc').length;
+  const best = wc ? 'wc' : maj ? 'matchplay' : 'pc';
+  return `<button class="trophy-banner ${T.length ? '' : 'empty'}" onclick="renderTrophies()"><span class="tb-cup">${trophySVG(best, 54)}</span>
+    <div><span class="kicker">Trophäenschrank</span><b>${T.length ? T.length + ' Pokal' + (T.length > 1 ? 'e' : '') : 'Noch leer'}</b><small>${T.length ? `${maj} Major${maj === 1 ? '' : 's'}${wc ? ` · ${wc}× Weltmeister` : ''}` : 'Dein erster Titel wartet'}</small></div><i class="tb-go">›</i></button>`;
+}
+const RES_CLS = r => r === 'Sieger' ? 'gold' : r === 'Finalist' ? 'silver' : r === 'Halbfinale' ? 'bronze' : '';
 function hubStats() {
   const sub = SUBTAB.stats;
   const seg = [['season', 'Saison ' + seasonYear()], ['career', 'Karriere'], ['fans', 'Fans']]
     .map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.stats='${k}';renderHub()">${t}</button>`).join('');
-  const trophyBtn = `<button class="rowbtn trophybtn" onclick="renderTrophies()">${trophySVG(S.titles.some(t => t.type === 'wc') ? 'wc' : S.titles.some(t => t.major) ? 'matchplay' : 'pc', 34)}<span>Trophäenschrank</span><small>${S.titles.length ? S.titles.length + ' Pokal' + (S.titles.length > 1 ? 'e' : '') : 'noch leer'}</small></button>`;
-  if (sub === 'fans') return `<div class="seg">${seg}</div>${trophyBtn}${fansStatsHTML()}`;
-  const C = sub === 'career' ? S.career : seasonStatsObj();
-  const avg = C.darts ? C.points / C.darts * 3 : 0;
-  const tiles = [
-    [f1(C.f9d ? C.f9p / C.f9d * 3 : 0), 'First 9'], [pct(C.coHit, C.coAtt), 'Checkout'], [pct(C.wins, C.matches), 'Siegquote'],
-    [`${C.wins}–${C.matches - C.wins}`, 'Matches'], [`${C.legsWon}/${C.legs}`, 'Legs'], [f1(C.hiAvg), 'Bester Match-Ø'],
-    [C.s180, '180'], [C.s140, '140+'], [C.s100, '100+'],
-    [C.hiCo || '–', 'High Finish'], [C.bestLeg || '–', 'Bestes Leg'], [C.hiScore || '–', 'Höchster Score'],
-  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
-  let h = `<div class="seg">${seg}</div>${trophyBtn}
-    <div class="bigstat"><div><span class="kicker">3-Dart-Average</span><div class="huge">${f1(avg)}</div></div>${ringGauge(avg)}</div>
-    <div class="stat-grid">${tiles}</div>${C.simM ? `<p class="hint">${C.simM} simulierte${C.simM === 1 ? 's' : ''} Match${C.simM === 1 ? '' : 'es'} – zählen für Bilanz und Rangliste, nicht für Average, Checkout & Co.</p>` : ''}`;
-  h += dblStatsHTML(C);
-  if (typeof heatSectionHTML === 'function' && C.seg) h += heatSectionHTML(C.seg);
+  if (sub === 'fans') return `<div class="seg">${seg}</div>${trophyBannerHTML()}${fansStatsHTML()}`;
+  const C = sub === 'career' ? S.career : seasonStatsObj(), u = U();
   const hist = S.avgHistory.filter(x => sub === 'career' || x.s === S.season).slice(-40);
-  if (hist.length > 1) h += `<div class="sec">Average-Verlauf</div><div class="card">${avgChart(hist)}</div>`;
+  const rkTxt = oom(u) > 0 ? '#' + rankOf(0) + ' der Welt' : 'ohne Weltrang';
+  const subTxt = `${sub === 'career' ? (S.season + 1) + ' Saison' + (S.season ? 's' : '') : 'Saison ' + seasonYear()} · ${C.wins}–${C.matches - C.wins} · ${rkTxt}`;
+  let h = `<div class="seg">${seg}</div>` + avgHeroHTML(u, subTxt, C, hist, '3-Dart-Average', 'Noch keine Matches gespielt');
+  h += trophyBannerHTML();
+  if (!C.matches) h += `<div class="st-empty">${ic('target', 26)}<div><b>Noch keine Matches</b><small>Spiel dein erstes Turnier – hier erscheinen dann Average, Checkout-Quote, 180er und Rekorde.</small></div><button class="btn primary sm" onclick="TAB='home';renderHub()">Los</button></div>`;
+  else h += x01CardsHTML(C);
+  if (C.simM) h += `<p class="hint">${C.simM} simulierte${C.simM === 1 ? 's' : ''} Match${C.simM === 1 ? '' : 'es'} – zählen für Bilanz und Rangliste, nicht für Average, Checkout & Co.</p>`;
+  if (hist.length > 1) { const best = Math.max(...hist.map(x => x.a)); h += `<div class="sec">Average-Verlauf</div><div class="card chartcard"><div class="cc-h"><span>Letzte ${hist.length} Matches</span><b>Bestes ${f1(best)}</b></div>${avgChart(hist)}</div>`; }
   const rh = (S.rankHist || []).filter(x => sub === 'career' || x.y === seasonYear());
-  if (rh.length > 1) h += `<div class="sec">Weltranglisten-Verlauf</div><div class="card">${rankChart(rh)}</div>`;
+  if (rh.length > 1) h += `<div class="sec">Weltranglisten-Verlauf</div><div class="card chartcard">${rankChart(rh)}</div>`;
+  if (C.matches) h += dblStatsHTML(C);
+  if (typeof heatSectionHTML === 'function' && C.seg) h += heatSectionHTML(C.seg);
   const hs = S.history.filter(x => sub === 'career' || x.season === S.season).slice(0, 50);
-  h += `<div class="sec">Turnierergebnisse</div><div class="list">${hs.length ? hs.map(x => `<div class="li"><div class="kw">KW<b>${x.kw ?? ''}</b></div><i class="bar t-${tierCls(x.type)}"></i><div class="nmc"><b>${esc(x.name)}</b><small>${x.year || ''} · ${esc(x.res)}</small></div><div class="val small">${x.prize ? money(x.prize) : ''}</div></div>`).join('') : '<div class="li mut small">Noch keine Turniere gespielt.</div>'}</div>`;
-  if (S.titles.length) h += `<div class="sec">Titel (${S.titles.length})</div><div class="list">${S.titles.map(t => `<div class="li"><div class="kw">${t.year || ''}</div><div class="nmc"><b>${esc(t.name)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>`;
+  h += `<div class="sec">Turnierergebnisse</div><div class="list reslist">${hs.length ? hs.map(x => `<div class="li"><div class="kw">KW<b>${x.kw ?? ''}</b></div><i class="bar t-${tierCls(x.type)}"></i><div class="nmc"><b>${esc(x.name)}</b><small>${x.year || ''}${x.prize ? ' · ' + money(x.prize) : ''}</small></div><span class="resb ${RES_CLS(x.res)}">${esc(x.res)}</span></div>`).join('') : '<div class="li mut small">Noch keine Turniere gespielt.</div>'}</div>`;
+  if (S.titles.length) h += `<div class="sec">Titel (${S.titles.length})</div><div class="titlegrid">${S.titles.map(t => `<div class="${t.major ? 'maj' : ''}">${trophySVG(t.type, 46)}<b>${esc(t.name)}</b><small>${t.year || ''}${t.major ? ' · Major' : ''}</small></div>`).join('')}</div>`;
   if (S.seasonSummaries?.length && sub === 'career') {
     h += `<div class="sec">Saisons</div><div class="list">${S.seasonSummaries.map((s, i) => `<div class="li ${s.review ? 'click' : ''}" ${s.review ? `onclick="showReview(${i})"` : ''}><div class="kw">${s.year || s.season}</div><div class="nmc"><b>Platz ${s.rank}</b><small>${s.titles} Titel · ${s.record || ''}${s.review ? ' · Rückblick ansehen' : ''}</small></div><div class="val">${shortMoney(s.earnings)}</div></div>`).join('')}</div>`;
   }
@@ -1070,42 +1073,54 @@ function avgChart(hist) {
 }
 
 /* ================= Mehr ================= */
+let MORE_TAB = 'ach';
+function achieveHTML() {
+  const got = ACHIEVEMENTS.filter(a => S.achievements[a.id]).length, n = ACHIEVEMENTS.length;
+  const L = [...ACHIEVEMENTS].sort((a, b) => (S.achievements[b.id] ? 1 : 0) - (S.achievements[a.id] ? 1 : 0));
+  return `<div class="ach-hero"><div><span class="kicker">Erfolge</span><b>${got}<small> / ${n}</small></b></div><div class="ach-bar"><i style="width:${Math.round(got / Math.max(1, n) * 100)}%"></i></div><small>${got === n ? 'Alles geschafft – Respekt!' : `Noch ${n - got} zu holen`}</small></div>
+    <div class="achgrid">${L.map(a => { const on = !!S.achievements[a.id]; return `<div class="achb ${on ? 'on' : ''}"><i>${on ? ic('trophy', 15) : ic('lock', 13)}</i><b>${esc(a.t)}</b><small>${esc(a.d)}</small></div>`; }).join('')}</div>`;
+}
 function hubMore() {
   const got = ACHIEVEMENTS.filter(a => S.achievements[a.id]).length;
   const st = S.settings;
-  return `<div class="sec nomt">Erfolge · ${got} von ${ACHIEVEMENTS.length}</div>
-    <div class="list ach-list">${ACHIEVEMENTS.map(a => `<div class="li ${S.achievements[a.id] ? '' : 'locked'}"><i class="ach-mark">${S.achievements[a.id] ? ic('check', 16) : ''}</i><div class="nmc"><b>${esc(a.t)}</b><small>${esc(a.d)}</small></div></div>`).join('')}</div>
-    ${typeof tvMoreHTML === 'function' ? tvMoreHTML() : ''}
-    ${financeHTML()}
-    <div class="sec">Spieler & Kader</div><div class="card">
+  const hasWorld = typeof tvMoreHTML === 'function';
+  const tiles = [['ach', 'trophy', 'Erfolge', `${got} / ${ACHIEVEMENTS.length}`], ['money', 'card', 'Finanzen', shortMoney(S.money)],
+    ...(hasWorld ? [['world', 'star', 'Darts-Welt', 'Rekorde & Zeitung']] : []),
+    ['squad', 'users', 'Kader & Fotos', `${S.players.filter(p => !p.retired).length} Spieler`], ['news', 'feed', 'Nachrichten', 'Alle Meldungen'], ['save', 'save', 'Spielstand', `Platz ${SLOT} · ${(diffInfo(st.diff) ? diffLabel(st.diff) : 'Dynamisch').split(' – ')[0]}`]];
+  if (!tiles.some(t => t[0] === MORE_TAB)) MORE_TAB = 'ach';
+  let h = `<div class="more-tiles">${tiles.map(([k, i, t, sub]) => `<button class="${MORE_TAB === k ? 'on' : ''}" onclick="MORE_TAB='${k}';renderHub()"><span class="sti">${ic(i, 18)}</span><b>${t}</b><small>${esc(String(sub))}</small></button>`).join('')}</div><div class="set-body">`;
+  if (MORE_TAB === 'ach') h += achieveHTML();
+  else if (MORE_TAB === 'money') h += financeHTML();
+  else if (MORE_TAB === 'world') h += tvMoreHTML();
+  else if (MORE_TAB === 'news') h += `<div class="sec nomt">Alle Nachrichten</div><div class="list news">${newsList(150)}</div>`;
+  else if (MORE_TAB === 'squad') h += `<div class="sec nomt">Spieler & Kader</div><div class="card">
       <p class="hint nomt">In den Tabellen auf einen Spieler tippen, um Name, Nation, Stärke und Foto zu ändern. Oder einen kompletten Kader laden:</p>
       <button class="btn block" onclick="importPrivateRoster()">Echte Spieler laden (private Datei)</button>
       <button class="btn block" onclick="$('#rimp').click()">Kaderdatei importieren</button>
       <input id="rimp" type="file" accept=".json,application/json" class="hidden" onchange="importRosterFile(this.files[0])">
       <button class="btn block" onclick="exportRoster()">Kader als Vorlage exportieren</button>
       ${typeof facesDialog === 'function' ? `<button class="btn block" onclick="facesDialog()">${ic('plus', 16)} Fotos & Logos${FACE_LIST.length ? ` (${FACE_LIST.length})` : ''}</button>` : ''}
-    </div>
-    <div class="sec">Karriere-Einstellungen</div><div class="card">
+    </div>`;
+  else h += `<div class="sec nomt">Karriere-Einstellungen</div><div class="card">
       <label class="nomt">CPU-Schwierigkeit</label><select onchange="S.settings.diff=this.value;save();renderHub()">
         ${DIFFS.map(d => `<option value="${d[0]}" ${st.diff === d[0] ? 'selected' : ''}>${diffLabel(d[0])}</option>`).join('')}
         ${!diffInfo(st.diff) ? `<option value="${st.diff}" selected>Alt: ${st.diff}</option>` : ''}</select>
-      <p class="hint">Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest.</p>
-      <p class="hint">Caller, Sounds und Doppel-Erfassung stellst du im Hauptmenü unter Profil ein.</p>
+      <p class="hint">Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest. Caller, Sounds und Doppel-Erfassung stellst du im Hauptmenü unter Profil ein.</p>
     </div>
-    <div class="sec">Alle Nachrichten</div><div class="list news" style="max-height:380px;overflow:auto">${newsList(150)}</div>
     <div class="sec">Spielstand ${SLOT}</div><div class="card">
-      <button class="btn block" onclick="exportSave()">Spielstand exportieren</button>
+      <button class="btn block" onclick="exportSave()">${ic('save', 16)} Spielstand exportieren</button>
       <button class="btn block" onclick="$('#imp').click()">Spielstand in diesen Platz importieren</button>
       <input id="imp" type="file" accept=".json,application/json" class="hidden" onchange="importSave(this.files[0])">
       <button class="btn danger block" onclick="askDeleteSlot(${SLOT})">Spielstand löschen</button>
     </div>`;
+  return h + '</div>';
 }
 function financeHTML() {
   const y = seasonYear(), cur = ledgerSum(y);
   const L = (S.ledger || []).slice(0, 25);
-  return `<div class="sec">Finanzen</div>
-    <div class="statline"><div><b>${shortMoney(S.money)}</b><span>Kontostand</span></div><div><b class="green">${shortMoney(cur.inc)}</b><span>Einnahmen ${y}</span></div>
-      <div><b class="redt">${shortMoney(-cur.out)}</b><span>Ausgaben ${y}</span></div><div><b>${shortMoney(S.earnings)}</b><span>Preisgeld gesamt</span></div></div>
+  return `<div class="money-hero"><span class="kicker">Kontostand</span><b class="${S.money < 0 ? 'redt' : ''}">${money(S.money)}</b>
+      <div class="mh-row"><div><b class="green">+${shortMoney(cur.inc)}</b><span>Einnahmen ${y}</span></div><div><b class="redt">−${shortMoney(-cur.out)}</b><span>Ausgaben ${y}</span></div><div><b class="gold">${shortMoney(S.earnings)}</b><span>Preisgeld gesamt</span></div></div></div>
+    <div class="sec">Buchungen</div>
     <div class="list">${L.length ? L.map(x => `<div class="li"><div class="kw">KW<b>${x.kw}</b></div><div class="nmc"><b>${esc(x.what)}</b><small>${x.y}</small></div><div class="val ${x.amt > 0 ? 'green' : 'redt'}">${x.amt > 0 ? '+' : '−'}${money(Math.abs(x.amt))}</div></div>`).join('') : '<div class="li mut small">Noch keine Buchungen.</div>'}</div>
     <label>Wohnort (Startpunkt deiner Reisen)</label><select onchange="S.user.home=this.value;save();renderHub()">${homeOpts(homeCity())}</select>
     <p class="hint">Flüge bzw. Fahrten und Hotels richten sich nach der Entfernung von deinem Wohnort. Zwei Turniere hintereinander am selben Ort zählen als eine Reise. Liga und Masters zahlt der Veranstalter.</p>`;
