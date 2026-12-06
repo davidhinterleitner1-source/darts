@@ -241,7 +241,7 @@ function scnCheck(atEnd, summary) {
 function scnHomeHTML() {
   const sc = S.scenario; if (!sc) return '';
   const st = sc.res ? sc.txt : scnStatus();
-  return `<div class="card scn-card ${sc.res || ''}"><span class="kicker">Szenario · ${esc(sc.t)}</span>
+  return `<div class="card scn-card ${sc.res || ''}"><span class="kicker">${esc(sc.t)}</span>
     <b>${esc(sc.goal)}</b><small>${esc(st)}</small>${sc.res ? `<span class="tag ${sc.res === 'won' ? 't-major' : ''}">${sc.res === 'won' ? 'Geschafft' : sc.res === 'part' ? 'Teilweise geschafft' : 'Verfehlt'}</span>` : ''}</div>`;
 }
 
@@ -433,7 +433,8 @@ function sparDone(ref, M) {
 }
 
 /* ================= Anzeige-Hooks ================= */
-function pathHomeHTML() { return (hcOn() && !S.ended ? '<p class="hc-line"><span class="tag t-hc">Hardcore</span> Ein Leben – jede Niederlage bleibt.</p>' : '') + scnHomeHTML() + amHomeHTML(); }
+// Szenario steht unter Mehr → Erfolge, nicht mehr auf der Startseite
+function pathHomeHTML() { return (hcOn() && !S.ended ? '<p class="hc-line"><span class="tag t-hc">Hardcore</span> Ein Leben – jede Niederlage bleibt.</p>' : '') + amHomeHTML(); }
 function pathTags(i) {
   return `${i.hc ? '<span class="tag t-hc">Hardcore</span>' : ''}${i.mode ? `<span class="tag">${esc(i.mode)}</span>` : ''}`;
 }

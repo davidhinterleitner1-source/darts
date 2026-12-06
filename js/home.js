@@ -209,11 +209,11 @@ function startLocal() {
 /* ================= Statistik ================= */
 // Spielstärke grob nach Average (für den Ring auf der Spielerkarte)
 function avgLevel(a) { return a >= 95 ? 'Weltklasse' : a >= 85 ? 'Profi' : a >= 72 ? 'Stark' : a >= 58 ? 'Liga' : a >= 42 ? 'Hobby' : a > 0 ? 'Einsteiger' : 'Neu'; }
-function bigRing(v, max = 110) {
-  const r = 44, c = 2 * Math.PI * r, f = clamp(v / max, 0, 1);
-  return `<svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true"><defs><linearGradient id="stRingG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset=".55" stop-color="#ff3d2e"/><stop offset="1" stop-color="#c8102e"/></linearGradient></defs>
+function bigRing(v, max = 110, gold = false) {
+  const r = 44, c = 2 * Math.PI * r, f = clamp(v / max, 0, 1), gid = gold ? 'stRingY' : 'stRingG';
+  return `<svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">${gold ? '<stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#e8b53e"/><stop offset="1" stop-color="#a87b17"/>' : '<stop offset="0" stop-color="#ffb347"/><stop offset=".55" stop-color="#ff3d2e"/><stop offset="1" stop-color="#c8102e"/>'}</linearGradient></defs>
     <circle cx="56" cy="56" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>
-    ${f > 0 ? `<circle class="st-ring-arc" cx="56" cy="56" r="${r}" fill="none" stroke="url(#stRingG)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 56 56)"/>` : ''}</svg>`;
+    ${f > 0 ? `<circle class="st-ring-arc" cx="56" cy="56" r="${r}" fill="none" stroke="url(#${gid})" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 56 56)"/>` : ''}</svg>`;
 }
 // Spielerkarte mit Average, Level-Ring, Trend und Form (Hauptmenü und Karriere)
 function avgHeroHTML(who, sub, C, A, kicker = 'X01-Average', emptyTxt = 'Noch keine Matches') {

@@ -1030,7 +1030,8 @@ function hubPro() {
       ${formGaugeHTML(P.form)}
       <p>${esc(edgeText())} Form steigt durch echtes Training in der App, Siege, Trainingslager und gute Auftritte vor der Presse.</p></div>
     ${proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '')}
-    ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}`;
+    ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}
+    ${sponsorsHTML()}`;
   // Coach
   h += `<div class="sec">Coach</div>`;
   h += c ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(c.n)},30%,30%)">${esc(initials(c.n))}</div><div><b>${esc(c.n)}</b><small>${c.role} · ${money(c.fee)} pro Woche</small></div><button class="btn sm" onclick="fireCoach()">Trennen</button></div>
@@ -1054,16 +1055,14 @@ function hubPro() {
   // Vision
   h += `<div class="sec">Karriere-Vision</div>${visionCardHTML()}`;
   if (P.visionDone.length) h += `<div class="list">${P.visionDone.map(v => `<div class="li"><i class="ach-mark ok">${ic('check', 16)}</i><div class="nmc"><b>${esc(v.t)}</b><small>erfüllt ${v.y}</small></div></div>`).join('')}</div>`;
-  // Feed-Vorschau
-  h += `<div class="sec">Social Media<span>${fmtFans(fansOf())} Follower</span></div><div class="feed">${P.feed.slice(0, 3).map(feedItemHTML).join('') || '<p class="hint">Noch keine Beiträge.</p>'}</div>
-    <button class="btn block" onclick="renderFeed()">Feed öffnen${P.postWk !== wkNow() ? ' · Post verfügbar' : ''}</button>`;
-  // Hall of Fame
+  return h;
+}
+function legacyHTML() {
   const hs = careerHofEntry().score, steps = [[130, 'Ehrenmitglied'], [320, 'Hall of Fame'], [650, 'Legende']], nx = steps.find(x => hs < x[0]);
-  h += `<div class="sec">Vermächtnis</div><div class="card legacycard"><div class="hof-top"><span class="tb-cup">${trophySVG('wc', 44)}</span><div><span class="kicker">Hall-of-Fame-Punkte</span><b>${hs}</b><small>${hofTier(hs) || 'Noch kein Status'}</small></div></div>
+  return `<div class="sec">Vermächtnis</div><div class="card legacycard"><div class="hof-top"><span class="tb-cup">${trophySVG('wc', 44)}</span><div><span class="kicker">Hall-of-Fame-Punkte</span><b>${hs}</b><small>${hofTier(hs) || 'Noch kein Status'}</small></div></div>
     <div class="ach-bar"><i style="width:${Math.round(clamp(hs / 650, 0, 1) * 100)}%"></i>${steps.map(x => `<em style="left:${x[0] / 650 * 100}%"></em>`).join('')}</div>
     <p class="hint">${nx ? `Noch ${nx[0] - hs} Punkte bis „${nx[1]}“.` : 'Du bist eine Legende des Sports.'}</p>
-    <button class="btn block" onclick="renderHallOfFame()">Hall of Fame</button><button class="btn block" onclick="askRetire()">Karriere beenden …</button></div>`;
-  return h;
+    <button class="btn block" onclick="renderHallOfFame()">Hall of Fame</button>${S.ended ? '' : '<button class="btn block" onclick="askRetire()">Karriere beenden …</button>'}</div>`;
 }
 function visionCardHTML() {
   const P = pro(), v = P.vision;

@@ -693,19 +693,28 @@ function popCardHTML() {
     <div class="pc-foot"><span>${Math.round(p)}/100 · ${trend >= 0 ? '▲' : '▼'} ${Math.abs(trend).toFixed(1)} seit Saisonstart</span>${rv.length ? `<span>Rivale: ${rv.map(r => esc(P(r.id).name.split(' ').slice(-1)[0])).join(', ')}</span>` : ''}</div></div>`;
 }
 function fansStatsHTML() {
-  const p = popOf();
+  const p = popOf(), trend = S.popStart != null ? p - S.popStart : 0;
   const rh = (S.rankHist || []).filter(x => x.p != null).slice(-60);
   const rv = rivalsList();
   const ivs = (S.ivLog || []).slice(0, 6);
-  let h = `<div class="bigstat"><div><span class="kicker">Popularität · ${popLabel(p)}</span><div class="huge">${fmtFans(fansOf(p))}</div><span class="mut small">Follower · ${Math.round(p)}/100</span></div>${ringGauge(p, 100, 'var(--gold)')}</div>
-    <p class="hint">Popularität steigt mit Siegen auf großen Bühnen, 180ern, High Finishes, Titeln und Interviews. Sie macht Sponsoren großzügiger, bringt Fanartikel-Einnahmen und hilft bei der Nominierung für die ${esc(evName('pl', 'Elite League'))}.</p>`;
+  let h = `<div class="fan-hero">
+    <div class="fh-main"><div class="fh-left"><span class="kicker">Popularität</span><div class="fh-num">${fmtFans(fansOf(p))}</div><b class="fh-lbl">${popLabel(p)}</b><small>Follower</small></div>
+      <div class="st-ring fh-ring">${bigRing(p, 100, true)}<div><b>${Math.round(p)}</b><small>von 100</small></div></div></div>
+    <div class="fh-foot"><span class="st-trend ${trend >= 0 ? 'up' : 'down'}">${trend >= 0 ? '▲' : '▼'} ${Math.abs(trend).toFixed(1).replace('.', ',')}<small>seit Saisonstart</small></span><button class="btn sm" onclick="renderFeed()">${ic('feed', 15)} Social Media</button></div>
+  </div>
+  <div class="fan-why"><div><span>So steigt sie</span><p>Siege auf großen Bühnen · 180er · High Finishes · Titel · Interviews</p></div><div><span>Das bringt sie</span><p>Großzügigere Sponsoren · Fanartikel · ${esc(evName('pl', 'Elite League'))}-Nominierung</p></div></div>`;
   if (rh.length > 2) {
-    const W = 320, H = 90, pts = rh.map((x, i) => `${(i / (rh.length - 1) * (W - 10) + 5).toFixed(1)},${(H - 6 - x.p / 100 * (H - 12)).toFixed(1)}`).join(' ');
-    h += `<div class="sec">Verlauf</div><div class="card"><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}"><polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/></svg></div>`;
+    const W = 320, H = 96, X = i => (i / (rh.length - 1) * (W - 10) + 5).toFixed(1), Y = v => (H - 6 - v / 100 * (H - 12)).toFixed(1);
+    const pts = rh.map((x, i) => `${X(i)},${Y(x.p)}`).join(' ');
+    h += `<div class="sec">Verlauf</div><div class="card chartcard"><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none"><defs><linearGradient id="popArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b53e" stop-opacity=".32"/><stop offset="1" stop-color="#e8b53e" stop-opacity="0"/></linearGradient></defs>
+      <polygon points="${X(0)},${H} ${pts} ${X(rh.length - 1)},${H}" fill="url(#popArea)"/><polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="2.2" stroke-linejoin="round"/><circle cx="${X(rh.length - 1)}" cy="${Y(rh[rh.length - 1].p)}" r="4" fill="var(--gold)"/></svg></div>`;
   }
-  h += `<div class="sec">Rivalen</div>${rv.length ? `<div class="list">${rv.map(r => `<div class="li click" onclick="showProfile(${r.id})">${avatar(P(r.id), 36)}<div class="nmc"><b>${esc(P(r.id).name)}</b><small>${heatLabel(r.heat)} · ${r.m} Duelle · ${r.close}× knapp${r.prov ? ' · ' + r.prov + '× provoziert' : ''}</small><div class="heat"><i style="width:${r.heat}%"></i></div></div><div class="val">${r.w}:${r.l}</div></div>`).join('')}</div>` : '<p class="hint">Noch keine Rivalitäten. Die entstehen durch wiederholte, knappe Duelle – oder durch provokante Interviews.</p>'}`;
-  if (ivs.length) h += `<div class="sec">Letzte Interviews</div><div class="list">${ivs.map(x => `<div class="li"><div class="kw">KW<b>${x.kw}</b></div><div class="nmc"><b>„${esc(x.a)}“</b><small>${esc(x.o)} · ${esc(x.e)} · ${IV_TONE[x.t]}</small></div></div>`).join('')}</div>`;
+  h += `<div class="sec">Rivalen</div>${rv.length ? `<div class="rivals">${rv.map(r => `<button class="rv-card" onclick="showProfile(${r.id})">${avatar(P(r.id), 44)}<div class="rv-mid"><b>${esc(P(r.id).name)}</b><small>${heatLabel(r.heat)} · ${r.m} Duelle · ${r.close}× knapp${r.prov ? ' · ' + r.prov + '× provoziert' : ''}</small><div class="rv-heat"><i style="width:${r.heat}%"></i></div></div><div class="rv-rec"><b><span class="${r.w >= r.l ? 'green' : ''}">${r.w}</span>:<span class="${r.l > r.w ? 'redt' : ''}">${r.l}</span></b><small>Bilanz</small></div></button>`).join('')}</div>` : '<p class="hint">Noch keine Rivalitäten. Die entstehen durch wiederholte, knappe Duelle – oder durch provokante Interviews.</p>'}`;
+  if (ivs.length) h += `<div class="sec">Letzte Interviews</div><div class="ivqs">${ivs.map(x => `<div class="ivq t-${x.t}"><p>„${esc(x.a)}“</p><small>KW ${x.kw} · ${esc(x.o)} · ${esc(x.e)}<em>${IV_TONE[x.t] || ''}</em></small></div>`).join('')}</div>`;
   const main = (S.sponsors || []).find(x => x.cat === 'main');
-  if (main) { const m = S.sponsorMood || 0; h += `<p class="hint">Stimmung bei ${esc(main.name)}: <b>${m >= 3 ? 'sehr zufrieden' : m >= 0 ? 'zufrieden' : m >= -3 ? 'skeptisch' : 'verärgert'}</b>.</p>`; }
+  if (main) {
+    const m = S.sponsorMood || 0, lbl = m >= 3 ? 'sehr zufrieden' : m >= 0 ? 'zufrieden' : m >= -3 ? 'skeptisch' : 'verärgert';
+    h += `<div class="sec">Hauptsponsor</div><div class="card moodcard"><div><b>${esc(main.name)}</b><small>Stimmung: ${lbl}</small></div><div class="mood-bar"><i style="left:${Math.round(clamp((m + 6) / 12, 0, 1) * 100)}%"></i></div></div>`;
+  }
   return h;
 }

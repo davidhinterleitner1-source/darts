@@ -517,17 +517,47 @@ function goalsHTML() {
 function hubHome() {
   const nUnread = unreadMails();
   const offers = (S.inbox || []).filter(m => m.status === 'open').length;
-  let h = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
-  h = playerBannerHTML() + h;
-  h += nextEventCard() + seasonStripHTML() + (typeof feedHomeHTML === 'function' ? feedHomeHTML() : '') + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '') + (typeof paperCardHTML === 'function' ? paperCardHTML() : '') + (typeof proHomeHTML === 'function' ? proHomeHTML() : '') + popCardHTML() + (S.post ? '' : goalsHTML()) + (typeof chalHTML === 'function' && !S.post ? chalHTML() : '');
+  const mail = nUnread ? `<button class="mailbanner" onclick="TAB='mail';renderHub()">${ic('mail', 20)}<span><b>${nUnread} neue Nachricht${nUnread > 1 ? 'en' : ''}</b>${offers ? `<small>${offers} Sponsoring-Angebot${offers > 1 ? 'e' : ''} wartet auf deine Antwort</small>` : ''}</span>${ic('back', 18).replace('M15 5l-7 7 7 7', 'M9 5l7 7-7 7')}</button>` : '';
+  const iss = (S.paper && S.paper.issues) || [], paperNew = iss[0] && !iss[0].read;
+  const paperCard = typeof paperCardHTML === 'function' ? paperCardHTML() : '';
+  // nur Warnungen (Formkrise, Trainingslager) – die Form selbst steht unter Profi
+  const proWarn = typeof proStripHTML === 'function' && !S.ended ? proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '') : '';
+  let h = playerBannerHTML() + mail + nextEventCard()
+    + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '')
+    + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + proWarn
+    + seasonStripHTML()
+    + (paperNew ? paperCard : '')
+    + homeGoalsHTML()
+    + (typeof feedHomeHTML === 'function' ? feedHomeHTML() : '')
+    + (paperNew ? '' : paperCard);
   if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
-  h += sponsorsHTML();
-  const cur = currentEvent();
-  const upcoming = S.calendar.slice(S.evIdx + 1).filter(ev => ['open', 'masters', 'matchplay', 'gp', 'ec', 'gs', 'finals', 'wc', 'plo', 'wcup', 'wsf'].includes(ev.type)).slice(0, 3);
-  if (upcoming.length) h += `<div class="sec">Nächste Highlights</div><div class="list">${upcoming.map(ev => { const w = cur ? ev.kw - cur.kw : 0;
-    return `<div class="li">${emblem(ev.type, 34, ev)}<div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw} · ${fmtRange(ev)} · ${esc(ev.city || '')}</small></div><div class="val small">${w <= 0 ? 'diese Woche' : 'in ' + w + ' Wo.'}</div></div>`; }).join('')}</div>`;
-  h += `<div class="sec">Nachrichten</div><div class="list news">${newsList(8)}</div>`;
+  h += tickerHTML();
   return h;
+}
+// Ziele kompakt: Herausforderungen der Woche und Saisonziele in einer Karte
+let HOME_GOALS = null;
+function homeGoalsHTML() {
+  if (S.post || S.ended) return '';
+  const C = typeof chalWeek === 'function' ? chalWeek() : null;
+  const G = S.goals && S.goals.season === S.season ? S.goals.list : [];
+  if (!C && !G.length) return '';
+  const openC = C ? C.list.filter(c => !c.done).length : 0;
+  let tab = HOME_GOALS || (C && openC ? 'week' : G.length ? 'season' : 'week');
+  if (tab === 'week' && !C) tab = 'season';
+  if (tab === 'season' && !G.length) tab = 'week';
+  const row = (done, t, sub, bar, val) => `<div class="gr ${done ? 'done' : ''}"><i>${done ? ic('check', 13) : ''}</i><div><b>${esc(t)}</b><small>${sub}</small>${!done && bar != null ? `<em><s style="width:${Math.round(clamp(bar, 0, 1) * 100)}%"></s></em>` : ''}</div><span>${val}</span></div>`;
+  const rows = tab === 'week'
+    ? C.list.map(c => row(c.done, c.t, c.done ? 'geschafft' : ['hico', 'avg', 'co'].includes(c.id) ? (c.prog ? 'bisher ' + c.prog + (c.id === 'co' ? ' %' : '') : 'noch offen') : c.prog + ' / ' + c.n, c.prog / c.n, shortMoney(c.cash)))
+    : G.map(g => { const st = goalStatus(g); return row(st.done, g.t, (goalBy(g) ? esc(goalBy(g)) + ' · ' : '') + esc(st.prog), st.bar, shortMoney(g.reward)); });
+  const gDone = G.filter(g => goalStatus(g).done).length;
+  const spWarn = tab === 'season' && G.some(g => g.by === 'sp' && activeSponsor('main'));
+  return `<div class="goalcard"><div class="gc-seg">${C ? `<button class="${tab === 'week' ? 'on' : ''}" onclick="HOME_GOALS='week';renderHub()">Diese Woche <b>${C.list.length - openC}/${C.list.length}</b></button>` : ''}${G.length ? `<button class="${tab === 'season' ? 'on' : ''}" onclick="HOME_GOALS='season';renderHub()">Saisonziele <b>${gDone}/${G.length}</b></button>` : ''}</div>
+    ${rows.join('')}<p class="gc-hint">${tab === 'week' ? `Herausforderungen KW ${C.kw} – nur selbst gespielte Matches zählen.` : `Prämie zum Saisonende.${spWarn ? ' Verfehlte Ziele deines Hauptsponsors drücken seine Laune.' : ''}`}</p></div>`;
+}
+// die letzten Meldungen – alle stehen unter Mehr → Nachrichten
+function tickerHTML() {
+  if (!S.news || !S.news.length) return '';
+  return `<div class="ticker"><div class="tk-h"><span class="kicker">Ticker</span><button onclick="TAB='more';MORE_TAB='news';renderHub()">Alle Meldungen ›</button></div>${S.news.slice(0, 3).map(x => `<div class="tk-it ${x.type || ''}"><span>KW ${x.kw}</span><p>${esc(x.text)}</p></div>`).join('')}</div>`;
 }
 // Spielerkarte: wer du bist, wo du stehst, wie du drauf bist
 function playerBannerHTML() {
@@ -997,7 +1027,7 @@ function hubStats() {
   const sub = SUBTAB.stats;
   const seg = [['season', 'Saison ' + seasonYear()], ['career', 'Karriere'], ['fans', 'Fans']]
     .map(([k, t]) => `<button class="${sub === k ? 'on' : ''}" onclick="SUBTAB.stats='${k}';renderHub()">${t}</button>`).join('');
-  if (sub === 'fans') return `<div class="seg">${seg}</div>${trophyBannerHTML()}${fansStatsHTML()}`;
+  if (sub === 'fans') return `<div class="seg">${seg}</div>${fansStatsHTML()}`;
   const C = sub === 'career' ? S.career : seasonStatsObj(), u = U();
   const hist = S.avgHistory.filter(x => sub === 'career' || x.s === S.season).slice(-40);
   const rkTxt = oom(u) > 0 ? '#' + rankOf(0) + ' der Welt' : 'ohne Weltrang';
@@ -1085,13 +1115,13 @@ function hubMore() {
   const st = S.settings;
   const hasWorld = typeof tvMoreHTML === 'function';
   const tiles = [['ach', 'trophy', 'Erfolge', `${got} / ${ACHIEVEMENTS.length}`], ['money', 'card', 'Finanzen', shortMoney(S.money)],
-    ...(hasWorld ? [['world', 'star', 'Darts-Welt', 'Rekorde & Zeitung']] : []),
+    ...(hasWorld ? [['world', 'star', 'Darts-Welt', 'Kurier · Rekorde · HoF']] : []),
     ['squad', 'users', 'Kader & Fotos', `${S.players.filter(p => !p.retired).length} Spieler`], ['news', 'feed', 'Nachrichten', 'Alle Meldungen'], ['save', 'save', 'Spielstand', `Platz ${SLOT} · ${(diffInfo(st.diff) ? diffLabel(st.diff) : 'Dynamisch').split(' – ')[0]}`]];
   if (!tiles.some(t => t[0] === MORE_TAB)) MORE_TAB = 'ach';
   let h = `<div class="more-tiles">${tiles.map(([k, i, t, sub]) => `<button class="${MORE_TAB === k ? 'on' : ''}" onclick="MORE_TAB='${k}';renderHub()"><span class="sti">${ic(i, 18)}</span><b>${t}</b><small>${esc(String(sub))}</small></button>`).join('')}</div><div class="set-body">`;
-  if (MORE_TAB === 'ach') h += achieveHTML();
+  if (MORE_TAB === 'ach') h += (S.scenario && typeof scnHomeHTML === 'function' ? `<div class="sec nomt">Szenario</div>${scnHomeHTML()}<div class="sec">Erfolge</div>` : '') + achieveHTML();
   else if (MORE_TAB === 'money') h += financeHTML();
-  else if (MORE_TAB === 'world') h += tvMoreHTML();
+  else if (MORE_TAB === 'world') h += tvMoreHTML() + (typeof legacyHTML === 'function' ? legacyHTML() : '');
   else if (MORE_TAB === 'news') h += `<div class="sec nomt">Alle Nachrichten</div><div class="list news">${newsList(150)}</div>`;
   else if (MORE_TAB === 'squad') h += `<div class="sec nomt">Spieler & Kader</div><div class="card">
       <p class="hint nomt">In den Tabellen auf einen Spieler tippen, um Name, Nation, Stärke und Foto zu ändern. Oder einen kompletten Kader laden:</p>

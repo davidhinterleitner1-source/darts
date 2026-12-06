@@ -405,23 +405,31 @@ function paperAfterTour(T, ev, userIn) {
 }
 function paperOnHub() {
   const Pp = paper(), d = Pp.draft, ev = currentEvent();
-  if (d && (!ev || ev.kw !== d.kw || seasonYear() !== d.y)) paperPublish();
+  if (d && (!ev || ev.kw !== d.kw || seasonYear() !== d.y)) {
+    paperPublish();
+    const x = Pp.issues[0];
+    if (x && !x.read && x.kw === d.kw && x.y === d.y) setTimeout(() => toast(`${PAPER}: Die neue Ausgabe ist da`, 'ach'), 900);
+  }
 }
-function paperCardHTML() {
+// Titelseite als Karte (Startseite und Darts-Welt)
+function paperCardHTML(k = 0) {
   const is = (S.paper && S.paper.issues) || [];
-  if (!is.length) return '';
-  const x = is[0];
-  return `<button class="paper-card ${x.read ? '' : 'new'}" onclick="showPaper(0)">
-    <span class="pc-mast">${PAPER} · KW ${x.kw}${x.read ? '' : ' · <i>Neu</i>'}</span>
-    <b>${esc(x.lead.h)}</b><small>${esc(x.lead.t || '')}</small></button>`;
+  const x = is[k]; if (!x || !x.lead) return '';
+  const more = (x.items || []).length;
+  return `<button class="kurier ${x.read ? '' : 'new'}" onclick="showPaper(${k})">
+    <div class="ku-mast"><span>Die Wochenzeitung der Tour</span><b>${PAPER}</b><div class="ku-date"><span>KW ${x.kw} · ${x.y}</span><span>${more + 1} Meldung${more ? 'en' : ''}</span></div></div>
+    ${x.read ? '' : '<i class="ku-stamp">Neu</i>'}
+    <h3>${esc(x.lead.h)}</h3>${x.lead.t ? `<p>${esc(x.lead.t)}</p>` : ''}
+    <div class="ku-foot">${x.num ? `<span class="ku-num"><b>${esc(String(x.num.v))}</b>Zahl der Woche</span>` : '<span></span>'}<em>${x.read ? 'Nochmal lesen' : 'Jetzt lesen'} ›</em></div>
+  </button>`;
 }
 function showPaper(k = 0) {
   const is = paper().issues, x = is[k];
   if (!x) return;
   x.read = true; save();
   modal(`<div class="paper">
-    <div class="pp-mast"><b>${PAPER}</b><span>Ausgabe KW ${x.kw} · ${x.y}</span></div>
-    <h2 class="pp-lead">${esc(x.lead.h)}</h2><p class="pp-sub">${esc(x.lead.t || '')}</p>
+    <div class="pp-mast"><span class="pp-tag">Die Wochenzeitung der Tour</span><b>${PAPER}</b><div class="pp-date"><span>Ausgabe KW ${x.kw}</span><span>${x.y}</span><span>Preis 1,80 €</span></div></div>
+    <h2 class="pp-lead">${esc(x.lead.h)}</h2>${x.lead.t ? `<p class="pp-sub">${esc(x.lead.t)}</p>` : ''}
     ${x.items.length ? `<div class="pp-cols">${x.items.map(it => `<div class="pp-item"><b>${esc(it.h)}</b>${it.t ? `<p>${esc(it.t)}</p>` : ''}</div>`).join('')}</div>` : ''}
     ${x.col ? `<div class="pp-col"><span>Kommentar</span><p>${esc(x.col)}</p></div>` : ''}
     <div class="pp-row">
@@ -429,14 +437,15 @@ function showPaper(k = 0) {
       <div class="pp-top"><span>Weltrangliste</span>${x.top8.map((p, i) => `<div class="${p.id === 0 ? 'me' : ''}"><i>${i + 1}</i>${esc(p.n)}${p.d ? `<em class="${p.d > 0 ? 'upc' : 'dnc'}">${p.d > 0 ? '▲' : '▼'}${Math.abs(p.d)}</em>` : ''}</div>`).join('')}</div>
     </div>
     ${x.preview ? `<div class="pp-col"><span>Vorschau</span><p>${esc(x.preview)}</p></div>` : ''}
-    <div class="row" style="margin-top:14px">${k + 1 < is.length ? `<button class="btn" onclick="showPaper(${k + 1})">Ältere Ausgabe</button>` : ''}<button class="btn primary" onclick="closeModal();renderHub()">Schließen</button></div>
+    <div class="pp-nav">${k > 0 ? `<button onclick="showPaper(${k - 1})">‹ Neuere</button>` : '<span></span>'}<button class="pp-close" onclick="closeModal();renderHub()">Zuklappen</button>${k + 1 < is.length ? `<button onclick="showPaper(${k + 1})">Ältere ›</button>` : '<span></span>'}</div>
   </div>`);
 }
 function tvMoreHTML() {
-  const n = (S.paper && S.paper.issues.length) || 0;
-  return `<div class="sec">Darts-Welt</div><div class="card">
+  const is = (S.paper && S.paper.issues) || [];
+  return `<div class="sec">${PAPER}<span>${is.length ? is.length + ' Ausgabe' + (is.length > 1 ? 'n' : '') : ''}</span></div>
+    ${is.length ? paperCardHTML(0) + (is.length > 1 ? `<div class="ku-arch">${is.slice(1).map((x, i) => `<button onclick="showPaper(${i + 1})"><span>KW ${x.kw} · ${x.y}</span><b>${esc(x.lead.h)}</b></button>`).join('')}</div>` : '') : '<p class="hint">Die erste Ausgabe erscheint nach deinem ersten Turnier.</p>'}
+    <div class="sec">Darts-Welt</div><div class="card">
     <button class="rowbtn" onclick="renderRecords()">${ic('trophy', 18)}<span>Rekordbuch</span><small>${RECS.length} Allzeit-Rekorde</small></button>
-    <button class="rowbtn" style="margin-top:8px" onclick="${n ? 'showPaper(0)' : "toast('Die erste Ausgabe erscheint nach deinem ersten Turnier')"}">${ic('list', 18)}<span>${PAPER}</span><small>${n ? n + ' Ausgaben' : 'noch keine Ausgabe'}</small></button>
     <p class="hint">Kommentator und Publikum schaltest du unter Profil → Caller, Sound & Vibration ein oder aus.</p></div>`;
 }
 

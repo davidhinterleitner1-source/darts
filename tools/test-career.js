@@ -161,11 +161,11 @@ try {
 try {
   const ui = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8');
   const grab = name => { const i = ui.indexOf(name); if (i < 0) throw new Error(name + ' fehlt in ui.js'); const line = ui.slice(i, ui.indexOf('\n', i)); if (/\}\s*$/.test(line) && !/\{\s*$/.test(line)) return line + '\n'; const j = ui.indexOf('\n}\n', i); return ui.slice(i, j + 3); };
-  vm.runInContext(['function pname(', 'function bkMatch(', 'function bkLosers(', 'function bkAlive(', 'function bkName(', 'function bracketHTML(', 'function pathHTML(', 'function playerBannerHTML(', 'function seasonStripHTML('].map(grab).join('\n')
-    + "\nvar RES_SHORT = { Sieger: 'Titel', Finalist: 'Finale' }; function homeCity() { return 'X'; } function money(n) { return n + ' €'; } function startTourMatch() {}", ctx);
+  vm.runInContext(['function pname(', 'function bkMatch(', 'function bkLosers(', 'function bkAlive(', 'function bkName(', 'function bracketHTML(', 'function pathHTML(', 'function playerBannerHTML(', 'function seasonStripHTML(', 'function homeGoalsHTML(', 'function tickerHTML('].map(grab).join('\n')
+    + "\nvar HOME_GOALS = null; var RES_SHORT = { Sieger: 'Titel', Finalist: 'Finale' }; function homeCity() { return 'X'; } function money(n) { return n + ' €'; } function startTourMatch() {}", ctx);
   const r = run(`(() => {
     const bad = [], chk = (what, h) => { if (/undefined|NaN|[[]object/.test(h)) bad.push(what + ': ' + h.match(/.{0,40}(undefined|NaN|[[]object).{0,20}/)[0]); };
-    chk('Spielerkarte', playerBannerHTML()); chk('Zeitstrahl', seasonStripHTML());
+    chk('Spielerkarte', playerBannerHTML()); chk('Zeitstrahl', seasonStripHTML()); chk('Ziele', homeGoalsHTML()); HOME_GOALS = 'season'; chk('Saisonziele', homeGoalsHTML()); chk('Ticker', tickerHTML());
     // Turnier mit dir im Feld: vor dem ersten Match, nach Siegen, nach dem Aus
     const i = S.calendar.findIndex(e => e.type === 'pc');
     const field = [0].concat(ranking().filter(p => !p.user && !p.retired).slice(0, 127).map(p => p.id));
