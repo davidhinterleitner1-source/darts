@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'world', 'calls', 'storage'];
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'world', 'logos', 'calls', 'storage'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -88,6 +88,15 @@ const playSeason = `(() => {
 for (let s = 0; s < SEASONS; s++) {
   try { console.log(run(playSeason)); } catch (e) { errors.push('Saison ' + (s + 1) + ': ' + e.stack.slice(0, 400)); break; }
 }
+
+// ---------- Turnier-Logos: jedes Turnier im Kalender bekommt ein gültiges Logo ----------
+try {
+  const r = run(`(() => { const L = S.calendar.map(e => genLogo(e)); return { n: L.filter(Boolean).length, all: S.calendar.length, bad: L.filter(u => u && /undefined|NaN/.test(decodeURIComponent(u))).length, uniq: new Set(L).size }; })()`);
+  check(r.n === r.all, `Turnier-Logos fehlen: ${r.all - r.n}`);
+  check(r.bad === 0, `Turnier-Logos fehlerhaft: ${r.bad}`);
+  check(r.uniq > 60, `Turnier-Logos zu ähnlich: nur ${r.uniq} verschiedene`);
+  console.log(`Logos: ${r.n} Turniere, ${r.uniq} verschiedene Logos`);
+} catch (e) { errors.push('Logos: ' + e.message); }
 
 // ---------- Studio-Caller: jede feste Ansage hat einen Clip ----------
 try {

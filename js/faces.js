@@ -22,6 +22,9 @@ async function loadFaces() {
   } catch (e) { FACE_LIST = []; }
   try {
     LOGO_LIST = (await MEDIA.get('logos:list')) || [];
+    // Einmalig: früher importierte Einheits-Logos entfernen – die App zeichnet jetzt eigene Logos je Turnier
+    if (LOGO_LIST.length && !(await MEDIA.get('logos:drawn'))) { for (const k of LOGO_LIST) { try { await MEDIA.del('logo:' + k); } catch (e) { } } LOGO_LIST = []; await MEDIA.put('logos:list', []); }
+    await MEDIA.put('logos:drawn', 1);
     await Promise.all(LOGO_LIST.map(async k => { if (LOGOS[k]) return; const b = await MEDIA.get('logo:' + k); if (b) LOGOS[k] = URL.createObjectURL(b); }));
   } catch (e) { LOGO_LIST = []; }
   return FACE_LIST.length;

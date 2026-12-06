@@ -115,8 +115,9 @@ function embLabel(type) {
   return EMB_LABEL[type] || '';
 }
 function emblem(type, size = 48, ev) {
-  // eigenes Turnier-Logo (nur auf diesem Gerät importiert)
-  const lg = ev && typeof eventLogo === 'function' ? eventLogo(ev) : null;
+  // Turnier-Logo: importiertes Bild (nur auf diesem Gerät) hat Vorrang,
+  // sonst das gezeichnete Logo des Turniers (js/logos.js)
+  const lg = ev ? ((typeof eventLogo === 'function' && eventLogo(ev)) || (typeof genLogo === 'function' && genLogo(ev)) || null) : null;
   if (lg) return `<img class="emb evlogo" src="${lg}" width="${size}" height="${size}" alt="" loading="lazy">`;
   const t = tierCls(type), col = EMB_COLOR[t] || '#8b8d93', lab = embLabel(type);
   const shapes = {
