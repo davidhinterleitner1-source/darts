@@ -1,0 +1,96 @@
+/* ============================================================
+   DARTS – Spielerfotos
+   Fotos werden nach Spielernamen zugeordnet und nur auf diesem
+   Gerät gespeichert (IndexedDB). Import: eine Foto-Datei
+   ({ _type: 'darts-faces', faces: { Name: dataURL } }) oder
+   beliebig viele Bilder, die nach dem Spieler benannt sind.
+   ============================================================ */
+const FACES = {};            // Schlüssel (normalisierter Name) → Objekt-URL
+let FACE_LIST = [];
+const faceKey = n => String(n || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+function faceUrl(name) { return FACES[faceKey(name)] || null; }
+
+async function loadFaces() {
+  try {
+    FACE_LIST = (await MEDIA.get('faces:list')) || [];
+    await Promise.all(FACE_LIST.map(async k => { if (FACES[k]) return; const b = await MEDIA.get('face:' + k); if (b) FACES[k] = URL.createObjectURL(b); }));
+  } catch (e) { FACE_LIST = []; }
+  return FACE_LIST.length;
+}
+
+// Bild auf 256 × 256 verkleinern (JPEG, dunkler Hintergrund für freigestellte Porträts)
+function faceShrink(src) {
+  return new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = 256, c = document.createElement('canvas'); c.width = c.height = s;
+      const g = c.getContext('2d');
+      const grd = g.createLinearGradient(0, 0, 0, s); grd.addColorStop(0, '#3a3d44'); grd.addColorStop(1, '#1c1e22');
+      g.fillStyle = grd; g.fillRect(0, 0, s, s);
+      const m = Math.min(img.naturalWidth, img.naturalHeight);
+      // quadratisch zuschneiden, bei Hochformat oben ansetzen (Gesicht)
+      const sx = (img.naturalWidth - m) / 2, sy = img.naturalHeight > img.naturalWidth ? 0 : (img.naturalHeight - m) / 2;
+      g.drawImage(img, sx, sy, m, m, 0, 0, s, s);
+      c.toBlob(b => b ? ok(b) : no(new Error('Bild konnte nicht umgewandelt werden')), 'image/jpeg', 0.86);
+    };
+    img.onerror = () => no(new Error('Bild nicht lesbar'));
+    img.src = src;
+  });
+}
+async function faceStore(name, blob) {
+  const k = faceKey(name); if (!k) return false;
+  await MEDIA.put('face:' + k, blob);
+  if (FACES[k]) URL.revokeObjectURL(FACES[k]);
+  FACES[k] = URL.createObjectURL(blob);
+  if (!FACE_LIST.includes(k)) FACE_LIST.push(k);
+  return true;
+}
+const readAs = (f, how) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r[how](f); });
+
+async function importFaces(files) {
+  files = [...(files || [])]; if (!files.length) return;
+  const items = [];
+  for (const f of files) {
+    if (/\.json$/i.test(f.name) || f.type === 'application/json') {
+      try { const j = JSON.parse(await readAs(f, 'readAsText')); if (j && j.faces) for (const [n, u] of Object.entries(j.faces)) items.push([n, u]); }
+      catch (e) { toast('Datei ' + f.name + ' ist keine Foto-Datei'); }
+    } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) items.push([f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), f]);
+  }
+  if (!items.length) return toast('Keine Fotos gefunden');
+  const known = new Map(); // nur Namen, die es in der App gibt, zählen als Treffer
+  const addNames = L => (L || []).forEach(p => p && p.name && known.set(faceKey(p.name), p.name));
+  if (typeof S !== 'undefined' && S && S.players) addNames(S.players);
+  let done = 0, ok = 0; const miss = [];
+  const prog = t => { const el = $('#facesprog'); if (el) el.textContent = t; };
+  for (const [n, src] of items) {
+    try {
+      const url = typeof src === 'string' ? src : URL.createObjectURL(src);
+      const b = await faceShrink(url); if (typeof src !== 'string') URL.revokeObjectURL(url);
+      await faceStore(n, b); ok++;
+      if (known.size && !known.has(faceKey(n))) miss.push(n);
+    } catch (e) { miss.push(n); }
+    done++; if (done % 5 === 0 || done === items.length) prog(`Fotos werden gespeichert … ${done}/${items.length}`);
+  }
+  await MEDIA.put('faces:list', FACE_LIST);
+  facesDialog(`${ok} Fotos gespeichert.${miss.length && known.size ? ` ${miss.length} davon passen (noch) zu keinem Spieler in diesem Spielstand: ${miss.slice(0, 8).map(esc).join(', ')}${miss.length > 8 ? ' …' : ''}` : ''}`);
+  if (typeof S !== 'undefined' && S && typeof AM !== 'undefined' && !AM) { /* Ansicht hinter dem Dialog auffrischen */ }
+}
+async function clearFaces() {
+  for (const k of FACE_LIST) { try { await MEDIA.del('face:' + k); } catch (e) { } if (FACES[k]) URL.revokeObjectURL(FACES[k]); delete FACES[k]; }
+  FACE_LIST = []; await MEDIA.put('faces:list', []);
+  facesDialog('Alle Spielerfotos wurden entfernt.');
+}
+function facesDialog(msg) {
+  const inGame = typeof S !== 'undefined' && S && S.players;
+  const withFace = inGame ? S.players.filter(p => !p.user && faceUrl(p.name)) : [];
+  modal(`<h2>Spielerfotos</h2>
+    <p class="hint">Fotos werden nach dem Namen zugeordnet und bleiben nur auf diesem Gerät. Wähle eine Foto-Datei (.json) oder Bilder, die wie der Spieler heißen – z. B. „Max Muster.jpg“.</p>
+    ${msg ? `<p class="faces-msg">${msg}</p>` : ''}
+    <div class="faces-stat"><b>${FACE_LIST.length}</b><span>Fotos gespeichert${inGame ? ` · ${withFace.length} Spieler in diesem Spielstand mit Foto` : ''}</span></div>
+    ${withFace.length ? `<div class="faces-row">${withFace.slice(0, 12).map(p => avatar(p, 40)).join('')}</div>` : ''}
+    <p class="hint" id="facesprog"></p>
+    <button class="btn primary block" onclick="$('#faceimp').click()">${ic('plus', 16)} Fotos importieren</button>
+    <input id="faceimp" type="file" accept=".json,application/json,image/*" multiple class="hidden" onchange="importFaces(this.files)">
+    ${FACE_LIST.length ? `<button class="btn block" style="margin-top:8px" onclick="if(confirm('Alle Spielerfotos von diesem Gerät entfernen?'))clearFaces()">${ic('trash', 16)} Alle Fotos entfernen</button>` : ''}
+    <button class="btn block" style="margin-top:8px" onclick="closeModal();if(typeof S!=='undefined'&&S&&typeof renderHub==='function')renderHub()">Fertig</button>`);
+}

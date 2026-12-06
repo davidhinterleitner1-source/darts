@@ -1803,3 +1803,10 @@ html[data-theme="light"] .tro-hero { background: radial-gradient(70% 60% at 50% 
 .sdiag div { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--line); }
 .sdiag b { color: var(--txt); font-weight: 600; } .sdiag em { color: var(--accent); font-style: normal; }
 .sdiag small { display: block; margin-top: 8px; line-height: 1.5; word-break: break-word; }
+
+/* ---------- Spielerfotos ---------- */
+.faces-stat { display: flex; align-items: baseline; gap: 8px; margin: 10px 0; }
+.faces-stat b { font-size: 26px; font-family: var(--disp); }
+.faces-stat span { color: var(--mut); font-size: 13px; }
+.faces-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.faces-msg { background: var(--surf2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.45; }

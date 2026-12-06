@@ -64,7 +64,9 @@ function hueOf(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCo
 function initials(n) { const w = String(n || '?').trim().split(/\s+/); return ((w[0] || '')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); }
 function avatar(p, size = 40, cls = '') {
   const key = p ? (p.photoKey ?? (p.id != null && SLOT ? ck(p.id) : null)) : null;
-  const ph = key != null ? PHOTOS[key] : null;
+  let ph = key != null ? PHOTOS[key] : null;
+  // importierte Spielerfotos (nach Namen, nur auf diesem Gerät) – nie für dich selbst
+  if (!ph && p && !p.user && p.pid == null && p.name && typeof faceUrl === 'function') ph = faceUrl(p.name);
   const st = `width:${size}px;height:${size}px;`;
   if (ph) return `<img class="av ${cls}" src="${ph}" style="${st}" alt="">`;
   if (p && p.bot && p.id == null) return `<div class="av ini botav ${cls}" style="${st}">${ic('bot', Math.round(size * 0.55))}</div>`;
@@ -247,6 +249,7 @@ function boot() {
   if (typeof applyLook === 'function') applyLook();
   migrateOldSave();
   preloadWalkons();
+  if (typeof loadFaces === 'function') loadFaces().then(n => { if (n && typeof S !== 'undefined' && S && !AM && NAV === 'career' && $('#modal').classList.contains('hidden')) renderHub(); });
   if (typeof preloadCalls === 'function') preloadCalls();
   if (!APP.profiles.length) return renderOnboarding();
   if (APP.activeMatch) return resumeMatch('app');
@@ -1015,6 +1018,7 @@ function hubMore() {
       <button class="btn block" onclick="$('#rimp').click()">Kaderdatei importieren</button>
       <input id="rimp" type="file" accept=".json,application/json" class="hidden" onchange="importRosterFile(this.files[0])">
       <button class="btn block" onclick="exportRoster()">Kader als Vorlage exportieren</button>
+      ${typeof facesDialog === 'function' ? `<button class="btn block" onclick="facesDialog()">${ic('plus', 16)} Spielerfotos${FACE_LIST.length ? ` (${FACE_LIST.length})` : ''}</button>` : ''}
     </div>
     <div class="sec">Karriere-Einstellungen</div><div class="card">
       <label class="nomt">CPU-Schwierigkeit</label><select onchange="S.settings.diff=this.value;save();renderHub()">
