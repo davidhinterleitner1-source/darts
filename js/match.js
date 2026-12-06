@@ -240,17 +240,22 @@ function renderMatch() {
     if (!co.text && !needIn) co = { text: setupHint(rem), su: true };
     const last = [...M.log].reverse().find(x => x.i === i);
     return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}">
-      <div class="last">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
+      <div class="last ${last && last.bust ? 'bust' : ''} ${last && last.score >= 100 ? 'hi' : ''}">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
+      ${on ? '<i class="onw">am Wurf</i>' : ''}
       <div class="pn">${sideBadge(side, 26)}<span class="nmx">${esc(side.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
       ${side.team ? `<div class="thrower">Am Wurf: <b>${esc(firstName(th.name))}</b></div>` : ''}
       <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}${!M.done && onMatchDart(M, i) ? '<span class="mdart">Matchdarts</span>' : ''}</div>
       <div class="rem">${rem}</div>
-      <div class="co ${co.mine ? 'mine' : ''} ${co.su ? 'su' : ''}">${co.text}</div>
+      <div class="co ${co.mine ? 'mine' : ''} ${co.su ? 'su' : ''}">${co.text && !co.su && !needIn ? co.text.split(' ').map(x => `<span class="cop ${/^D|Bull/.test(x) ? 'd' : ''}">${x}</span>`).join('') : co.text}</div>
       <div class="ps"><span>Ø <b>${f1(statAvg(st))}</b></span><span>Darts <b>${M.legDarts[i]}</b></span></div>
     </div>`;
   };
   const vlog = M.log.map((x, k) => [x, k]).reverse().slice(0, 16).map(([x, k]) =>
     `<span class="${M.p[x.i].bot ? 'op' : 'me'} ${x.score >= 100 ? 'hi' : ''}" ${M.p[x.i].bot || M.done ? '' : `onclick="logTap(${k})"`}>${esc(x.th || sideLabel(M.p[x.i]))} ${x.bust ? 'Bust' : x.score}${x.fin ? ' ✓' : ''}</span>`).join('');
+  const bar = n === 2 ? `<div class="sbar">
+      <b class="${M.turn === 0 && !M.done ? 'on' : ''}">${M.fmt.sets ? M.sets[0] : M.legs[0]}</b>
+      <div class="sbar-c"><span>${M.fmt.sets ? 'Sets' : 'Legs'}</span>${M.fmt.sets ? `<small>Legs ${M.legs[0]}:${M.legs[1]}</small>` : ''}<em>First to ${M.fmt.sets || M.fmt.legs}</em></div>
+      <b class="${M.turn === 1 && !M.done ? 'on' : ''}">${M.fmt.sets ? M.sets[1] : M.legs[1]}</b></div>` : '';
   const legInfo = M.fmt.sets ? `Set ${M.sets.reduce((a, b) => a + b, 0) + 1} · Leg ${M.legs.reduce((a, b) => a + b, 0) + 1}` : `Leg ${M.legNo}`;
   let input;
   if (isHumanTurn()) input = setting('dartInput') ? dartPadHTML() : visitPadHTML();
@@ -261,9 +266,10 @@ function renderMatch() {
       <div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div></div></div>`;
   }
   show(`<div class="match ${big ? 'bigview' : ''}">
-    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button><div class="t"><b>${esc(ctx.title)}</b><span>${esc(ctx.sub)} · ${legInfo}</span></div>
+    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${esc(ctx.sub)} · ${legInfo}</span></div>
       ${voiceBtn()}<button class="${big ? 'on' : ''}" onclick="toggleBig()" title="Großanzeige">${ic('expand')}</button></div>
     <div class="sb n${n}">${M.p.map((_, i) => pl(i)).join('')}</div>
+    ${big ? '' : bar}
     <div class="vlog">${vlog}</div>
     ${input}
   </div>`);
@@ -285,7 +291,7 @@ function visitPadHTML() {
     .map(v => `<button class="${v >= 100 ? 't' : ''}" onclick="submitUser(${v})">${v}</button>`).join('');
   const canCo = canFinish(M.rem[M.turn]) && !(M.fmt.din && !M.inOk[M.turn]);
   return `<div class="input">${modeSwitch()}
-    <div class="disp">${whoTurnHTML()}<div class="v ${inp ? '' : 'ph'}" id="disp">${inp || 'Score'}</div></div>
+    <div class="disp">${whoTurnHTML()}<div class="v ${inp ? '' : 'ph'}"><small id="drest">${restText()}</small><span id="disp">${inp || 'Score'}</span></div></div>
     <div class="quick">${quick}</div>
     <div class="keys">
       <button onclick="press(1)">1</button><button onclick="press(2)">2</button><button onclick="press(3)">3</button><button class="fn" onclick="delKey()">Löschen</button>
@@ -308,7 +314,17 @@ function dartPadHTML() {
       <button class="fn" onclick="dBack()">${ic('undo', 18)}</button><button class="ok" onclick="dCommit()">${AM.dIn.length && AM.dIn.length < 3 ? 'Fertig' : 'OK'}</button></div>
   </div>`;
 }
-function updDisp() { const d = $('#disp'); if (!d) return; d.textContent = inp || 'Score'; d.classList.toggle('ph', !inp); }
+// Vorschau beim Eintippen: was bleibt stehen?
+function restText() {
+  const M = AM && AM.M; if (!M || inp === '') return '';
+  const r = M.rem[M.turn] - +inp;
+  return r < 0 || r === 1 ? 'Bust' : r === 0 ? 'Check!' : 'Rest ' + r;
+}
+function updDisp() {
+  const d = $('#disp'); if (!d) return;
+  d.textContent = inp || 'Score'; d.parentNode.classList.toggle('ph', !inp);
+  const r = $('#drest'); if (r) { r.textContent = restText(); r.className = /Bust/.test(r.textContent) ? 'bust' : /Check/.test(r.textContent) ? 'chk' : ''; }
+}
 
 /* ---------------- Eingabe: Aufnahme ---------------- */
 function press(d) {
