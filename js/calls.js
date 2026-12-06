@@ -110,6 +110,7 @@ async function studioBuffer(lang, key) {
 // Spielt eine Ansage, wenn es dafür eine Aufnahme gibt. true = übernommen
 function studioCall(t) {
   if (!studioOn()) return false;
+  studioCtx(); // Audio sofort (noch im Tipp) freischalten – iPhone spielt sonst nichts ab
   const key = callKey(t), lang = studioLang(), ix = STUDIO.idx[lang];
   if (!key || !ix.keys.includes(key)) return false;
   studioBuffer(lang, key).then(b => {
@@ -137,4 +138,14 @@ async function studioDownload(lang = studioLang(), onProg) {
   return done;
 }
 // Liste schon beim Start holen, damit die erste Ansage nicht auf die Gerätestimme fällt
-if (typeof window !== 'undefined') window.addEventListener('load', () => setTimeout(() => { try { studioIndex(); } catch (e) { } }, 1200));
+if (typeof window !== 'undefined') {
+  window.addEventListener('load', () => setTimeout(() => { try { studioIndex('en'); studioIndex('de'); } catch (e) { } }, 800));
+  // iPhone: auch bei Lautlos-Schalter abspielen (wie Musik), und Audio bei der ersten Berührung freischalten
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  const unlock = () => {
+    const ctx = studioCtx(); if (!ctx) return;
+    try { const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) { }
+    if (ctx.state === 'running') ['touchend', 'pointerup', 'keydown'].forEach(ev => document.removeEventListener(ev, unlock, true));
+  };
+  ['touchend', 'pointerup', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
+}

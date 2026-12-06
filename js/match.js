@@ -35,7 +35,7 @@ function speakDevice(t) {
   if (!cv && !voice) pickVoice();
   const vv = cv || voice;
   const u = new SpeechSynthesisUtterance(t);
-  if (vv) { u.voice = vv; u.lang = vv.lang; } else u.lang = setting('callerLang') === 'de' ? 'de-DE' : 'en-GB';
+  if (vv) { u.voice = vv; u.lang = vv.lang; } else u.lang = callerLangCode() === 'de' ? 'de-DE' : 'en-GB';
   u.rate = setting('voiceRate') || 1.0; u.pitch = setting('voicePitch') ?? 0.85;
   // Während der Caller spricht, hört die Spracheingabe nicht zu
   u.onstart = () => { VOICE.mute = true; };

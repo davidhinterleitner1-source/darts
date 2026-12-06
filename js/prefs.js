@@ -69,11 +69,16 @@ const DE_CALL = [
   [/^Ladies and gentlemen! (.+)$/, (m, r) => `Meine Damen und Herren! ${r.replace(/\. Versus\. /g, '. Gegen. ')}`],
 ];
 function callerText(t) {
-  if (setting('callerLang') !== 'de') return t;
+  if (callerLangCode() !== 'de') return t;
   for (const [re, rep] of DE_CALL) if (re.test(t)) return t.replace(re, rep);
   return t;
 }
-function callerLangCode() { return setting('callerLang') === 'de' ? 'de' : 'en'; }
+function callerLangCode() {
+  const raw = setting('callerLang') === 'de' ? 'de' : 'en';
+  // Studio-Caller gibt es nur auf Englisch: dann spricht der Caller komplett Englisch
+  if (raw === 'de' && setting('callerPack') !== 'device' && typeof studioIndex === 'function' && studioIndex('de') === false && studioIndex('en')) return 'en';
+  return raw;
+}
 function callerVoices() {
   if (!('speechSynthesis' in window)) return [];
   const lang = callerLangCode();
@@ -144,6 +149,7 @@ function callerSetup() {
   const st = APP.settings, vs = callerVoices();
   const voiceOpts = `<option value="">Automatisch${callerLangCode() === 'en' ? ' (britischer Caller)' : ''}</option>` + vs.map(v => `<option value="${esc(v.name)}" ${st.voiceName === v.name ? 'selected' : ''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
   const ix = typeof studioIndex === 'function' ? studioIndex() : false, pack = st.callerPack === 'device' ? 'device' : 'studio';
+  const studioDeMissing = typeof studioIndex === 'function' && studioIndex('de') === false;
   if (ix === null) setTimeout(() => { const h = $('#modal h2'); if (h && h.textContent === 'Caller' && !$('#modal').classList.contains('hidden')) callerSetup(); }, 500);
   const studioInfo = ix === null ? 'Studio-Ansagen werden gesucht …'
     : ix && ix.keys ? `${ix.keys.length} aufgenommene Ansagen · KI-Stimme „${esc(ix.voice || 'Studio')}“. Namen sagt weiterhin die Gerätestimme.`
@@ -151,7 +157,7 @@ function callerSetup() {
   modal(`<h2>Caller</h2>
     <label class="nomt">Ansagen</label><div class="chips">${[['studio', 'Studio-Caller'], ['device', 'Gerätestimme']].map(([k, t]) => `<button class="chip ${pack === k ? 'on' : ''}" onclick="APP.settings.callerPack='${k}';saveApp();callerSetup()">${t}</button>`).join('')}</div>
     ${pack === 'studio' ? `<p class="hint">${studioInfo}</p>${ix && ix.keys ? `<button class="btn block" id="stdl" onclick="studioOffline(this)">${ic('save', 16)} Für offline speichern</button>` : ''}` : ''}
-    <label>Sprache der Ansagen</label><div class="chips">${[['en', 'Englisch (wie im TV)'], ['de', 'Deutsch']].map(([k, t]) => `<button class="chip ${callerLangCode() === k ? 'on' : ''}" onclick="APP.settings.callerLang='${k}';APP.settings.voiceName='';saveApp();voice=null;callerSetup()">${t}</button>`).join('')}</div>
+    <label>Sprache der Ansagen</label><div class="chips">${[['en', 'Englisch (wie im TV)'], ['de', 'Deutsch']].map(([k, t]) => `<button class="chip ${callerLangCode() === k ? 'on' : ''}" onclick="APP.settings.callerLang='${k}';${k === 'de' && studioDeMissing ? "APP.settings.callerPack='device';" : ''}APP.settings.voiceName='';saveApp();voice=null;callerSetup()">${t}${k === 'de' && studioDeMissing && pack === 'studio' ? ' (nur Gerätestimme)' : ''}</button>`).join('')}</div>
     <label>${pack === 'studio' ? 'Gerätestimme (für Namen)' : 'Stimme'}</label><select onchange="APP.settings.voiceName=this.value;saveApp();voice=null">${voiceOpts}</select>
     ${vs.length ? '' : '<p class="hint">Keine passende Stimme gefunden – das Gerät nutzt seine Standardstimme.</p>'}
     <label>Tempo · <span id="vr">${(st.voiceRate || 1).toFixed(2).replace('.', ',')}</span></label><input type="range" min="0.7" max="1.3" step="0.05" value="${st.voiceRate || 1}" oninput="APP.settings.voiceRate=+this.value;$('#vr').textContent=(+this.value).toFixed(2).replace('.',',');saveApp()">
