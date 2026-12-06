@@ -16,7 +16,9 @@
      --test             erzeugt nur 6 Proben nach audio/calls/<sprache>/_probe/
      --dry              zählt nur Ansagen und Zeichen, ruft nichts ab
      --force            erzeugt alles neu (auch vorhandene Dateien)
-     --model ID         Modell (Standard: eleven_multilingual_v2)
+     --model ID         Modell (Standard: eleven_v3; eleven_multilingual_v2 als Alternative)
+     --only s180,match  nur diese Ansagen
+     --takes 3          mehrere Versionen nach _probe/ (s180_1.mp3 …) zum Aussuchen
    Bitte keine Stimme verwenden, die einen echten Caller nachahmt.
    ============================================================ */
 const fs = require('fs'), path = require('path');
@@ -27,16 +29,29 @@ const opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : (args
 const langArg = (args.find(a => !a.startsWith('--') && ['en', 'de', 'all'].includes(a)) || 'en');
 const LANGS = langArg === 'all' ? ['en', 'de'] : [langArg];
 const KEY = process.env.ELEVENLABS_API_KEY;
-const MODEL = opt('model') || 'eleven_multilingual_v2';
-const DEFAULT_VOICE = { en: 'George', de: 'George' };
+const MODEL = opt('model') || 'eleven_v3';
+const DEFAULT_VOICE = { en: 'Harry', de: 'Harry' };
 const API = 'https://api.elevenlabs.io/v1';
 const ROOT = path.join(__dirname, '..', 'audio', 'calls');
 const FORMAT = 'mp3_44100_64';
 
-// Ansagen mit mehr Schwung: kurze Zahlen ruhig, große Scores und Checkouts laut
+const V3 = /^eleven_v3/.test(MODEL);
+// Die 180 wird geschrien: lang gezogen, laut, voller Emotion.
+// eleven_v3 versteht Regie-Tags wie [shouting]; ältere Modelle reagieren auf Großschrift und Dehnung.
+const SHOUT = {
+  s180: { en: ['[shouting] [excited] ONE HUNDRED AND EIGHTYYYYY!!!', 'ONE HUNDRED AND EIGHTYYYYY!!!'], de: ['[shouting] [excited] HUNDERTACHTZIIIIG!!!', 'HUNDERTACHTZIIIIG!!!'] },
+};
+function textFor(key, lang) {
+  const sh = SHOUT[key] && SHOUT[key][lang];
+  if (sh) return V3 ? sh[0] : sh[1];
+  return CALL_SET[key][lang === 'de' ? 1 : 0];
+}
+// Ansagen mit mehr Schwung: kurze Zahlen ruhig, große Scores und Checkouts laut, die 180 völlig entfesselt
 function settingsFor(key) {
-  const big = key === 's180' || key === 'match' || key === 'leg' || key === 'set' || key === 'gameon' || /^s1\d\d$/.test(key);
-  return { stability: big ? 0.3 : 0.5, similarity_boost: 0.8, style: big ? 0.45 : 0.2, use_speaker_boost: true };
+  const shout = !!SHOUT[key];
+  const big = shout || key === 'match' || key === 'leg' || key === 'set' || key === 'gameon' || /^s1\d\d$/.test(key);
+  if (V3) return { stability: shout ? 0 : 0.5, similarity_boost: 0.8, use_speaker_boost: true }; // v3 kennt nur 0 / 0,5 / 1
+  return { stability: shout ? 0.15 : big ? 0.3 : 0.5, similarity_boost: 0.8, style: shout ? 0.95 : big ? 0.45 : 0.2, use_speaker_boost: true };
 }
 
 async function api(p, init = {}) {
@@ -67,7 +82,7 @@ async function tts(voiceId, text, key) {
 (async () => {
   const keys = Object.keys(CALL_SET);
   if (opt('dry')) {
-    for (const L of LANGS) { const i = L === 'de' ? 1 : 0; console.log(`${L}: ${keys.length} Ansagen, ${keys.reduce((s, k) => s + CALL_SET[k][i].length, 0)} Zeichen`); }
+    for (const L of LANGS) { const i = L === 'de' ? 1 : 0; console.log(`${L}: ${keys.length} Ansagen, ${keys.reduce((s, k) => s + textFor(k, L).length, 0)} Zeichen`); }
     return;
   }
   if (!KEY) { console.error('Kein Schlüssel. In PowerShell zuerst:  $env:ELEVENLABS_API_KEY = "dein-schlüssel"'); process.exit(1); }
@@ -76,20 +91,25 @@ async function tts(voiceId, text, key) {
   for (const L of LANGS) {
     const i = L === 'de' ? 1 : 0;
     const v = await findVoice(opt('voice') || DEFAULT_VOICE[L]);
-    const test = !!opt('test');
+    const takes = Math.max(1, +opt('takes') || 1), only = typeof opt('only') === 'string' ? opt('only').split(',') : null;
+    const test = !!opt('test') || takes > 1;
     const dir = test ? path.join(ROOT, L, '_probe') : path.join(ROOT, L);
     fs.mkdirSync(dir, { recursive: true });
-    const list = test ? ['gameon', 's60', 's140', 's180', 'r32', 'match'] : keys;
-    const todo = list.filter(k => opt('force') || !fs.existsSync(path.join(dir, k + '.mp3')));
-    const chars = todo.reduce((s, k) => s + CALL_SET[k][i].length, 0);
+    const base = only || (test ? ['gameon', 's60', 's140', 's180', 'r32', 'match'] : keys);
+    // mehrere Versionen: s180_1.mp3, s180_2.mp3 … zum Aussuchen
+    const list = takes > 1 ? base.flatMap(k => Array.from({ length: takes }, (_, t) => k + '_' + (t + 1))) : base;
+    const todo = list.filter(k => opt('force') || test || !fs.existsSync(path.join(dir, k + '.mp3')));
+    const chars = todo.reduce((s, k) => s + textFor(k.replace(/_\d+$/, ''), L).length, 0);
     console.log(`\n${L === 'de' ? 'Deutsch' : 'Englisch'} · Stimme ${v.name} · ${todo.length} von ${list.length} Ansagen · ca. ${chars} Zeichen`);
     let n = 0;
     const q = todo.slice();
     const worker = async () => {
       while (q.length) {
         const k = q.shift();
-        const buf = await tts(v.voice_id, CALL_SET[k][i], k);
-        fs.writeFileSync(path.join(dir, k + '.mp3'), buf);
+        const kk = k.replace(/_\d+$/, '');
+        const buf = await tts(v.voice_id, textFor(kk, L), kk);
+        // Proben tragen den Stimmennamen, damit sich Vergleiche nicht überschreiben
+        fs.writeFileSync(path.join(dir, (test ? v.name.split(/[\s-]/)[0].toLowerCase() + '_' : '') + k + '.mp3'), buf);
         n++; process.stdout.write(`\r  ${n}/${todo.length}  ${k.padEnd(10)}`);
       }
     };

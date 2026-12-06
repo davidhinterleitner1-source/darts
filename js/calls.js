@@ -98,6 +98,11 @@ async function studioBuffer(lang, key) {
   const ctx = studioCtx(); if (!ctx) throw new Error('kein Audio');
   const ab = await (await fetch(studioUrl(lang, key))).arrayBuffer();
   const b = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no));
+  // Stille am Anfang und Ende abschneiden (beim Abspielen), damit die Ansage sofort kommt und schnell endet
+  const d = b.getChannelData(0), thr = 0.02; let i = 0, j = d.length - 1;
+  while (i < d.length && Math.abs(d[i]) < thr) i++;
+  while (j > i && Math.abs(d[j]) < thr) j--;
+  b._from = Math.max(0, i / b.sampleRate - 0.03); b._to = Math.min(b.duration, j / b.sampleRate + 0.12);
   STUDIO.buf.set(id, b);
   while (STUDIO.buf.size > 40) STUDIO.buf.delete(STUDIO.buf.keys().next().value); // nur die letzten 40 im Speicher
   return b;
@@ -111,12 +116,12 @@ function studioCall(t) {
     const ctx = studioCtx(); if (!ctx) return;
     if (STUDIO.cur) { try { STUDIO.cur.stop(); } catch (e) { } }
     const src = ctx.createBufferSource(), g = ctx.createGain();
-    g.gain.value = typeof setting === 'function' && setting('callerVol') != null ? setting('callerVol') : 1;
+    g.gain.value = (typeof setting === 'function' && setting('callerVol') != null ? setting('callerVol') : 1) * (key === 's180' ? 1.35 : 1); // die 180 extra laut
     src.buffer = b; src.playbackRate.value = typeof setting === 'function' ? clamp(setting('voiceRate') || 1, 0.85, 1.15) : 1;
     src.connect(g); g.connect(ctx.destination);
     if (typeof VOICE !== 'undefined') VOICE.mute = true;
     src.onended = () => { if (STUDIO.cur === src) STUDIO.cur = null; setTimeout(() => { if (typeof VOICE !== 'undefined') VOICE.mute = false; }, 350); };
-    STUDIO.cur = src; src.start();
+    STUDIO.cur = src; src.start(0, b._from || 0, (b._to || b.duration) - (b._from || 0));
   }).catch(() => { // Datei fehlt oder offline nicht gespeichert: Gerätestimme springt ein
     if (typeof speakDevice === 'function') speakDevice(t);
   });
