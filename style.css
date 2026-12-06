@@ -3066,3 +3066,117 @@ html[data-theme="light"] .su-stepper button { background: var(--surf2); }
 html[data-theme="light"] .su-foot { background: rgba(0,0,0,.03); }
 html[data-theme="light"] .su-avg small { color: var(--gold); }
 html[data-theme="light"] .su-go-in { background: rgba(255,255,255,.88); border-color: rgba(0,0,0,.08); box-shadow: 0 14px 34px rgba(20,20,30,.16); }
+
+/* ============================================================
+   TRAINING v5 – fürs Handy gebaut
+   ============================================================ */
+/* Trainingsplan */
+.plan { position: relative; overflow: hidden; padding: 16px; margin-bottom: 6px; border-radius: 22px; border: 1px solid rgba(47,158,99,.3); border-top-width: 1px;
+  background: radial-gradient(110% 90% at 100% 0%, rgba(47,158,99,.22), transparent 60%), linear-gradient(165deg, #16201c, #0f1215 75%); box-shadow: 0 16px 36px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06); }
+.plan-top { gap: 12px; }
+.plan-ring { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; position: relative; font-style: normal;
+  background: conic-gradient(var(--green) var(--p), rgba(255,255,255,.08) 0); box-shadow: 0 0 18px rgba(47,158,99,.25); }
+.plan-ring::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: #121815; }
+.plan-ring b { position: relative; font-family: var(--disp); font-stretch: 85%; font-size: 19px; }
+.plan-t { flex: 1; min-width: 0; }
+.plan-t .kicker { margin-bottom: 2px; color: var(--green); }
+.plan-top .plan-t b { display: block; font-size: 22px; }
+.plan-t small { display: block; margin-top: 3px; font-size: 12px; color: var(--mut); line-height: 1.3; }
+.plan-streak { min-width: 52px; padding: 6px 6px 5px; border-radius: 14px; background: rgba(255,255,255,.06); }
+.plan-streak b { font-family: var(--disp); font-stretch: 85%; font-size: 26px; line-height: 1; }
+.plan-streak.on { background: linear-gradient(180deg, rgba(232,181,62,.22), rgba(232,181,62,.08)); box-shadow: inset 0 0 0 1px rgba(232,181,62,.35); }
+.plan-week { margin: 14px 0 12px; }
+.plan-week i { height: 7px; background: rgba(255,255,255,.08); }
+.plan-week span.ok i { background: linear-gradient(90deg, #3fcf86, #1f8a52); box-shadow: 0 0 8px rgba(47,158,99,.45); }
+.pt-main { min-height: 50px; padding: 10px 12px; border-radius: 14px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.05); }
+.pt-chk { width: 24px; height: 24px; border-color: rgba(255,255,255,.2); }
+.pt.done .pt-chk { box-shadow: 0 0 10px rgba(47,158,99,.5); }
+.pt-swap { width: 46px; border-radius: 14px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.05); }
+.plan-foot { margin-top: 12px; }
+
+/* Übungen als Kacheln */
+.trg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.trt { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 132px; padding: 12px; border-radius: 18px; text-align: left;
+  background: linear-gradient(180deg, var(--surf2), var(--surf)); border: 1px solid rgba(255,255,255,.06); box-shadow: var(--hl); }
+.trt:active { transform: scale(.97); }
+.trt:last-child:nth-child(odd) { grid-column: span 2; min-height: 0; }
+.trt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.trt-top em { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.trt-ic { flex: none; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center; font-family: var(--disp); font-stretch: 85%; font-size: 16px; line-height: 1; color: #fff;
+  background: #5b5f6b; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 6px 14px rgba(0,0,0,.3); white-space: nowrap; }
+.trt-ic.c-red { background: linear-gradient(135deg, #ff5a3c, #d42c23); }
+.trt-ic.c-gold { background: linear-gradient(135deg, #f1c75a, #b8860b); color: #1a1406; }
+.trt-ic.c-green { background: linear-gradient(135deg, #3fcf86, #1f8a52); }
+.trt-ic.c-blue { background: linear-gradient(135deg, #5aa2ec, #2a67b5); }
+.trt-ic.lg { min-width: 54px; height: 54px; border-radius: 16px; font-size: 21px; }
+.trt > b { font-family: var(--disp); font-stretch: 85%; font-size: 19px; line-height: 1.05; text-transform: uppercase; }
+.trt-rec { margin-top: auto; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.trt-rec strong { font-family: var(--disp); font-stretch: 85%; font-size: 22px; line-height: 1; color: var(--gold); }
+.trt-rec small { font-size: 11.5px; color: var(--mut); font-weight: 600; }
+
+/* Start-Fenster */
+.trs-head { display: flex; align-items: center; gap: 12px; }
+.trs-head h2 { margin: 2px 0 0; }
+.trs-head .kicker { margin: 0; }
+.trs-desc { margin: 12px 0 4px; font-size: 14px; line-height: 1.45; color: var(--mut); }
+.trs-opt { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.trs-opt .sg-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 48px; padding: 4px 2px; }
+.trs-opt .sg-seg button b { font-size: 14px; }
+.trs-opt .sg-seg button small { font-size: 10.5px; font-weight: 600; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.trs-how { margin: 14px 0 0; }
+.trs-rec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 16px 0 14px; }
+.trs-rec > div { text-align: center; padding: 10px 4px; border-radius: 14px; background: var(--surf2); }
+.trs-rec b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 24px; line-height: 1; }
+.trs-rec > div:first-child b { color: var(--gold); }
+.trs-rec span { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); }
+.trs-rec p { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 12px; border-radius: 14px; border: 1px dashed rgba(255,255,255,.14); font-size: 13px; font-weight: 600; color: var(--mut); }
+
+/* Während des Trainings */
+.tr-prog { height: 5px; background: rgba(255,255,255,.06); }
+.tr-prog i { background: linear-gradient(90deg, #3fcf86, #2fb36f); box-shadow: 0 0 10px rgba(47,158,99,.6); }
+.tr-stage { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 0 18px; }
+.tr-stage::before { content: ''; position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; transform: translate(-50%, -55%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,61,46,.16), transparent 65%); border: 1px solid rgba(255,255,255,.04); box-shadow: 0 0 0 26px rgba(255,255,255,.015); }
+.tr-big { position: relative; text-shadow: 0 6px 30px rgba(255,61,46,.35); }
+.tr-sub { position: relative; }
+.tr-pb { position: relative; display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--gold); background: rgba(232,181,62,.12); border: 1px solid rgba(232,181,62,.25); }
+.match .pad-x .stat-grid { gap: 6px; background: none; border: 0; }
+.match .pad-x .stat { border-radius: 14px; background: linear-gradient(180deg, var(--surf2), var(--surf)); border: 1px solid rgba(255,255,255,.06); padding: 10px 6px; }
+.match .pad-x .stat b { font-family: var(--disp); font-stretch: 85%; font-size: 24px; }
+.hits { gap: 8px; }
+.hits button { height: 100px; border-radius: 18px; background: linear-gradient(180deg, var(--surf3), var(--surf2)); border: 1px solid rgba(255,255,255,.07); box-shadow: var(--hl); }
+.hits button:not(.h) { color: #ff8a7e; background: linear-gradient(180deg, rgba(255,61,46,.16), var(--surf2)); }
+.hits button.h:last-child { color: #1a1406; background: var(--gold-grad); border-color: transparent; }
+.hits button:active { transform: scale(.96); }
+.race-btns button { border-radius: 18px; }
+.race-btns button:not(.h) { background: linear-gradient(180deg, rgba(255,61,46,.14), var(--surf2)); color: #ff8a7e; }
+.race-btns button.h { background: linear-gradient(135deg, #3fcf86, #1f8a52); box-shadow: 0 10px 24px rgba(47,158,99,.3); }
+
+/* Ergebnis */
+.trd-head { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 4px 0 14px; }
+.trd-head .trt-ic { margin-bottom: 10px; }
+.trd-head .kicker { margin: 0; }
+.trd-head h2 { margin: 2px 0 6px; }
+.trd-val { font-family: var(--disp); font-stretch: 85%; font-size: 64px; line-height: .95; }
+.trd-val small { display: block; margin-top: 4px; font-family: var(--ui); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--mut); }
+.trd-head.best .kicker { color: var(--gold); }
+.trd-head.best .trd-val { background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.trd-prev { margin-top: 10px; padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--mut); background: rgba(255,255,255,.06); }
+
+/* hell */
+html[data-theme="light"] .plan { background: radial-gradient(110% 90% at 100% 0%, rgba(31,128,72,.14), transparent 60%), #fff; border-color: rgba(31,128,72,.25); box-shadow: 0 10px 26px rgba(20,20,30,.08); }
+html[data-theme="light"] .plan-ring { background: conic-gradient(var(--green) var(--p), rgba(0,0,0,.08) 0); }
+html[data-theme="light"] .plan-ring::before { background: #fff; }
+html[data-theme="light"] .plan-streak:not(.on), html[data-theme="light"] .plan-week i { background: rgba(0,0,0,.07); }
+html[data-theme="light"] .pt-main, html[data-theme="light"] .pt-swap { background: var(--surf2); border-color: rgba(0,0,0,.05); }
+html[data-theme="light"] .pt-chk { border-color: rgba(0,0,0,.2); }
+html[data-theme="light"] .trt { background: #fff; border-color: rgba(0,0,0,.07); box-shadow: 0 4px 14px rgba(20,20,30,.06); }
+html[data-theme="light"] .trs-rec p { border-color: rgba(0,0,0,.15); }
+html[data-theme="light"] .tr-stage::before { background: radial-gradient(circle, rgba(212,44,35,.10), transparent 65%); border-color: rgba(0,0,0,.04); box-shadow: none; }
+html[data-theme="light"] .tr-big { text-shadow: none; }
+html[data-theme="light"] .match .pad-x .stat { background: #fff; border-color: rgba(0,0,0,.07); }
+html[data-theme="light"] .hits button { background: #fff; border-color: rgba(0,0,0,.08); }
+html[data-theme="light"] .hits button:not(.h) { color: var(--accent); background: linear-gradient(180deg, rgba(212,44,35,.08), #fff); }
+html[data-theme="light"] .hits button.h:last-child { color: #1a1406; background: var(--gold-grad); }
+html[data-theme="light"] .race-btns button:not(.h) { color: var(--accent); background: linear-gradient(180deg, rgba(212,44,35,.08), #fff); }
+html[data-theme="light"] .trd-prev { background: rgba(0,0,0,.05); }

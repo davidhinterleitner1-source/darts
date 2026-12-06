@@ -21,17 +21,24 @@ const JUNIOR_STEPS = [
 const MULT = ['–', 'S', 'D', 'T'];
 
 /* ---------------- Auswahl ---------------- */
+// Kategorie und Farbe je Übung, Reihenfolge in der Übersicht
+const TR_CAT = { scoring: ['Scoring', 'c-red'], doubles: ['Doppel', 'c-green'], bobs: ['Doppel', 'c-green'], dblrace: ['Doppel', 'c-green'],
+  checkout: ['Checkout', 'c-gold'], c121: ['Checkout', 'c-gold'], catch40: ['Checkout', 'c-gold'], atc: ['Allround', 'c-blue'], junior: ['Allround', 'c-blue'] };
+function trCat(k) { return TR_CAT[k] || ['Übung', 'c-gray']; }
 function trainingMenu() {
   const pid = trainPid ?? APP.main;
   trainPid = pid;
   const sel = APP.profiles.length > 1
-    ? `<div class="card tight"><div class="lbl">Wer trainiert?</div><div class="chips" style="margin:0">${APP.profiles.map(p => `<button class="chip ${p.pid === pid ? 'on' : ''}" onclick="trainPid=${p.pid};go('train')">${esc(p.name)}</button>`).join('')}</div></div>` : '';
-  return sel + (typeof planCardHTML === 'function' ? planCardHTML(pid) : '') + '<div class="sec">Übungen</div>' + Object.entries(TRAININGS).map(([k, t]) => {
-    const r = APP.records[pid]?.[k];
-    return `<div class="tcard" onclick="trainSetup('${k}')"><div class="ticon">${t.icon}</div>
-      <div class="nmc"><b>${t.name}</b><small>${t.desc}</small></div>
-      <div class="val">${r && r.best != null ? fmtRec(k, r.best) : '–'}<small>Rekord</small></div></div>`;
+    ? `<div class="sg-h">Wer trainiert?</div><div class="pchips">${APP.profiles.map(p => `<button class="${p.pid === pid ? 'on' : ''}" onclick="trainPid=${p.pid};go('train')">${avatar(p, 28)}${esc(firstName(p.name))}</button>`).join('')}</div>` : '';
+  const recs = APP.records[pid] || {}, played = Object.values(recs).reduce((n, r) => n + (r.plays || 0), 0);
+  const keys = Object.keys(TR_CAT).filter(k => TRAININGS[k]).concat(Object.keys(TRAININGS).filter(k => !TR_CAT[k]));
+  const tiles = keys.map(k => {
+    const t = TRAININGS[k], r = recs[k], [cat, col] = trCat(k);
+    return `<button class="trt" onclick="trainSetup('${k}')"><div class="trt-top"><span class="trt-ic ${col}">${t.icon}</span><em>${cat}</em></div>
+      <b>${t.name}</b><div class="trt-rec">${r && r.best != null ? `<strong>${fmtRec(k, r.best)}</strong><small>Rekord · ${r.plays}×</small>` : '<small>Noch nicht gespielt</small>'}</div></button>`;
   }).join('');
+  return sel + (typeof planCardHTML === 'function' ? planCardHTML(pid) : '')
+    + `<div class="sec">Übungen<span>${played ? played + '× trainiert' : keys.length + ' Übungen'}</span></div><div class="trg">${tiles}</div>`;
 }
 function fmtRec(game, v) {
   if (game === 'scoring') return f1(v);
@@ -41,25 +48,27 @@ function fmtRec(game, v) {
 function trainSetup(game) {
   const t = TRAININGS[game];
   let opts = '';
-  if (game === 'atc') opts = optSel('Variante', 'o_mode', [['1', 'Singles (beliebiges Segment)'], ['2', 'Nur Doppel'], ['3', 'Nur Triple']]);
-  if (game === 'checkout') opts = optSel('Startziel', 'o_start', [['61', '61'], ['81', '81'], ['121', '121 (Klassiker)']], '121') + optSel('Versuche', 'o_att', [['10', '10'], ['20', '20'], ['30', '30']]);
-  if (game === 'scoring') opts = optSel('Aufnahmen', 'o_vis', [['10', '10 (30 Darts)'], ['20', '20 (60 Darts)'], ['33', '33 (99 Darts)']]);
-  if (game === 'doubles') opts = optSel('Reihenfolge', 'o_ord', [['std', 'Beliebte Doppel zuerst'], ['rnd', 'Zufällig'], ['seq', 'D1 bis D20']]);
+  if (game === 'atc') opts = optSel('Variante', 'o_mode', [['1', 'Singles', 'ganzes Segment'], ['2', 'Doppel'], ['3', 'Triple']]);
+  if (game === 'checkout') opts = optSel('Startziel', 'o_start', [['61', '61'], ['81', '81'], ['121', '121', 'Klassiker']], '121') + optSel('Versuche', 'o_att', [['10', '10'], ['20', '20'], ['30', '30']]);
+  if (game === 'scoring') opts = optSel('Aufnahmen', 'o_vis', [['10', '10', '30 Darts'], ['20', '20', '60 Darts'], ['33', '33', '99 Darts']]);
+  if (game === 'doubles') opts = optSel('Reihenfolge', 'o_ord', [['std', 'Beliebte', 'D20, D16, D8 …'], ['rnd', 'Zufällig'], ['seq', 'D1–D20', 'der Reihe nach']]);
   const how = {
     junior: 'Shanghai-Runden: 3 Darts auf die Zahl, Punkte = Zahl × Multiplikator, Single + Double + Triple in einer Runde = Shanghai (+100). Doppel-Runden: je ein Dart auf drei Doppel, jeder Treffer 50 Punkte.',
     c121: 'Du hast 3 Leben. Gecheckt: Ziel +1. Klappt es in höchstens 6 Darts, wird das neue Ziel dein Sicherungspunkt. Daneben: ein Leben weg, zurück zum Sicherungspunkt.',
     catch40: '40 Ziele, je 2 Aufnahmen. Höchstens 120 Punkte. Überwerfen beendet die Aufnahme.',
     dblrace: `Pro Dart tippen: Treffer oder daneben. Die Uhr läuft ${RACE_SECS / 60} Minuten ab dem Start.`,
   }[game];
-  if (how) opts += `<p class="hint">${how}</p>`;
-  const r = APP.records[trainPid]?.[game];
-  modal(`<div class="ticon lg">${t.icon}</div><h2>${t.name}</h2><p class="mut">${t.desc}</p>
+  if (how) opts += `<div class="sg-tip flat trs-how">${sgIc('info', 'c-gray')}<p>${how}</p></div>`;
+  const r = APP.records[trainPid]?.[game], [cat, col] = trCat(game);
+  modal(`<div class="trs-head"><span class="trt-ic lg ${col}">${t.icon}</span><div><span class="kicker">${cat} · Training</span><h2>${t.name}</h2></div></div>
+    <p class="trs-desc">${t.desc}</p>
     ${opts}
-    ${r ? `<p class="hint">Rekord: <b>${fmtRec(game, r.best)}</b> · ${r.plays}× gespielt</p>` : ''}
-    <button class="btn primary block lg" style="margin-top:14px" onclick="startTraining('${game}')">Start</button>`);
+    <div class="trs-rec">${r && r.best != null ? `<div><b>${fmtRec(game, r.best)}</b><span>Rekord</span></div><div><b>${r.plays}×</b><span>gespielt</span></div><div><b>${r.last != null ? fmtRec(game, r.last) : '–'}</b><span>zuletzt</span></div>` : `<p>${ic('trophy', 16)} Noch kein Rekord – leg los!</p>`}</div>
+    <button class="btn primary block lg" onclick="startTraining('${game}')">${ic('play', 18)} Training starten</button>`);
 }
 function optSel(label, id, opts, def) {
-  return `<label>${label}</label><select id="${id}">${opts.map(([v, t]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const cur = def ?? opts[0][0];
+  return `<div class="trs-opt"><span class="su-l">${label}</span><input type="hidden" id="${id}" value="${cur}"><div class="sg-seg">${opts.map(([v, t, sub]) => `<button type="button" class="${v === cur ? 'on' : ''}" onclick="$('#${id}').value='${v}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this))"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div></div>`;
 }
 function startTraining(game) {
   const val = id => $('#' + id)?.value;
@@ -143,12 +152,12 @@ function renderTraining() {
     : T.game === 'dblrace' ? `<div class="tr-big">${trTarget()}</div><div class="tr-sub tr-clock" id="trclock">${raceClock()}</div>`
     : T.game === 'scoring' ? `<div class="tr-big">${T.visits.length ? T.visits[T.visits.length - 1] : '–'}</div><div class="tr-sub">letzte Aufnahme</div>`
     : `<div class="tr-big">${trTarget()}</div><div class="tr-sub">Ziel</div>`;
-  const pname_ = profile(T.pid)?.name || '';
+  const pname_ = profile(T.pid)?.name || '', rec = APP.records[T.pid]?.[T.game];
   show(`<div class="match">
     <div class="mhead"><button onclick="quitTraining()">${ic('close')}</button><div class="t"><b>${t.name}</b><span>${esc(pname_)}</span></div>
       ${voiceBtn()}<button onclick="trUndo()" ${TRundo.length ? '' : 'disabled'}>${ic('undo')}</button></div>
     <div class="tr-prog"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>
-    <div class="tr-stage">${big}</div>
+    <div class="tr-stage">${big}${rec && rec.best != null ? `<span class="tr-pb">${ic('trophy', 13)} Rekord ${fmtRec(T.game, rec.best)}</span>` : ''}</div>
     <div class="pad-x">${info}</div>
     ${input}
   </div>`);
@@ -387,14 +396,17 @@ function trainDone() {
     lines = [['Ziele', `${T.idx}/21`], ['Darts', T.darts], ['Quote', T.darts ? pct(T.idx, T.darts) : '–']];
     if (T.idx >= 21) lines.push(['Zeit', fmtSecs(T.timeUsed / 1000)]);
   }
+  const prev = APP.records[T.pid]?.[T.game]?.best;
   const isBest = recordTraining(T.pid, T.game, value, lines.map(l => l.join(': ')).join(' · '));
   if (T.pid != null && T.game === 'scoring' && typeof S !== 'undefined' && S && T.pid === APP.main) { /* Scoring-Average nicht in Match-Form einrechnen */ }
   if (isBest) { sfx('win'); confetti(); }
-  modal(`<span class="kicker">Training beendet</span><h2>${t.name}</h2>
-    ${isBest ? '<span class="tag t-major">Neuer Rekord</span>' : ''}
-    <div class="list" style="margin-top:14px">${lines.map(([l, v]) => `<div class="li"><div class="nmc"><b>${l}</b></div><div class="val">${v}</div></div>`).join('')}</div>
+  const [cat, col] = trCat(T.game);
+  modal(`<div class="trd-head ${isBest ? 'best' : ''}"><span class="trt-ic lg ${col}">${t.icon}</span><span class="kicker">${isBest ? 'Neuer Rekord!' : 'Training beendet'}</span><h2>${t.name}</h2>
+      <div class="trd-val">${value != null ? fmtRec(T.game, value) : '–'}<small>${esc(t.unit)}</small></div>
+      ${prev != null ? `<span class="trd-prev">${isBest ? 'Alter Rekord' : 'Dein Rekord'}: ${fmtRec(T.game, prev)}</span>` : ''}</div>
+    <div class="sg-list">${lines.map(([l, v]) => sgStat(l, v)).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="btn" onclick="closeModal();TR=null;go('train')">Fertig</button>
-    <button class="btn primary" onclick="closeModal();trainSetup('${T.game}')">Nochmal</button></div>`);
+    <button class="btn primary" onclick="closeModal();trainSetup('${T.game}')">${ic('undo', 16)} Nochmal</button></div>`);
   $('#modal').dataset.lock = '1';
   setTimeout(() => delete $('#modal').dataset.lock, 50);
 }

@@ -153,8 +153,9 @@ function planCardHTML(pid) {
         <span><b>${esc(planTaskText(t))}</b>${t.need > 1 ? `<small>${t.prog}/${t.need}</small>` : ''}</span></button>
       ${!t.done && !t.prog && p.swaps < 1 ? `<button class="pt-swap" title="Aufgabe tauschen" onclick="planSwap(${pid},${i})">${ic('undo', 14)}</button>` : ''}</div>`).join('');
   return `<div class="plan">
-    <div class="plan-top"><div><span class="kicker">Trainingsplan heute</span><b>${done === 3 ? 'Alles erledigt' : `${done} von 3 erledigt`}</b></div>
-      <div class="plan-streak ${st ? 'on' : ''}"><b>${st}</b><span>${st === 1 ? 'Tag' : 'Tage'} Serie</span></div></div>
+    <div class="plan-top"><i class="plan-ring" style="--p:${done / 3 * 100}%"><b>${done}/3</b></i>
+      <div class="plan-t"><span class="kicker">Trainingsplan heute</span><b>${done === 3 ? 'Alles erledigt' : `Noch ${3 - done} Aufgabe${3 - done > 1 ? 'n' : ''}`}</b><small>${done === 3 ? 'Die Serie wächst – morgen geht es weiter' : st ? 'Erledige alle drei, damit die Serie hält' : 'Alle drei erledigen und eine Serie starten'}</small></div>
+      <div class="plan-streak ${st ? 'on' : ''}"><b>${st}</b><span>${st === 1 ? 'Tag' : 'Tage'}</span></div></div>
     ${planWeek(p)}
     <div class="pt-list">${rows}</div>
     <div class="plan-foot">Rekord-Serie ${p.best || 0} · ${p.total || 0} ${p.total === 1 ? 'Tag' : 'Tage'} erfüllt${p.swaps < 1 && done < 3 ? ' · eine Aufgabe pro Tag tauschbar (↺)' : ''}</div>
