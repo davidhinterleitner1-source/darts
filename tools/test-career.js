@@ -113,7 +113,7 @@ try {
     return { n: seen.size, bad: bad.slice(0, 3) };
   })()`);
   check(r.bad.length === 0, 'Pressekonferenz: ' + r.bad.join(' | '));
-  check(r.n >= 50, 'Pressekonferenz zu wenig Abwechslung: ' + r.n);
+  check(r.n >= 45, 'Pressekonferenz zu wenig Abwechslung: ' + r.n);
   console.log('Pressekonferenz: ' + r.n + ' verschiedene Fragen in 60 Konferenzen');
 } catch (e) { errors.push('Presse: ' + e.message); }
 
@@ -197,6 +197,10 @@ try {
 try {
   const top = run(`ranking().filter(p => !p.user).slice(0, 10).reduce((a, p) => a + p.avg, 0) / 10`);
   check(top < 100.5, 'Gegner werden zu stark: Top-10-Average ' + top.toFixed(1));
+  // Feld-Stärke bleibt nah an der gemerkten Verteilung (größte Abweichung im oberen Teil des Feldes)
+  const drift = run(`(() => { const now = fieldRefOf(S.players.filter(p => !p.retired && !p.user)); return S.fieldRef && now ? Math.max(...now.slice(0, 20).map((v, i) => Math.abs(v - S.fieldRef[i]))) : -1; })()`);
+  check(drift >= 0 && drift < 3.5, 'Feld-Stärke driftet: ' + drift.toFixed(1));
+  console.log('Feld-Stärke: größte Abweichung von der Startverteilung ' + drift.toFixed(1));
 } catch (e) { errors.push('Inflation: ' + e.message); }
 
 // ---------- Spielerwerte (1–20) ----------

@@ -1100,6 +1100,25 @@ function goalsSeasonEnd(summary) {
 
 /* ---------------- Saisonende ---------------- */
 function seasonOver() { return S.evIdx >= S.calendar.length; }
+/* ---------------- Feld-Stärke über die Jahre stabil halten ----------------
+   Ohne Bremse steigen die Averages von Saison zu Saison (Talente wachsen schneller nach,
+   als Altstars nachlassen) – nach 20 Jahren wäre Platz 100 so stark wie heute Platz 40.
+   Darum wird die Verteilung beim ersten Saisonende gemerkt (31 Stützpunkte von Platz 1
+   bis zum letzten) und danach jedes Jahr zur Hälfte wieder angenähert. Wer sich verbessert,
+   steigt weiter in der Rangfolge – nur das Gesamtniveau des Feldes bleibt gleich. */
+function fieldRefOf(L) {
+  const a = L.map(p => p.avg).sort((x, y) => y - x);
+  return a.length < 50 ? null : Array.from({ length: 31 }, (_, i) => +a[Math.round(i / 30 * (a.length - 1))].toFixed(1));
+}
+function fieldNormalize(L) {
+  const ref = S.fieldRef;
+  if (!Array.isArray(ref) || ref.length !== 31 || L.length < 50) return;
+  const sorted = L.slice().sort((a, b) => b.avg - a.avg), n = sorted.length;
+  sorted.forEach((p, i) => {
+    const q = i / (n - 1) * 30, k = Math.min(29, Math.floor(q)), want = ref[k] + (ref[k + 1] - ref[k]) * (q - k);
+    p.avg = +clamp(p.avg + (want - p.avg) * 0.5, 50, 106).toFixed(1);
+  });
+}
 function endSeason(silent = false) {
   if (typeof recSeasonEnd === 'function') recSeasonEnd(silent);
   const u = U();
@@ -1146,10 +1165,13 @@ function endSeason(silent = false) {
   if (!silent && typeof talentSeasonEnd === 'function') talentSeasonEnd(summary);
   if (typeof histSeasonEnd === 'function') histSeasonEnd();
   for (const p of S.players) { p.prize = [0, p.prize[0]]; p.ct = 0; p.pc = 0; p.et = 0; p.dt = 0; p.ws = 0; p.sw = 0; p.sl = 0; p.sAvg = 0; p.sAvgN = 0; p.s180 = 0; p.hiCo = 0; p.nine = 0; p.hiAvg = 0; }
+  if (!S.fieldRef) S.fieldRef = fieldRefOf(activePlayers().filter(p => !p.user));
+  const devd = [];
   for (const p of activePlayers()) {
     const atB = !p.user && typeof playerAttrs === 'function' ? playerAttrs(p) : null;
     p.age++;
     if (p.user) continue;
+    devd.push([p, atB]);
     let d;
     if (p.age < 23) d = R.normal(1.6 + (p.talent || 0), 1.4);
     else if (p.age < 28) d = R.normal(0.7 + (p.talent || 0) * 0.5, 1.2);
@@ -1159,7 +1181,6 @@ function endSeason(silent = false) {
     // Weltklasse wird nicht endlos besser: Zuwachs flacht oberhalb von Ø 88 ab, ab Ø 103 ist Schluss
     if (d > 0 && p.avg > 88) d *= clamp((103 - p.avg) / 15, 0, 1);
     p.avg = +clamp(p.avg + d, 50, 106).toFixed(1);
-    if (typeof attrsDevelop === 'function') attrsDevelop(p, atB);
     const retireChance = p.age >= 38 ? (p.age - 37) * 0.06 * (p.avg >= 88 ? 0.3 : 1) : (!p.card && p.age > 30 && p.avg < 70 ? 0.12 : 0);
     if (R.chance(retireChance)) {
       p.retired = true; p.card = false; p.fat = 0;
@@ -1168,6 +1189,8 @@ function endSeason(silent = false) {
       if (!silent && p.titles > 2) addNews(`${p.name} beendet mit ${p.age} Jahren seine Karriere (${p.titles} Titel).`, 'info');
     }
   }
+  fieldNormalize(devd.map(x => x[0]).filter(p => !p.retired));
+  if (typeof attrsDevelop === 'function') for (const [p, atB] of devd) attrsDevelop(p, atB);
   while (activePlayers().length < 300) makeAI('young');
   S.season++;
   S.calendar = genCalendar();
