@@ -15,7 +15,7 @@ const CHANGELOG = [
     'Über die App unter Profil: Version, Datenschutz, Lizenzen und Fehlerprotokoll',
     'Hinweis, sobald eine neue Version bereitsteht – ein Tipp lädt sie',
     'Fehlerschutz: Fehler werden mitgeschrieben, bei Startproblemen hilft ein Rettungsmodus mit Sicherungsdatei',
-    'Startbild beim Öffnen statt weißem Blitz (nach erneutem „Zum Home-Bildschirm“)',
+    'Startbild beim Öffnen statt weißem Blitz – bei neu zum Home-Bildschirm hinzugefügter App. Vorher eine Sicherungsdatei erstellen: Beim Löschen der App löscht das iPhone ihre Daten.',
     '„Alle Daten löschen“, falls du ganz neu anfangen willst',
     'Bessere Bedienung mit VoiceOver, Einführung auf den neuesten Stand gebracht',
   ] },
