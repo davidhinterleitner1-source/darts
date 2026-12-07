@@ -16,8 +16,8 @@ Lade den Ordner bei einem kostenlosen HTTPS-Hoster hoch (z. B. GitHub Pages oder
 Danach läuft das Spiel komplett offline.
 ⚠️ Den Ordner `rosters/private-*` **nicht** öffentlich hochladen (steht deshalb in `.gitignore`).
 
-**Variante C – App Store (für später):**
-Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS-App verpacken. Dafür brauchst du einen Mac mit Xcode und einen Apple-Developer-Account (99 $/Jahr).
+**Variante C – echte iPhone-App / App Store:**
+Mit [Capacitor](https://capacitorjs.com) wird derselbe Code zur iOS-App. Im Projekt ist alles vorbereitet (`npm run ios`). Was du dafür brauchst (Mac mit Xcode, für den Store das Apple Developer Program) und wie es Schritt für Schritt geht, steht in [APP-STORE.md](APP-STORE.md).
 
 ## Echte Spieler & Fotos
 - `rosters/private-echte-spieler.js` enthält eine **private** Kaderdatei mit echten Spielernamen. Laden kannst du sie beim Erstellen der Karriere („Spieler-Datenbank“) oder unter *Mehr → Echte Spieler laden*.
@@ -58,6 +58,7 @@ Mit [Capacitor](https://capacitorjs.com) lässt sich derselbe Code als echte iOS
 - **Spiel-Bildschirm neu**: Leg-Punkte in der Spielstand-Leiste, Eingabe als Konsole unten mit „Dein Wurf“-Anzeige, Bot-Wurf mit „Am Oche“, Einlauf mit Spielerkarten und VS-Plakette, Spielende als TV-Statistik-Duell mit Balken (X01 und Cricket), Cricket- und Party-Karten im gleichen Look. Cricket und Party (Shanghai & Co.) passen jetzt auch auf kleine Handys ohne Scrollen; auf dem Einlauf sind die Knöpfe im hellen Modus wieder lesbar.
 - **Fehlerjagd**: fertige Spiele zeigen nach dem Wiederaufnehmen wieder ihr Ergebnis (X01, Cricket, Party), Cricket-Ergebnis schließt nicht mehr aus Versehen, Trainings zählen nur einmal und nehmen nach dem Ende keine Eingaben mehr an, Rückgängig nach Spielende gesperrt, Neun-Darter und bestes Leg nur bei 501, „First to 1 Leg/Set“ statt „1 Legs“, unlesbare Daten werden beim Start gesichert statt verworfen, Offline-Modus lädt nicht mehr ewig bei schlechtem Netz, lange Turniernamen passen ganz in die Kopfzeile
 - **Langzeit-Test über 25 Saisons**: Die Gegner werden über die Jahre nicht mehr immer stärker – die Verteilung des Feldes wird beim ersten Saisonende gemerkt und danach stabil gehalten (vorher stieg der Average von Platz 100 in 25 Jahren von 81 auf 89). Spielstand nach 25 Saisons rund 1,1 MB, Speichern im Match unter 25 ms, keine kaputten Werte; der Selbsttest prüft jetzt auch die Feld-Stärke
+- **Fertig für den Alltag (Version 4.0)**: *Profil → Über die App* mit Version, Neuigkeiten, Datenschutz, Lizenzen und Fehlerprotokoll; Hinweis, sobald ein Update bereitsteht; Fehlerschutz mit Rettungsmodus und Sicherungsdatei; Startbild statt weißem Blitz; „Alle Daten löschen“; bessere Bedienung mit VoiceOver; [Datenschutzerklärung](datenschutz.html); alles vorbereitet für die iPhone-App (siehe [APP-STORE.md](APP-STORE.md))
 - **Dartboard-Anzeige**: Bot-Pfeile landen einzeln auf dem Board, nach deiner Aufnahme zeigt es kurz, wo deine Darts stecken (bei Score-Eingabe geschätzt, z. B. 60 → 20 · 20 · 20) – abschaltbar im Profil
 - **Großanzeige** für die Distanz vom Oche und **Bildschirm bleibt an** während des Matches
 - **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
@@ -156,8 +157,12 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/board.js` – Dartboard-Anzeige: zeigt, wo die Pfeile stecken (bei Score-Eingabe geschätzt)
 - `js/storage.js` – Spielstände klein halten, Speicheranzeige, Notfall-Speichern
 - `js/backup.js` – Automatische Sicherungen, Sicherungsdatei, verschlüsselter Online-Abgleich
+- `js/about.js` – Über die App: Version & Neuigkeiten, Fehlerprotokoll, Update-Hinweis, Rettungsmodus, Alle Daten löschen, VoiceOver-Beschriftungen
 - `sw.js` + `manifest.webmanifest` – Offline & App-Installation
-- `tools/make-icons.js` – erzeugt die App-Icons
+- `tools/make-icons.js` – erzeugt App-Icons, App-Store-Icon und Startbilder (`--links` gibt die Zeilen für index.html aus)
+- `tools/build-www.js` – sammelt die öffentlichen Dateien für die iPhone-App in `www/` (`npm run build`)
+- `tools/ios-setup.js` – richtet das Xcode-Projekt ein: Icon, Startbild, Version, Berechtigungen (`npm run ios:setup`)
+- `datenschutz.html` – Datenschutzerklärung (auch für den App Store)
 - `tools/test-career.js` – Selbsttest ohne Browser: spielt Saisons durch und prüft Marke, Extras und Speicher (`node tools/test-career.js 3`)
 
 

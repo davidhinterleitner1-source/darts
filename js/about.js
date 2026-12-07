@@ -1,0 +1,254 @@
+/* ============================================================
+   DARTS – Über die App
+   Version & Neuigkeiten · Fehlerprotokoll · Update-Hinweis ·
+   Rettungsmodus · Alle Daten löschen · Installationshinweis ·
+   Beschriftungen für VoiceOver
+   ============================================================ */
+
+// Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
+// der Selbsttest (tools/test-career.js) prüft das.
+const APP_VERSION = '4.0';
+const APP_BUILD = 58;
+
+const CHANGELOG = [
+  { v: '4.0', t: 'Fertig für den Alltag', items: [
+    'Über die App unter Profil: Version, Datenschutz, Lizenzen und Fehlerprotokoll',
+    'Hinweis, sobald eine neue Version bereitsteht – ein Tipp lädt sie',
+    'Fehlerschutz: Fehler werden mitgeschrieben, bei Startproblemen hilft ein Rettungsmodus mit Sicherungsdatei',
+    'Startbild beim Öffnen statt weißem Blitz (nach erneutem „Zum Home-Bildschirm“)',
+    '„Alle Daten löschen“, falls du ganz neu anfangen willst',
+    'Bessere Bedienung mit VoiceOver, Einführung auf den neuesten Stand gebracht',
+  ] },
+  { t: 'Langzeit-Test über 25 Saisons', items: [
+    'Die Gegner werden über die Jahre nicht mehr immer stärker – das Feld bleibt so stark wie zum Karrierestart',
+  ] },
+  { t: 'Fehlerjagd', items: [
+    'Fertige Spiele zeigen nach dem Wiederöffnen ihr Ergebnis',
+    'Trainings zählen nur einmal, Rückgängig nach Spielende gesperrt',
+    'Neun-Darter und bestes Leg nur bei 501',
+    'Schnellerer Start bei schlechtem Netz',
+  ] },
+  { t: 'Spiel-Bildschirm neu', items: ['Leg-Punkte in der Spielstand-Leiste, Eingabe als Konsole, „Am Oche“ bei Bot-Würfen, Spielende als TV-Statistik-Duell'] },
+  { t: 'Training neu', items: ['Übungen als Kacheln mit Rekord, Tagesplan mit Fortschrittsring, Ergebnis-Karte mit Rekord-Jubel'] },
+  { t: 'Match-Setup neu', items: ['Spielart als Kacheln, „VS“-Kopf, Spieler als Karten, feste Start-Leiste'] },
+  { t: 'Menü & Einstellungen neu', items: ['Einstellungen in Gruppen mit Symbolen, Farbschema mit Vorschau'] },
+  { t: 'Kalender & Tabellen neu', items: ['Nächstes Turnier oben, Filter und Monate, sechs klare Tabellen-Reiter'] },
+];
+
+const isNative = () => !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+// Zusatzmodule der iPhone-App (Capacitor-Plugins) – im Browser immer null
+const nativePlugin = name => (isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
+// Uhrzeit und Akku oben in heller Schrift auf dunklem Grund und umgekehrt
+function nativeStatusBar(light) {
+  const sb = nativePlugin('StatusBar');
+  if (sb) Promise.resolve(sb.setStyle({ style: light ? 'LIGHT' : 'DARK' })).catch(() => { });
+}
+if (isNative()) nativeStatusBar(document.documentElement.dataset.theme === 'light');
+// Datenschutzerklärung als eigene Seite – der App Store verlangt sie als Webadresse und in der App.
+// In der iPhone-App liegt sie nicht im Paket, dort öffnet Safari die Webfassung.
+const PRIVACY_WEB = 'https://davidhinterleitner1-source.github.io/darts/datenschutz.html';
+const privacyURL = () => isNative() || location.protocol === 'file:' ? PRIVACY_WEB : 'datenschutz.html';
+const abEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------------- Fehlerprotokoll ---------------- */
+// index.html fängt Fehler schon vor dem Laden der Skripte ab (window.ERRQ) und reicht sie hierher weiter
+const ERR_KEY = 'dc_errlog';
+function errLogRead() { try { return JSON.parse(localStorage.getItem(ERR_KEY) || '[]') || []; } catch (e) { return []; } }
+function onAppError(x) {
+  if (!x || !x.m) return;
+  // Rauschen ausfiltern: Ton darf erst nach dem ersten Antippen starten, abgebrochene Ladevorgänge, Netzwerk weg
+  if (/NotAllowedError|AbortError|ResizeObserver|play\(\)|operation was aborted|Load failed|NetworkError|Failed to fetch|cancelled|canceled/i.test(x.m)) return;
+  const L = errLogRead();
+  const where = (typeof NAV !== 'undefined' ? NAV : '') + (typeof NAV !== 'undefined' && NAV === 'career' && typeof TAB !== 'undefined' ? '/' + TAB : '')
+    + (typeof AM !== 'undefined' && AM ? ' (Match)' : '');
+  // derselbe Fehler kurz hintereinander zählt nur einmal
+  if (L[0] && L[0].m === String(x.m).slice(0, 300) && Date.now() - L[0].t < 5000) { L[0].n = (L[0].n || 1) + 1; }
+  else L.unshift({ t: x.t || Date.now(), m: String(x.m).slice(0, 300), s: String(x.s || '').slice(0, 120), w: where, v: APP_VERSION + '/' + APP_BUILD });
+  if (L.length > 30) L.length = 30;
+  try { localStorage.setItem(ERR_KEY, JSON.stringify(L)); } catch (e) { }
+  // echte Abstürze einmal pro Minute melden – ohne Panik, der Spielstand ist gespeichert
+  if (x.kind === 'error' && typeof toast === 'function' && Date.now() - (onAppError.last || 0) > 60000) {
+    onAppError.last = Date.now();
+    toast('Da ist etwas schiefgelaufen – dein Spielstand ist sicher.<small>Details: Profil → Über die App</small>', 'err');
+  }
+}
+(window.ERRQ || []).splice(0).forEach(onAppError);
+function errLogText() {
+  return errLogRead().map(e => `${new Date(e.t).toISOString().replace('T', ' ').slice(0, 19)} · v${e.v} · ${e.w || '–'}${e.n ? ' · ' + e.n + '×' : ''}\n${e.m}${e.s ? '\n  @ ' + e.s : ''}`).join('\n\n');
+}
+function showErrLog() {
+  const L = errLogRead();
+  modal(`<span class="kicker">Fehlerprotokoll</span><h2>${L.length ? L.length + (L.length === 1 ? ' Eintrag' : ' Einträge') : 'Alles in Ordnung'}</h2>
+    <p class="mut small">${L.length ? 'Fehler, die beim Spielen aufgetreten sind. Wenn dir etwas komisch vorkommt: kopieren und mitschicken.' : 'Bisher ist kein Fehler aufgetreten.'}</p>
+    ${L.length ? `<div class="errlog">${L.map(e => `<div class="er"><b>${abEsc(e.m)}</b><small>${abEsc(typeof fmtDT === 'function' ? fmtDT(e.t) : new Date(e.t).toLocaleString())} · ${abEsc(e.w || '–')}${e.n ? ' · ' + e.n + '×' : ''} · v${abEsc(e.v)}${e.s ? '<br>' + abEsc(e.s) : ''}</small></div>`).join('')}</div>` : ''}
+    <div class="row">${L.length ? `<button class="btn" onclick="errLogClear()">Leeren</button><button class="btn primary" onclick="errLogCopy()">Kopieren</button>` : `<button class="btn primary" onclick="closeModal()">Schließen</button>`}</div>`);
+}
+function errLogClear() { try { localStorage.removeItem(ERR_KEY); } catch (e) { } closeModal(); toast('Fehlerprotokoll geleert'); }
+async function errLogCopy() {
+  const txt = `Darts Career ${APP_VERSION} (${APP_BUILD}) · ${navigator.userAgent}\n\n${errLogText()}`;
+  try { await navigator.clipboard.writeText(txt); toast('Fehlerprotokoll kopiert'); }
+  catch (e) { try { await navigator.share({ title: 'Darts – Fehlerprotokoll', text: txt }); } catch (_) { toast('Kopieren nicht möglich'); } }
+}
+
+/* ---------------- Neuigkeiten ---------------- */
+function showWhatsNew() {
+  const [cur, ...old] = CHANGELOG;
+  modal(`<div class="wn"><span class="kicker">Neu in Version ${cur.v}</span><h2>${cur.t}</h2>
+    <ul class="wn-list">${cur.items.map(x => `<li>${ic('check', 15)}<span>${x}</span></li>`).join('')}</ul>
+    <div class="sec">Frühere Updates</div>
+    <div class="wn-old">${old.map(c => `<div><b>${c.t}</b><span>${c.items.join(' · ')}</span></div>`).join('')}</div>
+    <button class="btn primary block" onclick="closeModal()">Weiter</button></div>`);
+}
+// nach einem Update einmal zeigen – nicht beim allerersten Start und nicht mitten im Spiel
+function whatsNewCheck() {
+  if (typeof APP === 'undefined' || !APP || !APP.settings) return;
+  const st = APP.settings;
+  if (st.seenVersion === APP_VERSION) return;
+  if (!APP.profiles.length) { st.seenVersion = APP_VERSION; return saveApp(); }
+  const busy = (typeof AM !== 'undefined' && AM) || (typeof CG !== 'undefined' && CG) || (typeof PG !== 'undefined' && PG) || (typeof TR !== 'undefined' && TR);
+  if (busy) return; // beim nächsten Start
+  st.seenVersion = APP_VERSION; saveApp();
+  setTimeout(() => { if ($('#modal').classList.contains('hidden')) showWhatsNew(); }, 900);
+}
+
+/* ---------------- Über die App ---------------- */
+function showAbout() {
+  const n = errLogRead().length;
+  modal(`<div class="about">
+    <div class="ab-hero">${typeof boardSVG === 'function' ? boardSVG(58) : ''}<div><span class="kicker">Über die App</span><h2>Darts Career</h2><small>Version ${APP_VERSION} · Build ${APP_BUILD}${isNative() ? ' · App' : ''}</small></div></div>
+    <p class="ab-lead">Zählen, Ansagen, Training und eine komplette Profikarriere – für dein echtes Board. Ohne Werbung, ohne Konto, ohne Tracking.</p>
+    ${sgGroup('', [
+      sgLink('star', 'c-gold', 'Was ist neu', `Version ${APP_VERSION}: ${CHANGELOG[0].t}`, 'showWhatsNew()'),
+      sgLink('info', 'c-blue', 'Einführung ansehen', 'Die wichtigsten Funktionen in einer Minute', 'showTutorial()'),
+      sgLink('clock', n ? 'c-red' : 'c-gray', 'Fehlerprotokoll', n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} – zum Weitergeben` : 'Keine Fehler aufgetreten', 'showErrLog()'),
+    ])}
+    <div class="ab-sec"><h3>Datenschutz</h3><ul>
+      <li><b>Alles bleibt auf deinem Gerät.</b> Profile, Statistiken, Karrieren, Fotos, Walk-on-Songs und eigene Ansagen liegen nur im Speicher dieser App.</li>
+      <li><b>Kein Konto, keine Werbung, kein Tracking.</b> Es werden keine Daten an den Entwickler oder an Dritte übertragen.</li>
+      <li><b>Internet</b> braucht die App nur, um Updates und die Caller-Ansagen zu laden.</li>
+      <li><b>Spracheingabe:</b> Tippst du aufs Mikrofon, nutzt die App die Spracherkennung deines Geräts bzw. Browsers. Je nach Gerät verarbeitet der Hersteller (z. B. Apple) die Aufnahme dafür. Die App speichert keine Aufnahmen.</li>
+      <li><b>Online-Abgleich (freiwillig):</b> Deine Daten werden mit deinem Passwort verschlüsselt und in einem geheimen Gist deines eigenen GitHub-Kontos abgelegt. Ohne das Passwort kann sie niemand lesen.</li>
+      <li><b>Löschen:</b> „Alle Daten löschen“ unten entfernt alles auf diesem Gerät. Den Abgleich beendest du unter Daten &amp; Sicherung, das Gist löschst du in deinem GitHub-Konto.</li>
+    </ul><a class="ab-more" href="${privacyURL()}" target="_blank" rel="noopener">Ganze Datenschutzerklärung lesen <i class="ab-arr">${ic('back', 14)}</i></a></div>
+    <div class="ab-sec"><h3>Hinweise &amp; Lizenzen</h3><ul>
+      <li>Alle mitgelieferten Spieler-, Turnier-, Sponsoren- und Firmennamen sind frei erfunden. Ähnlichkeiten mit echten Personen, Veranstaltungen oder Marken sind nicht beabsichtigt.</li>
+      <li>Die App steht in keiner Verbindung zu Darts-Verbänden oder Turnierveranstaltern.</li>
+      <li>Caller-Stimme „Harry“: Ansagen erzeugt mit ElevenLabs. Schrift und Flaggen stammen vom System deines Geräts.</li>
+    </ul></div>
+    ${sgGroup('', [sgLink('trash', 'c-red', 'Alle Daten löschen', 'Neu anfangen – alles auf diesem Gerät entfernen', 'askWipeAll()')])}
+    <button class="btn block" onclick="closeModal()">Schließen</button></div>`);
+}
+
+/* ---------------- Alle Daten löschen ---------------- */
+function askWipeAll() {
+  modal(`<span class="kicker">Neu anfangen</span><h2>Alle Daten löschen?</h2>
+    <p>Profile, Statistiken, Trainingsrekorde, alle Karrieren, Fotos, Walk-on-Songs, eigene Ansagen und die automatischen Sicherungen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+    <p class="mut small">Tipp: Erstelle vorher eine Sicherungsdatei – damit holst du alles zurück.</p>
+    <div class="stack-btns"><button class="btn block" onclick="shareBackup()">${ic('ul', 16)} Sicherungsdatei erstellen</button>
+    <button class="btn danger block" onclick="wipeTap(this)">Alles löschen</button>
+    <button class="btn ghost block" onclick="closeModal()">Abbrechen</button></div>`);
+}
+function wipeTap(b) {
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Wirklich? Nochmal tippen zum Löschen'; return; }
+  wipeAll();
+}
+let WIPING = false;
+async function wipeAll() {
+  WIPING = true;
+  try { if (typeof MEDIA !== 'undefined' && MEDIA.db) MEDIA.db.close(); } catch (e) { }
+  try { if (typeof BDB !== 'undefined' && BDB.db) BDB.db.close(); } catch (e) { }
+  const del = name => new Promise(res => { try { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch (e) { res(); } setTimeout(res, 1500); });
+  await Promise.all(['dartsBackup', 'dartsMedia'].map(del));
+  // nur die eigenen Schlüssel – andere Seiten unter derselben Adresse bleiben unberührt
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(darts|dc_)/.test(k)) keys.push(k); }
+  keys.forEach(k => localStorage.removeItem(k));
+  location.reload();
+}
+
+/* ---------------- Rettungsmodus (wenn der Start scheitert) ---------------- */
+function rescueScreen(err) {
+  const app = document.getElementById('app'); if (!app) return;
+  const m = document.getElementById('modal'); if (m) { m.classList.add('hidden'); m.innerHTML = ''; }
+  app.innerHTML = `<div class="page rescue">
+    <div class="brand">${typeof boardSVG === 'function' ? boardSVG(60) : ''}<div><h1>Darts</h1><span>Rettungsmodus</span></div></div>
+    <div class="card"><h2>Die App konnte nicht richtig starten</h2>
+      <p class="mut">Deine Daten sind noch da. Sichere sie zuerst als Datei – danach kannst du in Ruhe neu laden.</p>
+      <p class="tiny mut">${abEsc(err && err.message || err)}</p></div>
+    <button class="btn primary block lg" onclick="rescueExport()">Daten als Datei sichern</button>
+    <button class="btn block" onclick="location.reload()">Neu laden</button>
+    <button class="btn ghost block" onclick="showErrLog()">Fehlerprotokoll</button></div>`;
+}
+// Rohsicherung aller App-Schlüssel – funktioniert auch, wenn die Daten nicht mehr lesbar sind.
+// Laden über Profil → Daten → Sicherungsdatei laden.
+function rescueExport() {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(darts|dc_)/.test(k)) data[k] = localStorage.getItem(k); }
+  const name = 'darts-rettung-' + new Date().toISOString().slice(0, 10) + '.json';
+  const blob = new Blob([JSON.stringify({ _type: 'darts-raw', at: Date.now(), data })], { type: 'application/json' });
+  let file = null; try { file = new File([blob], name, { type: 'application/json' }); } catch (e) { }
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: 'Darts-Rettungsdatei' }).catch(() => { });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function applyRawBackup(d) {
+  if (!d || d._type !== 'darts-raw' || !d.data) throw new Error('Keine Rettungsdatei');
+  for (const [k, v] of Object.entries(d.data)) if (/^(darts|dc_)/.test(k) && typeof v === 'string') localStorage.setItem(k, v);
+}
+
+/* ---------------- Updates ---------------- */
+function swInit() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:' || isNative()) return;
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; } // erste Installation: nichts zu melden
+    // Die Seite lädt online ohnehin die neuesten Dateien – nur melden, wenn die laufende Fassung wirklich älter ist
+    caches.keys().then(ks => {
+      const newest = Math.max(0, ...ks.map(k => +((/^dc-v(\d+)$/.exec(k) || [])[1] || 0)));
+      if (newest > APP_BUILD) updateReady();
+    }).catch(() => { });
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    // Home-Bildschirm-Apps laufen oft tagelang im Hintergrund weiter: beim Zurückkommen nach Updates schauen
+    let lastCheck = Date.now();
+    const check = () => { if (document.visibilityState === 'visible' && Date.now() - lastCheck > 10 * 60000) { lastCheck = Date.now(); reg.update().catch(() => { }); } };
+    document.addEventListener('visibilitychange', check);
+    setInterval(check, 30 * 60000);
+  }).catch(() => { });
+}
+function updateReady() {
+  if (document.getElementById('updbar')) return;
+  const b = document.createElement('div'); b.id = 'updbar'; b.className = 'updbar'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span class="ub-ic">${ic('dl', 17)}</span><span class="ub-t"><b>Neue Version bereit</b><small>Dein Spielstand bleibt erhalten</small></span>
+    <button class="ub-go" onclick="location.reload()">Laden</button><button class="ub-x" aria-label="Später" onclick="this.parentNode.remove()">${ic('close', 15)}</button>`;
+  document.body.appendChild(b);
+}
+
+/* ---------------- Installationshinweis (Safari auf dem iPhone) ---------------- */
+function installHintHTML() {
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (!ios || standalone || isNative() || !APP || APP.settings.installHintOff) return '';
+  return `<div class="remind inst"><div><span class="kicker">Als App installieren</span><b>Teilen ${ic('ul', 15)} → „Zum Home-Bildschirm“</b>
+    <small>Dann startet Darts im Vollbild, läuft auch offline und deine Daten sind besser geschützt.</small></div>
+    <div class="row"><button class="btn sm" onclick="APP.settings.installHintOff=true;saveApp();renderPlay()">Ausblenden</button></div></div>`;
+}
+
+/* ---------------- VoiceOver: Knöpfe nur mit Symbol bekommen einen Namen ---------------- */
+const IC_LABEL = { menu: 'Menü', close: 'Schließen', back: 'Zurück', plus: 'Hinzufügen', minus: 'Weniger', mic: 'Spracheingabe', expand: 'Großanzeige',
+  undo: 'Rückgängig', edit: 'Bearbeiten', trash: 'Löschen', mail: 'Posteingang', feed: 'Social Media', info: 'Info', play: 'Abspielen', sound: 'Ton',
+  check: 'Bestätigen', star: 'Favorit', save: 'Speichern', photo: 'Foto', cal: 'Kalender', list: 'Liste', chart: 'Statistik', user: 'Profil', target: 'Ziel',
+  trophy: 'Trophäen', bot: 'Bot', users: 'Spieler', grid: 'Ansicht', train: 'Training', up: 'Nach oben', down: 'Nach unten', card: 'Karte', exit: 'Beenden',
+  sun: 'Bildschirm wach halten', tv: 'TV', cloud: 'Online-Abgleich', clock: 'Verlauf', dl: 'Laden', ul: 'Teilen', sliders: 'Einstellungen', shrink: 'Verkleinern',
+  chev: 'Weiter', more: 'Mehr', home: 'Übersicht', lock: 'Gesperrt', plane: 'Reise' };
+let IC_BY_PATH = null;
+function a11yLabels(root) {
+  if (!root || typeof ICONS === 'undefined') return;
+  if (!IC_BY_PATH) { IC_BY_PATH = {}; for (const [k, d] of Object.entries(ICONS)) IC_BY_PATH[d] = k; }
+  root.querySelectorAll('button:not([aria-label])').forEach(b => {
+    if (b.textContent.trim()) return;
+    if (b.title) return b.setAttribute('aria-label', b.title);
+    const p = b.querySelector('svg.ic path'), k = p && IC_BY_PATH[p.getAttribute('d')];
+    if (k && IC_LABEL[k]) b.setAttribute('aria-label', IC_LABEL[k]);
+  });
+}

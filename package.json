@@ -1,0 +1,11 @@
+{
+  "name": "darts-career",
+  "private": true,
+  "description": "Darts Career – Zähler, Training, Statistik und Profikarriere fürs echte Dartboard",
+  "scripts": {
+    "test": "node tools/test-career.js",
+    "build": "node tools/build-www.js",
+    "ios:setup": "node tools/ios-setup.js",
+    "ios": "node tools/build-www.js && npx cap sync ios && node tools/ios-setup.js && npx cap open ios"
+  }
+}

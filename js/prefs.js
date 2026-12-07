@@ -15,7 +15,8 @@ function applyLook() {
   root.dataset.theme = light ? 'light' : 'dark';
   root.style.setProperty('--zoom', (FONT_SIZES[st.fontSize] || FONT_SIZES.normal)[1]);
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = light ? '#f4f2ee' : '#0e0f11';
+  if (m) m.content = light ? '#f4f2ee' : '#07080c';
+  if (typeof nativeStatusBar === 'function') nativeStatusBar(light);
 }
 if (window.matchMedia) {
   const mq = matchMedia('(prefers-color-scheme: light)');
@@ -229,8 +230,8 @@ function prefsSoundHTML() {
 const TUTORIAL = [
   { ic: 'target', t: 'Willkommen', x: 'Du wirfst am echten Board – die App zählt, ruft die Scores aus und führt deine Statistik. Gegner sind Bots in jeder Stärke oder Freunde am selben Handy.' },
   { ic: 'play', t: 'Spielen', x: 'Im X01 tippst du nach jeder Aufnahme den Score ein – oder jeden Dart einzeln für Trefferbild und Doppelquote. Tippe aufs Mikrofon und sag den Score einfach an.' },
-  { ic: 'train', t: 'Training & Tagesplan', x: 'Fünf Trainingsspiele vom Around the Clock bis zur Checkout-Leiter. Jeden Tag gibt es drei Aufgaben – erfülle sie und baue deine Serie aus.' },
-  { ic: 'trophy', t: 'Karriere', x: 'Von der Q-School bis zum WM-Titel: Jedes Match spielst du selbst. Dein echtes Training hebt deine Karriere-Form, Pausen halten dich fit, Sponsoren und Medien begleiten dich.' },
+  { ic: 'train', t: 'Training & Tagesplan', x: `${Object.keys(TRAININGS).length} Trainingsspiele vom Around the Clock bis zum Doppel-Rundlauf – jedes mit Rekord und Verlauf. Jeden Tag gibt es drei Aufgaben – erfülle sie und baue deine Serie aus.` },
+  { ic: 'trophy', t: 'Karriere', x: 'Von der Q-School bis zum WM-Titel: Jedes Match spielst du selbst. Dein echtes Training hebt deine Karriere-Form, Sponsoren, Fans und Medien begleiten dich.' },
   { ic: 'chart', t: 'Statistik', x: 'Trefferbild auf der Scheibe, Fortschritt Woche für Woche und eine Analyse, die dir sagt, woran du arbeiten solltest.' },
   { ic: 'user', t: 'Dein Stil', x: 'Unter Profil stellst du Hell oder Dunkel, die Schriftgröße, den Caller (auch mit eigenen Ansagen), Sounds und Vibration ein. Deine Daten werden automatisch gesichert.' },
 ];

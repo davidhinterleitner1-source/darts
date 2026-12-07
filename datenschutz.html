@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080c">
+<title>Datenschutz – Darts Career</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root { color-scheme: dark light; --bg: #07080c; --surf: #12141a; --line: #23262e; --txt: #eceae4; --mut: #9a9ea8; --acc: #e3342b; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f4f2ee; --surf: #fff; --line: #dcd7ce; --txt: #1a1b1e; --mut: #5f6168; --acc: #d42c23; } }
+  html, body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 28px) 20px 48px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  header img { width: 56px; height: 56px; border-radius: 14px; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 0; }
+  header span { color: var(--mut); font-size: 14px; }
+  h2 { font-size: 19px; margin: 30px 0 8px; }
+  p, li { color: var(--mut); }
+  b { color: var(--txt); }
+  ul { padding-left: 20px; }
+  .card { background: var(--surf); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-top: 18px; }
+  .en { margin-top: 40px; padding-top: 10px; border-top: 1px solid var(--line); }
+  a { color: var(--acc); }
+  small { color: var(--mut); }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="icons/icon-192.png" alt=""><div><h1>Datenschutz</h1><span>Darts Career – Stand: Dezember 2026</span></div></header>
+
+  <div class="card"><b>Kurz gesagt:</b> Darts Career erhebt keine personenbezogenen Daten. Es gibt kein Konto, keine Werbung, kein Tracking und keine Analyse-Dienste. Alles, was du in der App einträgst, bleibt auf deinem Gerät.</div>
+
+  <h2>Welche Daten die App speichert</h2>
+  <p>Profile (Name, Spitzname, Nation, optional ein Foto), Spielstatistiken, Trainingsrekorde, Karriere-Spielstände, Walk-on-Songs und selbst aufgenommene Ansagen. Diese Daten liegen ausschließlich im Speicher der App auf deinem Gerät. Sie werden nicht an den Entwickler oder an Dritte übertragen.</p>
+
+  <h2>Internetverbindungen</h2>
+  <ul>
+    <li><b>Updates und Ansagen:</b> Die App lädt ihre eigenen Programmdateien und die Caller-Ansagen von ihrem Webserver (GitHub Pages). Dabei verarbeitet der Server-Betreiber technisch notwendige Verbindungsdaten wie die IP-Adresse.</li>
+    <li><b>Online-Abgleich (freiwillig):</b> Richtest du den Abgleich ein, werden deine Daten auf deinem Gerät mit deinem Passwort verschlüsselt (AES-GCM) und in einem geheimen Gist deines eigenen GitHub-Kontos gespeichert. Ohne dein Passwort kann niemand sie lesen. Dafür gelten die Datenschutzbestimmungen von GitHub.</li>
+  </ul>
+
+  <h2>Spracheingabe und Mikrofon</h2>
+  <p>Tippst du aufs Mikrofon, nutzt die App die Spracherkennung deines Geräts bzw. Browsers, um Scores zu erkennen. Je nach Gerät verarbeitet der Hersteller (z. B. Apple) die Sprachaufnahme dafür. Die App selbst speichert keine Sprachaufnahmen. Eigene Ansagen nimmst du nur auf, wenn du das ausdrücklich startest – sie bleiben auf deinem Gerät.</p>
+
+  <h2>Fotos</h2>
+  <p>Ein Profilfoto wählst du selbst aus. Es wird verkleinert und nur auf deinem Gerät gespeichert.</p>
+
+  <h2>Löschen</h2>
+  <p>Unter <b>Profil → Über die App → Alle Daten löschen</b> entfernst du alle Daten der App von deinem Gerät. Wird die App gelöscht, verschwinden ihre Daten ebenfalls. Den Online-Abgleich beendest du unter Profil → Daten &amp; Sicherung; das zugehörige Gist löschst du in deinem GitHub-Konto.</p>
+
+  <h2>Kinder</h2>
+  <p>Die App richtet sich nicht gezielt an Kinder und erhebt von niemandem personenbezogene Daten.</p>
+
+  <h2>Änderungen</h2>
+  <p>Ändert sich etwas an diesen Angaben, wird diese Seite aktualisiert.</p>
+
+  <section class="en">
+    <h2>Privacy in English</h2>
+    <p>Darts Career does not collect personal data. There is no account, no advertising, no tracking and no analytics. Profiles, statistics, careers, photos and recordings are stored only on your device and are never sent to the developer or to third parties. The app loads its own program files and caller audio from its web server. The optional sync encrypts your data on your device with your password and stores it in a secret Gist in your own GitHub account. Voice input uses your device's speech recognition, which may be processed by the device maker (e.g. Apple). You can delete all data in the app under Profil → Über die App → Alle Daten löschen.</p>
+  </section>
+
+  <p style="margin-top:36px"><a href="./">← Zur App</a></p>
+</main>
+</body>
+</html>

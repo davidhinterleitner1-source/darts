@@ -274,6 +274,20 @@ try {
   check(u.total > 0 && u.parts.slots['1'] > 0, 'Speicheranzeige erkennt den Spielstand nicht');
 } catch (e) { errors.push('Notfall-Speichern: ' + e.stack.slice(0, 400)); }
 
+// ---------- Version & Offline-Liste: Build-Nummer passt zum Cache, jede Datei aus index.html ist offline verfügbar ----------
+try {
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), about = fs.readFileSync(path.join(ROOT, 'js', 'about.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const ver = (sw.match(/const VERSION = 'dc-v(\d+)'/) || [])[1], build = (about.match(/const APP_BUILD = (\d+)/) || [])[1];
+  check(ver && ver === build, `Version passt nicht: sw.js dc-v${ver}, about.js APP_BUILD ${build}`);
+  const need = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !f.startsWith('rosters/'))
+    .concat([...html.matchAll(/<link rel="(?:stylesheet|manifest|apple-touch-icon|icon)"[^>]*href="([^"]+)"/g)].map(m => m[1]));
+  const miss = need.filter(f => !sw.includes(`'./${f}'`));
+  check(!miss.length, 'Fehlen in der Offline-Liste (sw.js): ' + miss.join(', '));
+  const imgs = [...html.matchAll(/href="(icons\/[^"]+)"/g)].map(m => m[1]).filter(f => !fs.existsSync(path.join(ROOT, f)));
+  check(!imgs.length, 'Bilder aus index.html fehlen: ' + imgs.join(', '));
+  console.log(`Version: Build ${build}, ${need.length} Dateien offline verfügbar`);
+} catch (e) { errors.push('Version: ' + e.message); }
+
 const all = errors.concat(fails);
 console.log(all.length ? '\nFEHLER:\n- ' + all.join('\n- ') : '\nAlles in Ordnung.');
 process.exit(all.length ? 1 : 0);

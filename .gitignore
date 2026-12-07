@@ -7,3 +7,7 @@ Fuers-Handy/
 
 # Probe-Ansagen beim Erzeugen des Studio-Callers
 audio/calls/*/_probe/
+
+# App-Store-Fassung (Capacitor): Abhängigkeiten und gebaute Dateien
+node_modules/
+www/

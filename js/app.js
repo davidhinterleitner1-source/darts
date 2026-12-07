@@ -199,6 +199,8 @@ function stopWalkon(now) {
 let WAKE = null, WANT_AWAKE = false;
 async function setAwake(on) {
   WANT_AWAKE = !!on && setting('wake');
+  const ka = typeof nativePlugin === 'function' ? nativePlugin('KeepAwake') : null;
+  if (ka) return Promise.resolve(WANT_AWAKE ? ka.keepAwake() : ka.allowSleep()).catch(() => { });
   try {
     if (WANT_AWAKE && !WAKE && 'wakeLock' in navigator) {
       WAKE = await navigator.wakeLock.request('screen');

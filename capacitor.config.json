@@ -1,0 +1,11 @@
+{
+  "appId": "app.dartscareer.ios",
+  "appName": "Darts Career",
+  "webDir": "www",
+  "backgroundColor": "#07080c",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#07080c",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

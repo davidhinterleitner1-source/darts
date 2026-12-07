@@ -38,15 +38,22 @@ function renderOnboarding() {
     <div class="brand">${boardSVG(76)}<div><h1>Darts</h1><span>Für das echte Board</span></div></div>
     <p class="lead">Lege dein Spielerprofil an. Statistiken, Trainingsrekorde und Karrieren werden diesem Profil zugeordnet.</p>
     <div class="card">
-      <div class="photo-pick" onclick="$('#o_photo').click()"><div id="o_av">${avatar({ name: '?' }, 80)}</div><span>Foto wählen</span></div>
+      <div class="photo-pick" onclick="$('#o_photo').click()"><div id="o_av">${obPlaceholder()}</div><span>Foto wählen</span></div>
       <input id="o_photo" type="file" accept="image/*" class="hidden" onchange="readPhoto(this.files[0],d=>{obPhoto=d;$('#o_av').innerHTML='<img class=&quot;av&quot; src=&quot;'+d+'&quot; style=&quot;width:80px;height:80px&quot;>'})">
-      <label>Name</label><input id="o_name" maxlength="24" placeholder="Dein Name" oninput="if(!obPhoto)$('#o_av').innerHTML=avatar({name:this.value||'?'},80)">
+      <label>Name</label><input id="o_name" maxlength="24" placeholder="Dein Name" autocomplete="name" oninput="if(!obPhoto)$('#o_av').innerHTML=this.value.trim()?avatar({name:this.value},80):obPlaceholder()">
       <div class="row2"><div><label>Nation</label><select id="o_country">${opts}</select></div>
       <div><label>Spitzname</label><input id="o_nick" maxlength="24" placeholder="optional"></div></div>
     </div>
     <button class="btn primary block lg" onclick="finishOnboarding()">Weiter</button>
+    <div class="ob-feats">
+      <div><span class="obf-ic">${ic('mic', 18)}</span><span><b>Zählt und ruft aus</b><small>Score eintippen oder ansagen – der Caller ruft wie im TV</small></span></div>
+      <div><span class="obf-ic">${ic('trophy', 18)}</span><span><b>Deine Profikarriere</b><small>Vom Kneipenboard über die Q-School bis zum WM-Titel</small></span></div>
+      <div><span class="obf-ic">${ic('chart', 18)}</span><span><b>Training und Statistik</b><small>Rekorde, Trefferbild und Fortschritt Woche für Woche</small></span></div>
+    </div>
+    <p class="ob-privacy">${ic('lock', 13)} Deine Daten bleiben auf diesem Gerät – kein Konto, keine Werbung.</p>
   </div>`);
 }
+function obPlaceholder() { return `<span class="av av-ph" style="width:80px;height:80px">${ic('photo', 30)}</span>`; }
 function finishOnboarding() {
   const name = $('#o_name').value.trim();
   if (!name) return toast('Bitte gib deinen Namen ein');
@@ -80,6 +87,7 @@ function renderPlay() {
   else h += `<button class="career-cont career-new" onclick="renderCareerMenu()">
       <div class="cc-rank">${ic('trophy', 34)}</div>
       <div class="cc-text"><span class="kicker">Karriere-Modus</span><b>Werde Weltmeister</b><small>Q-School, Tour Card, Majors, WM – deine Laufbahn mit Rangliste, Sponsoren, Rivalen und Presse.</small></div>${ic('play', 22)}</button>`;
+  if (typeof installHintHTML === 'function') h += installHintHTML();
   if (typeof backupReminderHTML === 'function') h += backupReminderHTML();
   const avg = profileAvg(APP.main);
   h += `<button class="feature" onclick="quickBot()">
@@ -365,7 +373,11 @@ function renderProfilePage() {
   else if (PROF_TAB === 'look') body = typeof prefsLookHTML === 'function' ? prefsLookHTML() : '';
   else if (PROF_TAB === 'sound') body = typeof prefsSoundHTML === 'function' ? prefsSoundHTML() : '';
   else body = typeof dataSectionHTML === 'function' ? dataSectionHTML() : '';
-  h += `<div class="set-body">${body}</div><p class="center tiny mut" style="margin-top:18px">Darts · Version 3.1</p>`;
+  h += `<div class="set-body">${body}</div>`;
+  if (typeof showAbout === 'function') h += `<div class="sec">App</div>` + sgGroup('', [
+    sgLink('info', 'c-gray', 'Über die App', 'Datenschutz, Lizenzen, Fehlerprotokoll', 'showAbout()', 'v' + APP_VERSION),
+    sgLink('star', 'c-gold', 'Was ist neu', CHANGELOG[0].t, 'showWhatsNew()')]);
+  h += `<p class="center tiny mut" style="margin-top:18px">Darts Career${typeof APP_VERSION !== 'undefined' ? ' · Version ' + APP_VERSION : ''}</p>`;
   shell(pageTop('Profil', 'Spieler und Einstellungen'), h);
   if (PROF_TAB === 'data' && typeof fillDataSection === 'function') fillDataSection();
 }

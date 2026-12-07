@@ -25,6 +25,7 @@ function show(html) {
   }
   if (typeof setAwake === 'function') setAwake(isMatch);
   fitTitles(app);
+  if (typeof a11yLabels === 'function') a11yLabels(app);
 }
 // lange Titel oben (z. B. lange Turniernamen) lieber etwas kleiner schreiben als mit „…“ abschneiden
 function fitTitles(root) {
@@ -34,7 +35,7 @@ function fitTitles(root) {
     while (b.scrollWidth > b.clientWidth && s > 14) { s -= 1; b.style.fontSize = s + 'px'; }
   });
 }
-function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); }
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); if (typeof a11yLabels === 'function') a11yLabels(m); }
 function closeModal() { const m = $('#modal'); m.classList.add('hidden'); m.innerHTML = ''; delete m.dataset.lock; }
 $('#modal')?.addEventListener('click', e => { if (e.target.id === 'modal' && !$('#modal').dataset.lock) closeModal(); });
 function toast(msg, cls = '') {

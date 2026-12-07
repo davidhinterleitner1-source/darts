@@ -170,6 +170,7 @@ async function pruneSnaps() {
   for (const s of all) if (!keep.has(s.id)) await BDB.del(s.id);
 }
 function backupMaybe(force) {
+  if (typeof WIPING !== 'undefined' && WIPING) return; // „Alle Daten löschen“ läuft
   const last = SYNCM.lastBackupAt || 0, now = Date.now();
   const dirty = (SYNCM.changedAt || 0) > last;
   if (force || (dirty && now - last > 30 * 60000) || now - last > 24 * 3600000) return snapshotNow(force || 'Automatisch');
@@ -215,7 +216,14 @@ function importBackupFile(file) {
   if (!file) return;
   file.text().then(async t => {
     let d;
-    try { d = JSON.parse(t); if (!d || d._type !== 'darts-app') throw new Error(); } catch (e) { return toast('Ungültige Datei'); }
+    try { d = JSON.parse(t); if (!d || (d._type !== 'darts-app' && d._type !== 'darts-raw')) throw new Error(); } catch (e) { return toast('Ungültige Datei'); }
+    // Rettungsdatei aus dem Rettungsmodus: Rohdaten zurückschreiben und neu starten
+    if (d._type === 'darts-raw') {
+      if (typeof applyRawBackup !== 'function' || !confirm(`Rettungsdatei${d.at ? ' vom ' + fmtDT(d.at) : ''} laden? Die aktuellen Daten werden ersetzt.`)) return;
+      await snapshotNow('Vor Import');
+      try { applyRawBackup(d); location.reload(); } catch (e) { toast('Rettungsdatei konnte nicht geladen werden'); }
+      return;
+    }
     if (!confirm(`Alle aktuellen Daten durch diese Sicherung ersetzen?\n\n${sumText(backupSummary(d))}${d.at ? '\nStand: ' + fmtDT(d.at) : ''}\n\nDer jetzige Stand wird vorher automatisch gesichert.`)) return;
     await snapshotNow('Vor Import');
     try { applyBackup(d); toast('Sicherung geladen'); go('play'); } catch (e) { toast('Sicherung konnte nicht geladen werden'); }
