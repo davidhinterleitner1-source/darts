@@ -1242,20 +1242,56 @@ function importSave(file) {
   });
 }
 function exportRoster() { downloadJSON(rosterExport(), 'darts-kader.json'); }
-function confirmRoster(list, history, reserve) {
-  if (!confirm(`${list.length} Spieler übernehmen? Namen, Nationen und Stärken der Top ${list.length} werden ersetzt.`)) return;
-  const n = applyRoster(list, history);
-  if (reserve) S.reserve = reserve.slice();
-  S.realNames = true;
+// Kaderdatei übernehmen. Sind schon Spieler aus der Datei in der Karriere (neuere Fassung derselben
+// Datei), wird nur ergänzt (mergeRoster) – sonst wie beim Karrierestart alle Namen nach der Rangliste.
+let ROSTER_IN = null;
+const rosterKey = n => typeof faceKey === 'function' ? faceKey(n) : String(n || '').toLowerCase();
+function confirmRoster(r) {
+  ROSTER_IN = r;
+  const names = new Set(S.players.map(p => rosterKey(p.name)));
+  const have = r.list.filter(x => x && x.name && names.has(rosterKey(x.name))).length;
+  if (have < 10) {
+    if (!confirm(`${r.list.length} Spieler übernehmen? Namen, Nationen und Stärken der Top ${r.list.length} werden ersetzt.`)) return;
+    return rosterReplace();
+  }
+  const gen = activePlayers().filter(p => !p.user && isGenName(p.name)).length;
+  const queued = new Set((S.reserve || []).map(x => rosterKey(x && x.name)));
+  const add = Math.min(r.list.length - have, gen), res = (r.reserve || []).filter(x => x && x.name && !names.has(rosterKey(x.name)) && !queued.has(rosterKey(x.name))).length;
+  modal(`<span class="kicker">Kader aktualisieren</span><h2>${add ? `${add} Spieler ergänzen?` : res ? 'Nachwuchs übernehmen?' : 'Schon alle dabei'}</h2>
+    <p>${have} Spieler aus dieser Datei sind schon in deiner Karriere.${add ? ` ${add} weitere übernehmen die Plätze von Spielern, die das Spiel erfunden hat – mit deren bisherigen Ergebnissen.` : ''}${res ? ` Dazu kommen ${res} Talente nach und nach als Nachwuchs auf die Tour.` : ''}</p>
+    <p class="mut small">Deine Karriere, Rangliste, Titel und Statistiken bleiben. Echte und von dir umbenannte Spieler werden nicht angetastet.</p>
+    <div class="stack-btns">${add || res ? `<button class="btn primary block" onclick="rosterMerge()">${ic('users', 16)} ${add ? `${add} Spieler ergänzen` : 'Nachwuchs übernehmen'}</button>` : ''}
+    <button class="btn block" onclick="rosterReplaceTap(this)">Alle Namen neu vergeben</button>
+    <button class="btn ghost block" onclick="closeModal()">Abbrechen</button></div>`);
+}
+function rosterNames(r) { if (r.events) S.eventNames = r.events; if (r.sponsors) S.sponsorNames = r.sponsors; S.realNames = true; }
+function rosterMerge() {
+  const r = ROSTER_IN; ROSTER_IN = null; closeModal(); if (!r) return;
+  const m = mergeRoster(r.list, r.reserve);
+  rosterNames(r); save();
+  const keys = new Set(r.list.map(x => rosterKey(x && x.name)));
+  const noFace = typeof faceUrl === 'function' ? activePlayers().filter(p => !p.user && keys.has(rosterKey(p.name)) && !faceUrl(p.name)).length : 0;
+  toast(m.added ? `${m.added} Spieler ergänzt${noFace > 5 ? `<small>${noFace} noch ohne Foto – Foto-Datei unter „Fotos &amp; Logos“ laden</small>` : ''}` : 'Nachwuchs übernommen');
+  renderHub();
+}
+function rosterReplaceTap(b) {
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Wirklich? Namen und Titellisten werden neu vergeben'; return; }
+  closeModal(); rosterReplace();
+}
+function rosterReplace() {
+  const r = ROSTER_IN; ROSTER_IN = null; if (!r) return;
+  rosterNames(r);
+  const n = applyRoster(r.list, r.history);
+  if (r.reserve) S.reserve = r.reserve.slice();
   save(); toast(`${n} Spieler übernommen`); renderHub();
 }
 function importPrivateRoster() {
   if (!window.PRIVATE_ROSTER) return toast('Private Kaderdatei nicht gefunden');
-  const r = parseRosterFull(window.PRIVATE_ROSTER); if (r.events) S.eventNames = r.events; confirmRoster(r.list, r.history, r.reserve);
+  confirmRoster(parseRosterFull(window.PRIVATE_ROSTER));
 }
 function importRosterFile(f) {
   if (!f) return;
-  f.text().then(t => { try { const r = parseRosterFull(JSON.parse(t)); if (r.events) S.eventNames = r.events; if (r.sponsors) S.sponsorNames = r.sponsors; confirmRoster(r.list, r.history, r.reserve); } catch (e) { toast('Ungültige Kaderdatei'); } });
+  f.text().then(t => { let r; try { r = parseRosterFull(JSON.parse(t)); } catch (e) { return toast('Ungültige Kaderdatei'); } confirmRoster(r); });
 }
 
 /* ================= Turnier-Bildschirm ================= */

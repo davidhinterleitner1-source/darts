@@ -18,6 +18,11 @@ function faceUrl(name) { return FACES[faceKey(name)] || null; }
 async function loadFaces() {
   try {
     FACE_LIST = (await MEDIA.get('faces:list')) || [];
+    // Fotos, die ein abgebrochener Import schon gespeichert, aber noch nicht in die Liste geschrieben hat
+    try {
+      const lost = ((await MEDIA.keys('face:')) || []).map(k => String(k).slice(5)).filter(k => k && !FACE_LIST.includes(k));
+      if (lost.length) { FACE_LIST = FACE_LIST.concat(lost); await MEDIA.put('faces:list', FACE_LIST); }
+    } catch (e) { }
     await Promise.all(FACE_LIST.map(async k => { if (FACES[k]) return; const b = await MEDIA.get('face:' + k); if (b) FACES[k] = URL.createObjectURL(b); }));
   } catch (e) { FACE_LIST = []; }
   try {
@@ -101,26 +106,45 @@ async function importFaces(files) {
     } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) items.push([f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), f]);
   }
   if (!items.length) { if (logos) facesDialog(`${logos} Turnier-Logos gespeichert.`); else toast('Keine Fotos gefunden'); return; }
-  const known = new Map(); // nur Namen, die es in der App gibt, zählen als Treffer
+  const known = new Map(); // nur Namen, die es in der App gibt (oder als Nachwuchs noch kommen), zählen als Treffer
   const addNames = L => (L || []).forEach(p => p && p.name && known.set(faceKey(p.name), p.name));
-  if (typeof S !== 'undefined' && S && S.players) addNames(S.players);
+  if (typeof S !== 'undefined' && S && S.players) { addNames(S.players); addNames(S.reserve); }
   let done = 0, ok = 0; const miss = [];
   const prog = t => { const el = $('#facesprog'); if (el) el.textContent = t; };
-  for (const [n, src] of items) {
-    try {
-      const url = typeof src === 'string' ? src : URL.createObjectURL(src);
-      const b = await faceShrink(url); if (typeof src !== 'string') URL.revokeObjectURL(url);
-      await faceStore(n, b); ok++;
-      if (known.size && !known.has(faceKey(n))) miss.push(n);
-    } catch (e) { miss.push(n); }
-    done++; if (done % 5 === 0 || done === items.length) prog(`Fotos werden gespeichert … ${done}/${items.length}`);
-  }
-  await MEDIA.put('faces:list', FACE_LIST);
-  facesDialog(`${ok} Fotos${logos ? ` und ${logos} Turnier-Logos` : ''} gespeichert.${miss.length && known.size ? ` ${miss.length} davon passen (noch) zu keinem Spieler in diesem Spielstand: ${miss.slice(0, 8).map(esc).join(', ')}${miss.length > 8 ? ' …' : ''}` : ''}`);
-  if (typeof S !== 'undefined' && S && typeof AM !== 'undefined' && !AM) { /* Ansicht hinter dem Dialog auffrischen */ }
+  const wake = await faceWake(true);
+  try {
+    for (const [n, src] of items) {
+      try {
+        const url = typeof src === 'string' ? src : URL.createObjectURL(src);
+        const b = await faceShrink(url); if (typeof src !== 'string') URL.revokeObjectURL(url);
+        await faceStore(n, b); ok++;
+        if (known.size && !known.has(faceKey(n))) miss.push(n);
+      } catch (e) { miss.push(n); }
+      done++;
+      // Liste zwischendurch sichern: Bricht der Import ab (Sperre, App gewechselt), bleibt das Geschaffte
+      if (done % 25 === 0) await MEDIA.put('faces:list', FACE_LIST);
+      if (done % 5 === 0 || done === items.length) prog(`Fotos werden gespeichert … ${done}/${items.length} – App bitte geöffnet lassen`);
+    }
+    await MEDIA.put('faces:list', FACE_LIST);
+  } finally { await faceWake(false, wake); }
+  const many = miss.length >= 20 && known.size;
+  facesDialog(`${ok} Fotos${logos ? ` und ${logos} Turnier-Logos` : ''} gespeichert.${miss.length && known.size ? ` ${miss.length} davon passen (noch) zu keinem Spieler in diesem Spielstand: ${miss.slice(0, 8).map(esc).join(', ')}${miss.length > 8 ? ' …' : ''}` : ''}${many ? '<br><br>Diese Spieler fehlen in deiner Karriere. Lade die passende Kaderdatei unter <b>Kader &amp; Fotos → Kaderdatei importieren</b> und tippe auf <b>Spieler ergänzen</b> – dann sind sie dabei, mit Foto.' : ''}`);
+}
+// Während eines großen Imports den Bildschirm anlassen – sonst sperrt das iPhone und der Import stockt
+async function faceWake(on, lock) {
+  try {
+    const ka = typeof nativePlugin === 'function' ? nativePlugin('KeepAwake') : null;
+    if (ka) { await (on ? ka.keepAwake() : ka.allowSleep()); return null; }
+    if (on) return 'wakeLock' in navigator ? await navigator.wakeLock.request('screen') : null;
+    if (lock) await lock.release();
+  } catch (e) { }
+  return null;
 }
 async function clearFaces() {
-  for (const k of FACE_LIST) { try { await MEDIA.del('face:' + k); } catch (e) { } if (FACES[k]) URL.revokeObjectURL(FACES[k]); delete FACES[k]; }
+  // auch Fotos eines abgebrochenen Imports, die noch in keiner Liste stehen
+  const all = new Set(FACE_LIST);
+  try { ((await MEDIA.keys('face:')) || []).forEach(k => all.add(String(k).slice(5))); } catch (e) { }
+  for (const k of all) { try { await MEDIA.del('face:' + k); } catch (e) { } if (FACES[k]) URL.revokeObjectURL(FACES[k]); delete FACES[k]; }
   FACE_LIST = []; await MEDIA.put('faces:list', []);
   for (const k of LOGO_LIST) { try { await MEDIA.del('logo:' + k); } catch (e) { } if (LOGOS[k]) URL.revokeObjectURL(LOGOS[k]); delete LOGOS[k]; }
   LOGO_LIST = []; await MEDIA.put('logos:list', []);
@@ -128,11 +152,12 @@ async function clearFaces() {
 }
 function facesDialog(msg) {
   const inGame = typeof S !== 'undefined' && S && S.players;
-  const withFace = inGame ? S.players.filter(p => !p.user && faceUrl(p.name)) : [];
+  const act = inGame ? activePlayers().filter(p => !p.user) : [];
+  const withFace = act.filter(p => faceUrl(p.name));
   modal(`<h2>Spielerfotos & Logos</h2>
     <p class="hint">Fotos werden nach dem Namen zugeordnet und bleiben nur auf diesem Gerät. Wähle eine Bilder-Datei (.json, auch mit Turnier-Logos) oder Bilder, die wie der Spieler heißen – z. B. „Max Muster.jpg“.</p>
     ${msg ? `<p class="faces-msg">${msg}</p>` : ''}
-    <div class="faces-stat"><b>${FACE_LIST.length}</b><span>Fotos gespeichert${inGame ? ` · ${withFace.length} Spieler in diesem Spielstand mit Foto` : ''}${LOGO_LIST.length ? ` · ${LOGO_LIST.length} Turnier-Logos` : ''}</span></div>
+    <div class="faces-stat"><b>${FACE_LIST.length}</b><span>Fotos gespeichert${inGame ? ` · ${withFace.length} von ${act.length} Spielern in diesem Spielstand mit Foto` : ''}${LOGO_LIST.length ? ` · ${LOGO_LIST.length} Turnier-Logos` : ''}</span></div>
     ${withFace.length ? `<div class="faces-row">${withFace.slice(0, 12).map(p => avatar(p, 40)).join('')}</div>` : ''}
     <p class="hint" id="facesprog"></p>
     <button class="btn primary block" onclick="$('#faceimp').click()">${ic('plus', 16)} Fotos importieren</button>

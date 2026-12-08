@@ -154,6 +154,8 @@ const MEDIA = {
   put(k, v) { return this.tx('readwrite', s => s.put(v, k)); },
   get(k) { return this.tx('readonly', s => s.get(k)); },
   del(k) { return this.tx('readwrite', s => s.delete(k)); },
+  // alle Schlüssel mit diesem Anfang (z. B. 'face:') – null, wenn der Browser das nicht kann
+  keys(prefix) { return this.tx('readonly', s => s.getAllKeys ? s.getAllKeys(IDBKeyRange.bound(prefix, prefix + '\uffff')) : null); },
 };
 const AUDIO_URLS = {};
 async function loadWalkon(key) {

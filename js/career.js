@@ -1453,6 +1453,42 @@ function applyRoster(list, history) {
   S.recs = null; S.recsMe = {}; // Rekordbuch passend zum neuen Kader neu anlegen
   return n;
 }
+// Vom Spiel erfundener Name? (Vor- und Nachname aus den Namenslisten eines Landes, evtl. mit „-12“)
+function isGenName(name) {
+  const n = String(name || '').replace(/-\d+$/, '');
+  for (const C of Object.values(COUNTRIES)) {
+    if (!C || !C.first || !C.last) continue;
+    for (const f of C.first) if (n.startsWith(f + ' ') && C.last.includes(n.slice(f.length + 1))) return true;
+  }
+  return false;
+}
+// Neue Kaderdatei in eine laufende Karriere übernehmen, ohne jemanden umzubenennen, der schon echt ist:
+// Spieler aus der Datei, die es schon gibt, bleiben, wie sie sind. Die fehlenden übernehmen der Reihe
+// nach (Stärkste zuerst) die Plätze der vom Spiel erfundenen Spieler – samt deren Karriere-Ergebnissen.
+// Selbst umbenannte Spieler und Rivalen mit Vorgeschichte bleiben unangetastet.
+function mergeRoster(list, reserve) {
+  const key = n => String(n || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const have = new Set(S.players.map(p => key(p.name)));
+  const missing = (list || []).filter(r => r && r.name && !have.has(key(r.name)));
+  const rival = p => { const r = S.rivals && S.rivals[p.id]; return !!(r && (r.ann || r.heat >= 25)); };
+  const slots = activePlayers().filter(p => !p.user && !rival(p) && isGenName(p.name)).sort((a, b) => oom(b) - oom(a) || b.avg - a.avg);
+  const yr = seasonYear(); let added = 0;
+  missing.forEach((r, i) => {
+    const p = slots[i]; if (!p) return;
+    p.name = String(r.name).slice(0, 40);
+    p.nick = r.nick ? String(r.nick).slice(0, 40) : '';
+    if (r.country) p.country = String(r.country).toUpperCase();
+    if (r.born) { p.born = +r.born; p.age = yr - p.born; } else if (r.age) { p.age = clamp(+r.age, 15, 70); delete p.born; }
+    if (r.werte && typeof setAttrs === 'function') setAttrs(p, r.werte);
+    p.talent = p.age < 24 ? Math.max(p.talent || 0, 1) : 0;
+    delete PHOTOS[ck(p.id)];
+    if (S.recs) for (const rec of Object.values(S.recs)) if (rec && rec.id === p.id) rec.n = p.name;
+    have.add(key(p.name)); added++;
+  });
+  if (reserve) S.reserve = reserve.filter(r => r && r.name && !have.has(key(r.name)));
+  if (added) savePhotos();
+  return { added, missing: missing.length, slots: slots.length };
+}
 function rosterExport() {
   return {
     _hinweis: 'Kaderdatei für Darts Career. Reihenfolge = Rangliste. Felder: name, nick, country (Ländercode), avg (Pro-Average), age.',

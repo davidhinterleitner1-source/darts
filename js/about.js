@@ -7,10 +7,15 @@
 
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
-const APP_VERSION = '4.0';
-const APP_BUILD = 58;
+const APP_VERSION = '4.1';
+const APP_BUILD = 59;
 
 const CHANGELOG = [
+  { v: '4.1', t: 'Kader ergänzen', items: [
+    'Neuere Kaderdatei in eine laufende Karriere laden: „Spieler ergänzen“ ersetzt nur die vom Spiel erfundenen Spieler – deine Karriere, Titel und Statistiken bleiben',
+    'Fotos & Logos zeigt, wie viele Spieler deiner Karriere ein Foto haben, und sagt, was fehlt',
+    'Foto-Import robuster: Der Bildschirm bleibt dabei an, und ein Abbruch verliert keine Fotos mehr',
+  ] },
   { v: '4.0', t: 'Fertig für den Alltag', items: [
     'Über die App unter Profil: Version, Datenschutz, Lizenzen und Fehlerprotokoll',
     'Hinweis, sobald eine neue Version bereitsteht – ein Tipp lädt sie',

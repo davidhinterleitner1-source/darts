@@ -274,6 +274,32 @@ try {
   check(u.total > 0 && u.parts.slots['1'] > 0, 'Speicheranzeige erkennt den Spielstand nicht');
 } catch (e) { errors.push('Notfall-Speichern: ' + e.stack.slice(0, 400)); }
 
+// ---------- Kader ergänzen: laufende Karriere mit älterer Kaderdatei bekommt die fehlenden Spieler ----------
+try {
+  quota = Infinity;
+  const r = run(`(() => {
+    const letters = i => { let s = ''; do { s = String.fromCharCode(97 + i % 26) + s; i = Math.floor(i / 26); } while (i); return s; };
+    const mk = (i, avg) => ({ name: 'Qx ' + letters(i + 26), nick: '', country: 'ENG', avg, born: 1990 + i % 15, werte: { doppel: 10, mentalitaet: 10, konstanz: 10 } });
+    const full = Array.from({ length: 230 }, (_, i) => mk(i, 99 - i * 0.1)), reserve = Array.from({ length: 30 }, (_, i) => mk(400 + i, 70));
+    newCareer({ name: 'Merge Test', nick: '', country: 'GER', home: 'Berlin', walkon: '', estAvg: 60, diff: 'standard', startCard: true, birth: '2000-05-17', arm: 'R', age: 26, mode: 'card',
+      roster: { list: full.slice(0, 80), history: null, reserve: [] } }, 2);
+    const before = new Map(S.players.filter(p => !p.user).map(p => [p.id, p.name]));
+    S.players.find(p => p.name === full[0].name).titleList.push({ s: 0, y: 2026, n: 'Testtitel' });
+    const genBefore = activePlayers().filter(p => !p.user && isGenName(p.name)).length;
+    const m = mergeRoster(full, reserve), names = S.players.map(p => p.name);
+    return { added: m.added, missing: m.missing, genBefore, dup: names.length - new Set(names).size, reserve: S.reserve.length,
+      real80: full.slice(0, 80).every(r => { const p = S.players.find(q => q.name === r.name); return p && before.get(p.id) === r.name; }),
+      kept: S.players.find(p => p.name === full[0].name).titleList.some(t => t.n === 'Testtitel'),
+      present: full.filter(r => names.includes(r.name)).length, isGenReal: isGenName(full[5].name),
+      other: S.players.filter(p => !p.user && !isGenName(p.name) && !full.some(r => r.name === p.name)).length };
+  })()`);
+  check(r.added === 150 && r.missing === 150, `Kader ergänzen: ${r.added} von ${r.missing} ergänzt (erwartet 150)`);
+  check(r.real80 && r.kept, 'Kader ergänzen: vorhandene echte Spieler oder ihre Titel wurden verändert');
+  check(r.present === 230 && r.dup === 0, `Kader ergänzen: ${r.present}/230 im Kader, ${r.dup} doppelte Namen`);
+  check(r.reserve === 30 && !r.isGenReal && r.other === 0, `Kader ergänzen: Nachwuchs ${r.reserve}/30, Namenserkennung (${r.other} unerkannte erfundene Namen)`);
+  console.log(`Kader ergänzen: ${r.added} neue Spieler auf ${r.genBefore} erfundenen Plätzen, vorhandene Spieler und Titel unverändert`);
+} catch (e) { errors.push('Kader ergänzen: ' + e.message); }
+
 // ---------- Version & Offline-Liste: Build-Nummer passt zum Cache, jede Datei aus index.html ist offline verfügbar ----------
 try {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), about = fs.readFileSync(path.join(ROOT, 'js', 'about.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
