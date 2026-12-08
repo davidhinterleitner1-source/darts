@@ -7,5 +7,14 @@
     "build": "node tools/build-www.js",
     "ios:setup": "node tools/ios-setup.js",
     "ios": "node tools/build-www.js && npx cap sync ios && node tools/ios-setup.js && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/status-bar": "^9.0.2",
+    "@capacitor-community/keep-awake": "^8.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
   }
 }

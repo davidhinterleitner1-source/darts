@@ -1,0 +1,64 @@
+# Baut die iPhone-App (Capacitor) auf einem Mac von GitHub – ohne eigenen Mac.
+# Ergebnis: DartsCareer.ipa (unsigniert) unter Actions → letzter Lauf → Artifacts.
+# Aufs iPhone kommt sie mit Sideloadly (Windows) und deiner Apple-ID, siehe APP-STORE.md.
+name: iPhone-App bauen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index.html', 'style.css', 'js/**', 'icons/**', 'audio/calls/en/**', 'capacitor.config.json', 'package.json', 'tools/build-www.js', 'tools/ios-setup.js', '.github/workflows/ios-app.yml']
+
+concurrency:
+  group: ios-app
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Neuestes Xcode wählen
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Capacitor installieren
+        run: npm install --no-audit --no-fund
+
+      - name: App-Dateien sammeln (www/)
+        run: npm run build
+
+      - name: iOS-Projekt anlegen und einrichten
+        run: |
+          npx cap add ios
+          npx cap sync ios
+          node tools/ios-setup.js
+
+      - name: App bauen (ohne Signatur – die macht Sideloadly)
+        run: |
+          cd ios/App
+          if [ -d App.xcworkspace ]; then SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
+          xcodebuild $SRC -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath ../../build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+
+      - name: IPA packen
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name 'App.app' -path '*iphoneos*' | head -1)
+          test -n "$APP"
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qr DartsCareer.ipa Payload
+          ls -lh DartsCareer.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DartsCareer-ipa
+          path: DartsCareer.ipa
+          retention-days: 30
