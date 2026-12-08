@@ -17,7 +17,7 @@ Danach läuft das Spiel komplett offline.
 ⚠️ Den Ordner `rosters/private-*` **nicht** öffentlich hochladen (steht deshalb in `.gitignore`).
 
 **Variante C – echte iPhone-App / App Store:**
-Mit [Capacitor](https://capacitorjs.com) wird derselbe Code zur iOS-App. Im Projekt ist alles vorbereitet (`npm run ios`). Was du dafür brauchst (Mac mit Xcode, für den Store das Apple Developer Program) und wie es Schritt für Schritt geht, steht in [APP-STORE.md](APP-STORE.md).
+Mit [Capacitor](https://capacitorjs.com) wird derselbe Code zur iOS-App. Im Projekt ist alles vorbereitet (`npm run ios`). Ohne Mac geht es gratis: GitHub baut die App automatisch, du installierst sie mit Sideloadly (alle 7 Tage neu signieren). Das und den Weg in den App Store beschreibt [APP-STORE.md](APP-STORE.md).
 
 ## Echte Spieler & Fotos
 - `rosters/private-echte-spieler.js` enthält eine **private** Kaderdatei mit echten Spielernamen. Laden kannst du sie beim Erstellen der Karriere („Spieler-Datenbank“) oder unter *Mehr → Echte Spieler laden*.

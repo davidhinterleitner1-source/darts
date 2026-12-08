@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   ipa:
+    # Sind GitHubs Macs ausgelastet, bricht der Lauf ohne Start ab: dann einfach „Run workflow“ nochmal.
     runs-on: macos-latest
     timeout-minutes: 40
     steps:

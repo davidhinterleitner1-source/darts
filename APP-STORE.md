@@ -8,11 +8,44 @@
 |---|---|
 | Capacitor-Einstellungen (App-ID `app.dartscareer.ios`, Name, dunkler Hintergrund) | `capacitor.config.json` |
 | Öffentliche App-Dateien in `www/` sammeln. Die private Kaderdatei bleibt draußen; das Skript bricht ab, falls doch etwas Privates hineingerät. | `npm run build` → `tools/build-www.js` |
-| Xcode-Projekt einrichten: App-Icon, Startbild, Version 4.0 (Build 58), nur iPhone, nur Hochformat, Texte für Mikrofon, Spracherkennung und Kamera | `npm run ios:setup` → `tools/ios-setup.js` |
+| Xcode-Projekt einrichten: App-Icon, Startbild, Version und Build aus `js/about.js`, nur iPhone, nur Hochformat, Texte für Mikrofon, Spracherkennung und Kamera | `npm run ios:setup` → `tools/ios-setup.js` |
 | App-Store-Icon 1024 × 1024 ohne Transparenz | `icons/appstore-1024.png` |
 | Startbild der App | `icons/ios-splash-2732.png` |
 | Datenschutzerklärung: in der App unter *Profil → Über die App*, online unter <https://davidhinterleitner1-source.github.io/darts/datenschutz.html> | `datenschutz.html` |
 | Statusleiste (hell/dunkel) und „Bildschirm bleibt an“ nutzen in der iPhone-App automatisch die passenden Plugins. Update-Hinweis und Installations-Tipp sind dort aus, weil Updates über den App Store kommen. | `js/about.js`, `js/app.js` |
+| iPhone-App automatisch bauen lassen (ohne Mac) | `.github/workflows/ios-app.yml` |
+
+## Ohne Mac: gratis aufs eigene iPhone mit Sideloadly
+
+GitHub baut die App auf einem Mac in der Cloud. Du installierst sie dann von Windows aus mit [Sideloadly](https://sideloadly.io) und deiner normalen Apple-ID. Das kostet nichts. Der Haken: Mit einer kostenlosen Apple-ID läuft die App nur **7 Tage**, danach muss sie neu signiert werden (geht in einer Minute, Daten bleiben erhalten).
+
+**1. App-Datei holen**
+- Der Bau startet von selbst bei jedem Hochladen, das die App betrifft. Von Hand: auf GitHub im Repo → **Actions** → **„iPhone-App bauen“** → **Run workflow**.
+- Nach etwa 10 Minuten (manchmal länger, wenn GitHubs Macs ausgelastet sind) den neuesten Lauf mit grünem Haken öffnen. Unten bei **Artifacts** auf **DartsCareer-ipa** klicken (dafür bei GitHub angemeldet sein).
+- Die geladene ZIP-Datei entpacken, darin liegt **DartsCareer.ipa**.
+
+**2. Einmalig am PC einrichten**
+- **iTunes** und **iCloud** direkt von apple.com installieren (die Versionen *ohne* Microsoft Store, sonst erkennt Sideloadly das iPhone nicht).
+- Sideloadly von sideloadly.io installieren.
+
+**3. Installieren**
+- iPhone per Kabel anschließen, entsperren, „Diesem Computer vertrauen“ bestätigen.
+- In Sideloadly die `DartsCareer.ipa` hineinziehen, deine Apple-ID eintragen, **Start**. Das Passwort gibst du nur in Sideloadly ein.
+- Am iPhone: *Einstellungen → Datenschutz & Sicherheit → Entwicklermodus* einschalten (iPhone startet neu). Falls die App beim Öffnen „Nicht vertrauenswürdiger Entwickler“ meldet: *Einstellungen → Allgemein → VPN & Geräteverwaltung* → deine Apple-ID → **Vertrauen**.
+
+**4. Alle 7 Tage erneuern**
+- iPhone anstecken, in Sideloadly dieselbe IPA nochmal installieren. Oder in Sideloadly **Auto-Refresh** einschalten, dann erneuert es die App von selbst, solange der PC läuft und das iPhone im selben WLAN ist.
+- Mit einer kostenlosen Apple-ID sind höchstens 3 solcher Apps gleichzeitig möglich.
+
+**5. Deine Daten mitnehmen**
+Die App hat einen eigenen Speicher, getrennt von der Web-App auf dem Home-Bildschirm. Deshalb:
+- In der **Web-App**: *Profil → Daten → Sicherungsdatei erstellen* und in „Dateien“ sichern.
+- In der **neuen App**: *Profil → Daten → Sicherungsdatei laden* und dieselbe Datei wählen. Danach die eigenen Kader- und Fotodateien wie gewohnt importieren.
+- Die Web-App erst löschen, wenn in der neuen App alles da ist.
+
+**6. Einmal durchprobieren:** Spracheingabe, Ton und Caller, Bildschirm bleibt an, Sicherungsdatei speichern.
+
+**Neue Version:** Nach jedem Update wartest du den neuen Bau ab und installierst die neue IPA mit Sideloadly über die alte drüber. Die Daten bleiben erhalten.
 
 ## Was du brauchst
 
@@ -54,7 +87,7 @@
 Im Browser funktioniert alles. In der App-Hülle (WKWebView) sind diese Punkte nicht garantiert, deshalb vor einer Veröffentlichung einmal prüfen:
 
 - [ ] **Spracheingabe** im Match: Kommt die Abfrage für Mikrofon und Spracherkennung, und werden Scores erkannt? Falls der Mikrofon-Knopf fehlt oder nichts erkannt wird, das Plugin `@capacitor-community/speech-recognition` einbauen.
-- [ ] **Sicherungsdatei erstellen** (*Profil → Daten & Sicherung*): Öffnet sich das Teilen-Menü? Falls nicht, `@capacitor/share` und `@capacitor/filesystem` nutzen.
+- [ ] **Sicherungsdatei erstellen** (*Profil → Daten*): Öffnet sich das Teilen-Menü? Falls nicht, `@capacitor/share` und `@capacitor/filesystem` nutzen.
 - [ ] **Sicherungsdatei laden**, danach Neustart: Ist alles wieder da?
 - [ ] **Ton:** Caller-Ansagen, Walk-on-Songs und eigene Ansagen (Stummschalter am iPhone beachten).
 - [ ] **Eigene Ansage aufnehmen**, Profilfoto aus der Galerie und mit der Kamera.
