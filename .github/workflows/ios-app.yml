@@ -15,8 +15,9 @@ concurrency:
 
 jobs:
   ipa:
-    # Sind GitHubs Macs ausgelastet, bricht der Lauf ohne Start ab: dann einfach „Run workflow“ nochmal.
-    runs-on: macos-latest
+    # Intel-Mac: die Apple-Chip-Macs (macos-latest) waren bei GitHub oft ausgelastet und der Lauf brach ohne Start ab.
+    # Bricht er trotzdem so ab: auf GitHub „Re-run jobs“ oder „Run workflow“.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
