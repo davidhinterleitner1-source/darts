@@ -13,7 +13,8 @@ let LOGO_LIST = [];
 const FACES = {};            // Schlüssel (normalisierter Name) → Objekt-URL
 let FACE_LIST = [];
 const faceKey = n => String(n || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-function faceUrl(name) { return FACES[faceKey(name)] || null; }
+// Eigene Fotos zuerst, dann Fotos aus Mods (mods.js)
+function faceUrl(name) { const k = faceKey(name); return FACES[k] || (typeof modFace === 'function' ? modFace(k) : null) || null; }
 
 async function loadFaces() {
   try {
@@ -38,7 +39,8 @@ async function loadFaces() {
 // Logo zu einem Kalender-Turnier: erst die genaue Ausgabe (pc:3, pl:5, et:0 …), dann die Turnierart
 const LOGO_ZERO = ['et', 'ws']; // diese Serien zählen ab 0 (Position in der Saison)
 function eventLogo(ev) {
-  if (!ev || !LOGO_LIST.length) return null;
+  if (!ev || (!LOGO_LIST.length && !(typeof modHasLogos === 'function' && modHasLogos()))) return null;
+  const lg = k => LOGOS[k] || (typeof modLogo === 'function' ? modLogo(k) : null);
   const t = ev.type;
   let i = ev.night || null;
   if (i == null && typeof S !== 'undefined' && S && S.calendar) {
@@ -46,7 +48,7 @@ function eventLogo(ev) {
     if (k >= 0) i = LOGO_ZERO.includes(t) ? k : k + 1;
   }
   if (i == null) { const m = String(ev.name || '').match(/(\d+)$/); if (m) i = +m[1]; }
-  return (i != null && LOGOS[t + ':' + i]) || LOGOS[t] || null;
+  return (i != null && lg(t + ':' + i)) || lg(t) || null;
 }
 const dataBlob = u => fetch(u).then(r => r.blob());
 async function storeLogos(map) {
@@ -128,7 +130,7 @@ async function importFaces(files) {
     await MEDIA.put('faces:list', FACE_LIST);
   } finally { await faceWake(false, wake); }
   const many = miss.length >= 20 && known.size;
-  facesDialog(`${ok} Fotos${logos ? ` und ${logos} Turnier-Logos` : ''} gespeichert.${miss.length && known.size ? ` ${miss.length} davon passen (noch) zu keinem Spieler in diesem Spielstand: ${miss.slice(0, 8).map(esc).join(', ')}${miss.length > 8 ? ' …' : ''}` : ''}${many ? '<br><br>Diese Spieler fehlen in deiner Karriere. Lade die passende Kaderdatei unter <b>Kader &amp; Fotos → Kaderdatei importieren</b> und tippe auf <b>Spieler ergänzen</b> – dann sind sie dabei, mit Foto.' : ''}`);
+  facesDialog(`${ok} Fotos${logos ? ` und ${logos} Turnier-Logos` : ''} gespeichert.${miss.length && known.size ? ` ${miss.length} davon passen (noch) zu keinem Spieler in diesem Spielstand: ${miss.slice(0, 8).map(esc).join(', ')}${miss.length > 8 ? ' …' : ''}` : ''}${many ? '<br><br>Diese Spieler fehlen in deiner Karriere. Installiere den passenden Mod unter <b>Mehr → Mods</b> und übernimm ihn – dann sind sie dabei, mit Foto. Oder benenne Spieler im <b>Spieler-Editor</b> um.' : ''}`);
 }
 // Während eines großen Imports den Bildschirm anlassen – sonst sperrt das iPhone und der Import stockt
 async function faceWake(on, lock) {
@@ -157,11 +159,11 @@ function facesDialog(msg) {
   modal(`<h2>Spielerfotos & Logos</h2>
     <p class="hint">Fotos werden nach dem Namen zugeordnet und bleiben nur auf diesem Gerät. Wähle eine Bilder-Datei (.json, auch mit Turnier-Logos) oder Bilder, die wie der Spieler heißen – z. B. „Max Muster.jpg“.</p>
     ${msg ? `<p class="faces-msg">${msg}</p>` : ''}
-    <div class="faces-stat"><b>${FACE_LIST.length}</b><span>Fotos gespeichert${inGame ? ` · ${withFace.length} von ${act.length} Spielern in diesem Spielstand mit Foto` : ''}${LOGO_LIST.length ? ` · ${LOGO_LIST.length} Turnier-Logos` : ''}</span></div>
+    <div class="faces-stat"><b>${FACE_LIST.length}</b><span>${FACE_LIST.length === 1 ? 'Foto' : 'Fotos'} gespeichert${inGame ? ` · ${withFace.length} von ${act.length} Spielern in diesem Spielstand mit Foto` : ''}${LOGO_LIST.length ? ` · ${LOGO_LIST.length} Turnier-Logo${LOGO_LIST.length === 1 ? '' : 's'}` : ''}</span></div>
     ${withFace.length ? `<div class="faces-row">${withFace.slice(0, 12).map(p => avatar(p, 40)).join('')}</div>` : ''}
     <p class="hint" id="facesprog"></p>
     <button class="btn primary block" onclick="$('#faceimp').click()">${ic('plus', 16)} Fotos importieren</button>
     <input id="faceimp" type="file" accept=".json,application/json,image/*" multiple class="hidden" onchange="importFaces(this.files)">
     ${FACE_LIST.length || LOGO_LIST.length ? `<button class="btn block" style="margin-top:8px" onclick="if(confirm('Alle Spielerfotos und Logos von diesem Gerät entfernen?'))clearFaces()">${ic('trash', 16)} Alles entfernen</button>` : ''}
-    <button class="btn block" style="margin-top:8px" onclick="closeModal();if(typeof S!=='undefined'&&S&&typeof renderHub==='function')renderHub()">Fertig</button>`);
+    <button class="btn block" style="margin-top:8px" onclick="closeModal();if(typeof modRefresh==='function')modRefresh();else if(typeof S!=='undefined'&&S&&typeof renderHub==='function')renderHub()">Fertig</button>`);
 }

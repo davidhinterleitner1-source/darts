@@ -281,6 +281,7 @@ function boot() {
   migrateOldSave();
   preloadWalkons();
   if (typeof loadFaces === 'function') loadFaces().then(n => { if (n && typeof S !== 'undefined' && S && !AM && NAV === 'career' && $('#modal').classList.contains('hidden')) renderHub(); });
+  if (typeof modBoot === 'function') modBoot().catch(() => { });
   if (typeof preloadCalls === 'function') preloadCalls();
   if (!APP.profiles.length) return renderOnboarding();
   if (APP.activeMatch) return resumeMatch('app');
@@ -321,6 +322,7 @@ function renderCareerMenu() {
     <div class="sec">Spielstände</div>
     ${[1, 2, 3].map(slot).join('')}
     <button class="rowbtn" onclick="renderHallOfFame('menu')">${ic('trophy', 20)}<span>Hall of Fame</span><small>${(APP.hof || []).length ? (APP.hof || []).length + ' abgeschlossene Karriere' + ((APP.hof || []).length > 1 ? 'n' : '') : 'noch leer'}</small></button>
+    ${typeof renderMods === 'function' ? `<button class="rowbtn" style="margin-top:8px" onclick="renderMods('menu')">${ic('users', 20)}<span>Mods</span><small>${MODS.length ? MODS.length + ' installiert' : 'eigene Spieler, Fotos & Turniere'}</small></button>` : ''}
     <div class="sec">Saisonablauf</div>
     <div class="facts">
       <div><b>90+</b><span>Turniere pro Saison, nach Kalenderwoche</span></div>
@@ -401,10 +403,13 @@ function renderCreate(slot) {
       <p class="hint">Bestimmt, wie stark die Gegner auf der Tour spielen. Die Spitzenspieler liegen am oberen Ende des Bereichs, schwächere Tour-Spieler am unteren. Formate (301/501, Legs, Sets) legst du vor jedem Turnier fest.</p>
       <label>Start</label>
       ${typeof startOptsHTML === 'function' ? startOptsHTML() : '<select id="c_start"><option value="qs" selected>Ohne Tour Card – Q-School & Challenge Tour</option><option value="card">Mit Tour Card</option></select>'}
-      <label>Spieler-Datenbank</label>
+      <label>Spieler</label>
       <select id="c_roster" onchange="$('#c_rfile_wrap').classList.toggle('hidden',this.value!=='file')">
-        <option value="fict" selected>Fiktive Spieler</option><option value="private">Echte Spieler (private Kaderdatei)</option><option value="file">Eigene Kaderdatei …</option></select>
-      <div id="c_rfile_wrap" class="hidden"><input id="c_rfile" type="file" accept=".json,application/json" style="margin-top:8px"></div>
+        <option value="fict" selected>Erfundene Spieler (Standard)</option>
+        ${typeof MODS !== 'undefined' ? MODS.filter(m => m.n).map(m => `<option value="mod:${esc(m.id)}">Mod: ${esc(m.name)} · ${m.n} Spieler</option>`).join('') : ''}
+        ${window.PRIVATE_ROSTER ? '<option value="private">Echte Spieler (private Kaderdatei)</option>' : ''}<option value="file">Kaderdatei vom Gerät …</option></select>
+      <div id="c_rfile_wrap" class="hidden"><input id="c_rfile" type="file" accept=".json,.csv,application/json,text/csv" style="margin-top:8px"></div>
+      <p class="hint">${typeof MODS !== 'undefined' && MODS.some(m => m.n) ? 'Mods installierst und verwaltest du unter Karriere → Mods.' : 'Eigene Spieler mit Fotos bringst du mit Mods ins Spiel (Karriere → Mods). Die Spieler kannst du auch später noch ändern.'}</p>
     </div>
     <button class="btn primary block lg" onclick="doCreate()">Karriere starten</button>
   </div>`);
@@ -420,6 +425,11 @@ function prefillCreate() {
 function updCreateAv() { if (!createPhoto) $('#c_av').innerHTML = avatar({ name: $('#c_name').value || '?' }, 84); }
 function pickCreatePhoto(f) { readPhoto(f, d => { createPhoto = d; $('#c_av').innerHTML = `<img class="av" src="${d}" style="width:84px;height:84px">`; }); }
 async function loadRosterChoice(v) {
+  if (v && v.startsWith('mod:')) {
+    const rec = await modRecord(v.slice(4));
+    if (!rec || !rec.players.length) throw new Error('Mod nicht gefunden');
+    return { list: rec.players, history: rec.history, events: rec.events, sponsors: rec.sponsors, reserve: rec.reserve, mod: modRef(rec.meta) };
+  }
   if (v === 'private') {
     if (!window.PRIVATE_ROSTER) throw new Error('Private Kaderdatei nicht gefunden (rosters/private-echte-spieler.js)');
     return parseRosterFull(window.PRIVATE_ROSTER);
@@ -427,6 +437,11 @@ async function loadRosterChoice(v) {
   if (v === 'file') {
     const f = $('#c_rfile').files[0];
     if (!f) throw new Error('Bitte eine Kaderdatei auswählen');
+    if (/\.(csv|txt)$/i.test(f.name) && typeof modParseCSV === 'function') {
+      const c = modParseCSV(await modText(f));
+      if (!c.players.length) throw new Error('In der Tabelle wurden keine Spieler gefunden');
+      return { list: c.players, history: null, events: null, sponsors: null, reserve: c.reserve };
+    }
     return parseRosterFull(JSON.parse(await f.text()));
   }
   return null;
@@ -468,6 +483,7 @@ function careerNav() {
 function renderHub() {
   if (!S) return renderCareerMenu();
   NAV = 'career';
+  if (typeof modSync === 'function') modSync();
   if (typeof proOnHub === 'function') proOnHub();
   if (typeof paperOnHub === 'function') paperOnHub();
   if (typeof storageCheckHint === 'function') storageCheckHint();
@@ -1038,45 +1054,69 @@ function showProfile(id) {
     <div class="row" style="margin-top:14px"><button class="btn" onclick="editPlayer(${id})">${ic('edit', 18)} Bearbeiten</button><button class="btn" onclick="closeModal()">Schließen</button></div>`);
 }
 
-/* ================= Spieler-Editor ================= */
-let editPhoto;
-function editPlayer(id) {
+/* ================= Spieler bearbeiten (einzeln; Liste: mods.js) ================= */
+let editPhoto, EDIT_BACK = null;
+function editPlayer(id, back) {
   const p = P(id);
-  editPhoto = undefined; songPick = {};
+  editPhoto = undefined; songPick = {}; EDIT_BACK = back || null;
+  if (typeof edCropReset === 'function') edCropReset();
   const opts = countryOpts(p.country);
+  const own = p.user ? !!PHOTOS[ck(id)] : typeof edOwnPhoto === 'function' && edOwnPhoto(p);
   modal(`<h2>${p.user ? 'Dein Karriere-Profil' : 'Spieler bearbeiten'}</h2>
-    <div class="photo-pick" onclick="$('#e_photo').click()"><div id="e_av">${avatar(p, 88)}</div><span>Foto ändern</span></div>
-    <input id="e_photo" type="file" accept="image/*" class="hidden" onchange="readPhoto(this.files[0],d=>{editPhoto=d;$('#e_av').innerHTML='<img class=&quot;av&quot; src=&quot;'+d+'&quot; style=&quot;width:88px;height:88px&quot;>'})">
-    ${PHOTOS[ck(id)] ? `<button class="btn sm" style="display:block;margin:0 auto" onclick="editPhoto=null;$('#e_av').innerHTML=avatar({name:P(${id}).name},88)">Foto entfernen</button>` : ''}
-    <label>Name</label><input id="e_name" maxlength="40" value="${esc(p.name)}">
-    <label>Spitzname</label><input id="e_nick" maxlength="40" value="${esc(p.nick || '')}">
+    <div class="ed-photo"><div id="e_av" class="ed-av">${avatar(p, 96)}</div>
+      <div class="ed-pb"><button class="btn sm" onclick="$('#e_photo').click()">${ic('photo', 15)} Foto wählen</button>${own ? `<button class="btn sm ghost" id="e_prm" onclick="edPhotoRemove(${id})">Entfernen</button>` : ''}</div>
+      <small id="e_psrc" class="mut">${p.user ? (own ? 'Eigenes Foto' : 'Noch kein Foto') : typeof edPhotoSrc === 'function' ? edPhotoSrc(p) : ''}</small></div>
+    <input id="e_photo" type="file" accept="image/*" class="hidden" onchange="edCropStart(this.files[0]);this.value=''">
+    <label>Name</label><input id="e_name" maxlength="40" value="${esc(p.name)}" oninput="edNameInput(${id})" autocomplete="off">
+    <small id="e_nmw" class="ed-warn hidden">Diesen Namen gibt es schon in deiner Karriere</small>
+    <label>Spitzname</label><input id="e_nick" maxlength="40" value="${esc(p.nick || '')}" autocomplete="off">
     <div class="row2"><div><label>Nation</label><select id="e_country">${opts}</select></div>
-    <div><label>Alter</label><input id="e_age" type="number" min="14" max="80" value="${p.age}"></div></div>
+    <div><label>Alter</label><input id="e_age" type="number" inputmode="numeric" min="14" max="80" value="${p.age}"></div></div>
     ${p.user ? `<label>Walk-on-Song (Titel)</label><input id="e_songname" maxlength="40" value="${esc(S.user.walkon || '')}">${songPicker('e_song', !!AUDIO_URLS['walkon_c' + SLOT], S.user.walkonStart)}`
       : `<label>Stärke (Profi-Average): <b id="e_avgv">${f1(p.avg)}</b></label><input id="e_avg" type="range" min="50" max="110" step="0.5" value="${p.avg}" oninput="e_avgv.textContent=(+this.value).toFixed(1)">${typeof attrsEditHTML === 'function' ? attrsEditHTML(p) : ''}`}
-    <p class="hint">Fotos werden nur auf diesem Gerät gespeichert.</p>
-    <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="saveEdit(${id})">Speichern</button></div>`);
+    <p class="hint">${p.user ? 'Fotos werden nur auf diesem Gerät gespeichert.' : 'Fotos gehören zum Namen und bleiben nur auf diesem Gerät. Mit „Als Mod speichern“ nimmst du sie mit.'}</p>
+    <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="e_save" onclick="saveEdit(${id})">Speichern</button></div>`);
 }
-function saveEdit(id) {
+async function saveEdit(id) {
   const p = P(id);
   const name = $('#e_name').value.trim();
   if (!name) return toast('Name darf nicht leer sein');
-  p.name = name; p.nick = $('#e_nick').value.trim(); p.country = $('#e_country').value; p.age = +$('#e_age').value || p.age;
+  const k = typeof faceKey === 'function' ? faceKey(name) : name.toLowerCase();
+  if (k && S.players.some(q => q.id !== id && (typeof faceKey === 'function' ? faceKey(q.name) : q.name.toLowerCase()) === k)) return toast('Diesen Namen gibt es schon in deiner Karriere');
+  const btn = $('#e_save'); if (btn) btn.disabled = true;
+  // neues Foto zuschneiden (dein Foto als kleines Bild im Spielstand, Tour-Spieler als Foto zum Namen)
+  let data = null, blob = null;
+  if (typeof edCropActive === 'function' && edCropActive()) {
+    try { if (p.user) data = edCropData(192); else blob = await edCropBlob(256); }
+    catch (e) { if (btn) btn.disabled = false; return toast('Foto konnte nicht verarbeitet werden'); }
+  }
+  const oldName = p.name;
+  p.name = name; p.nick = $('#e_nick').value.trim(); p.country = $('#e_country').value;
   if (p.user) {
+    p.age = +$('#e_age').value || p.age;
     S.user.name = p.name; S.user.nick = p.nick; S.user.country = p.country; S.user.walkon = $('#e_songname').value.trim();
     S.user.walkonStart = +$('#e_song_start').value || 0;
     if (songPick.e_song) saveWalkon('walkon_c' + SLOT, songPick.e_song).then(() => toast('Walk-on-Song gespeichert'));
+    if (data) PHOTOS[ck(id)] = data; else if (editPhoto === null) delete PHOTOS[ck(id)];
   }
   else {
+    const age = clamp(Math.round(+$('#e_age').value || p.age), 14, 80);
+    if (age !== p.age) { p.age = age; if (p.born) p.born = seasonYear() - age; }
     const before = typeof playerAttrs === 'function' ? playerAttrs(p) : null;
     p.avg = +$('#e_avg').value;
     if (before) { const w = {}; for (const k of ['dbl', 'men', 'kon']) { const el = $('#e_' + k); if (el && (+el.value !== before[k] || k === 'dbl')) w[k] = +el.value; } setAttrs(p, w); }
+    if (oldName !== name && S.recs) for (const r of Object.values(S.recs)) if (r && r.id === id) r.n = name;
+    if (blob) {
+      delete PHOTOS[ck(id)];
+      if (!(await faceStore(name, blob))) toast('Für ein Foto braucht der Name Buchstaben von A bis Z');
+      else { try { await MEDIA.put('faces:list', FACE_LIST); } catch (e) { toast('Speicher voll – Foto nicht gespeichert'); } }
+    } else if (editPhoto === null) { delete PHOTOS[ck(id)]; if (typeof edOwnDelete === 'function') await edOwnDelete(oldName); }
   }
-  if (editPhoto !== undefined) {
-    if (editPhoto) PHOTOS[ck(id)] = editPhoto; else delete PHOTOS[ck(id)];
-    if (!savePhotos()) toast('Speicher voll – Foto konnte nicht gespeichert werden');
-  }
-  save(); closeModal(); toast('Gespeichert'); renderHub();
+  if (!savePhotos()) toast('Speicher voll – Foto konnte nicht gespeichert werden');
+  if (typeof edCropReset === 'function') edCropReset();
+  save(); closeModal(); toast('Gespeichert');
+  if (EDIT_BACK === 'ed' && typeof renderSquadEditor === 'function') renderSquadEditor(); else renderHub();
+  EDIT_BACK = null;
 }
 
 /* ================= Statistik ================= */
@@ -1180,20 +1220,24 @@ function hubMore() {
   const hasWorld = typeof tvMoreHTML === 'function';
   const tiles = [['ach', 'trophy', 'Erfolge', `${got} / ${ACHIEVEMENTS.length}`], ['money', 'card', 'Finanzen', shortMoney(S.money)],
     ...(hasWorld ? [['world', 'star', 'Darts-Welt', 'Kurier · Rekorde · HoF']] : []),
-    ['squad', 'users', 'Kader & Fotos', `${S.players.filter(p => !p.retired).length} Spieler`], ['news', 'feed', 'Nachrichten', 'Alle Meldungen'], ['save', 'sliders', 'Einstellungen', `Platz ${SLOT} · ${(diffInfo(st.diff) ? diffLabel(st.diff) : 'Dynamisch').split(' – ')[0]}`]];
+    ['squad', 'users', 'Mods', S.mod ? S.mod.name : 'Spieler & Fotos'], ['news', 'feed', 'Nachrichten', 'Alle Meldungen'], ['save', 'sliders', 'Einstellungen', `Platz ${SLOT} · ${(diffInfo(st.diff) ? diffLabel(st.diff) : 'Dynamisch').split(' – ')[0]}`]];
   if (!tiles.some(t => t[0] === MORE_TAB)) MORE_TAB = 'ach';
   let h = `<div class="more-tiles">${tiles.map(([k, i, t, sub]) => `<button class="${MORE_TAB === k ? 'on' : ''}" onclick="MORE_TAB='${k}';renderHub()"><span class="sti">${ic(i, 18)}</span><b>${t}</b><small>${esc(String(sub))}</small></button>`).join('')}</div><div class="set-body">`;
   if (MORE_TAB === 'ach') h += (S.scenario && typeof scnHomeHTML === 'function' ? `<div class="sec nomt">Szenario</div>${scnHomeHTML()}<div class="sec">Erfolge</div>` : '') + achieveHTML();
   else if (MORE_TAB === 'money') h += financeHTML();
   else if (MORE_TAB === 'world') h += tvMoreHTML() + (typeof legacyHTML === 'function' ? legacyHTML() : '');
   else if (MORE_TAB === 'news') h += `<div class="sec nomt">Alle Nachrichten</div><div class="list news">${newsList(150)}</div>`;
-  else if (MORE_TAB === 'squad') h += sgGroup('Spieler & Kader', [
-      sgLink('users', 'c-gold', 'Echte Spieler laden', 'aus der privaten Datei auf diesem Gerät', 'importPrivateRoster()'),
-      sgLink('dl', 'c-blue', 'Kaderdatei importieren', 'eigenen Kader als JSON laden', "$('#rimp').click()"),
-      sgLink('ul', 'c-green', 'Kader als Vorlage exportieren', 'zum Bearbeiten am PC', 'exportRoster()'),
-      typeof facesDialog === 'function' ? sgLink('photo', 'c-purple', 'Fotos & Logos', FACE_LIST.length ? `${FACE_LIST.length} geladen` : 'eigene Bilder hinzufügen', 'facesDialog()') : ''],
-      'Tipp: In den Tabellen auf einen Spieler tippen, um Name, Nation, Stärke und Foto zu ändern.')
-    + `<input id="rimp" type="file" accept=".json,application/json" class="hidden" onchange="importRosterFile(this.files[0])">`;
+  else if (MORE_TAB === 'squad') {
+    const act = activePlayers().filter(p => !p.user), withF = typeof edHasPhoto === 'function' ? act.filter(edHasPhoto).length : 0;
+    h += sgGroup('Spieler', [
+      sgLink('edit', 'c-gold', 'Spieler-Editor', `Namen, Nationen, Stärken und Fotos · ${withF} von ${act.length} mit Foto`, 'renderSquadEditor()'),
+      typeof facesDialog === 'function' ? sgLink('photo', 'c-purple', 'Fotos & Logos', FACE_LIST.length ? `${FACE_LIST.length === 1 ? '1 eigenes Foto' : FACE_LIST.length + ' eigene Fotos'} auf diesem Gerät` : 'viele Bilder auf einmal laden', 'facesDialog()') : ''])
+    + sgGroup('Mods', [
+      sgLink('users', 'c-blue', 'Mods', `${esc(modCareerLabel())}${MODS.length ? ' · ' + MODS.length + ' installiert' : ''}`, "renderMods('hub')"),
+      sgLink('ul', 'c-green', 'Als Mod speichern', 'diesen Kader mit Fotos als Datei teilen', 'modExportDialog()'),
+      window.PRIVATE_ROSTER ? sgLink('dl', 'c-gray', 'Echte Spieler laden', 'aus der privaten Datei auf diesem Gerät', 'importPrivateRoster()') : ''],
+      'Ein Mod bringt eigene Spieler, Fotos und Turniernamen mit. Deine Karriere, Titel und Statistiken bleiben beim Wechsel erhalten.');
+  }
   else {
     const dOn = d => st.diff === d[0];
     h += `<div class="sgrp"><div class="sg-h">CPU-Schwierigkeit</div><div class="diff-grid">${DIFFS.map(d => `<button class="${dOn(d) ? 'on' : ''}" onclick="S.settings.diff='${d[0]}';save();renderHub()">${diffTileText(d)}</button>`).join('')}
@@ -1251,28 +1295,42 @@ function confirmRoster(r) {
   const names = new Set(S.players.map(p => rosterKey(p.name)));
   const have = r.list.filter(x => x && x.name && names.has(rosterKey(x.name))).length;
   if (have < 10) {
-    if (!confirm(`${r.list.length} Spieler übernehmen? Namen, Nationen und Stärken der Top ${r.list.length} werden ersetzt.`)) return;
-    return rosterReplace();
+    const ai = activePlayers().filter(p => !p.user).sort((a, b) => oom(b) - oom(a) || b.avg - a.avg), n = Math.min(r.list.length, ai.length);
+    // Ein Mod ersetzt die ganze Welt: Wer danach nicht mehr im Kader steht, bekommt einen erfundenen Namen (modAfterApply)
+    const keys = new Set(r.list.map(x => rosterKey(x && x.name)));
+    const lose = r.mod ? ai.slice(n).filter(p => !isGenName(p.name) && !keys.has(rosterKey(p.name))).length : 0, res = r.reserve ? r.reserve.length : 0;
+    return modal(`<span class="kicker">${r.mod ? 'Mod übernehmen' : 'Kader übernehmen'}</span><h2>${r.mod ? `„${esc(r.mod.name)}“ übernehmen?` : `${n} Spieler übernehmen?`}</h2>
+      <p>Die besten ${n} Spieler der Tour bekommen Namen, Nationen und Stärken ${r.mod ? 'aus dem Mod' : 'aus der Datei'} – samt ihren bisherigen Ergebnissen.${res ? (res === 1 ? ' 1 Talent kommt später als Nachwuchs dazu.' : ` ${res} Talente kommen nach und nach als Nachwuchs dazu.`) : ''}${lose ? ` ${lose === 1 ? '1 weiterer Spieler' : lose + ' weitere Spieler'} mit echtem oder eigenem Namen ${lose === 1 ? 'bekommt einen erfundenen Namen' : 'bekommen erfundene Namen'}.` : ''}</p>
+      <p class="mut small">Deine Karriere, Rangliste, Titel und Statistiken bleiben.${r.mod ? ' Turniernamen und Fotos kommen aus dem Mod.' : ''}</p>
+      <div class="stack-btns"><button class="btn primary block" onclick="closeModal();rosterReplace()">${ic('users', 16)} Übernehmen</button>
+      <button class="btn ghost block" onclick="ROSTER_IN=null;closeModal()">Abbrechen</button></div>`);
   }
   const gen = activePlayers().filter(p => !p.user && isGenName(p.name)).length;
   const queued = new Set((S.reserve || []).map(x => rosterKey(x && x.name)));
   const add = Math.min(r.list.length - have, gen), res = (r.reserve || []).filter(x => x && x.name && !names.has(rosterKey(x.name)) && !queued.has(rosterKey(x.name))).length;
-  modal(`<span class="kicker">Kader aktualisieren</span><h2>${add ? `${add} Spieler ergänzen?` : res ? 'Nachwuchs übernehmen?' : 'Schon alle dabei'}</h2>
-    <p>${have} Spieler aus dieser Datei sind schon in deiner Karriere.${add ? ` ${add} weitere übernehmen die Plätze von Spielern, die das Spiel erfunden hat – mit deren bisherigen Ergebnissen.` : ''}${res ? ` Dazu kommen ${res} Talente nach und nach als Nachwuchs auf die Tour.` : ''}</p>
+  modal(`<span class="kicker">${r.mod ? 'Mod „' + esc(r.mod.name) + '“' : 'Kader aktualisieren'}</span><h2>${add ? `${add} Spieler ergänzen?` : res ? 'Nachwuchs übernehmen?' : 'Schon alle dabei'}</h2>
+    <p>${have} Spieler aus dieser Datei sind schon in deiner Karriere.${add ? ` ${add} weitere übernehmen die Plätze von Spielern, die das Spiel erfunden hat – mit deren bisherigen Ergebnissen.` : ''}${res ? (res === 1 ? ' Dazu kommt 1 Talent später als Nachwuchs auf die Tour.' : ` Dazu kommen ${res} Talente nach und nach als Nachwuchs auf die Tour.`) : ''}</p>
     <p class="mut small">Deine Karriere, Rangliste, Titel und Statistiken bleiben. Echte und von dir umbenannte Spieler werden nicht angetastet.</p>
-    <div class="stack-btns">${add || res ? `<button class="btn primary block" onclick="rosterMerge()">${ic('users', 16)} ${add ? `${add} Spieler ergänzen` : 'Nachwuchs übernehmen'}</button>` : ''}
+    <div class="stack-btns">${add || res || (r.mod && !(S.mod && S.mod.id === r.mod.id)) ? `<button class="btn primary block" onclick="rosterMerge()">${ic('users', 16)} ${add ? `${add} Spieler ergänzen` : res ? 'Nachwuchs übernehmen' : 'Mod verwenden'}</button>` : ''}
     <button class="btn block" onclick="rosterReplaceTap(this)">Alle Namen neu vergeben</button>
     <button class="btn ghost block" onclick="closeModal()">Abbrechen</button></div>`);
 }
-function rosterNames(r) { if (r.events) S.eventNames = r.events; if (r.sponsors) S.sponsorNames = r.sponsors; S.realNames = true; }
+function rosterNames(r) {
+  if (r.mod) { S.eventNames = r.events || null; S.sponsorNames = r.sponsors || null; S.mod = r.mod; } // ein Mod bringt seine eigene Welt mit
+  else { if (r.events) S.eventNames = r.events; if (r.sponsors) S.sponsorNames = r.sponsors; }
+  S.realNames = true;
+}
+// Nach dem Übernehmen zurück zur Mods-Seite, falls sie offen war
+function rosterBack() { if (document.querySelector('.page.mods') && typeof renderMods === 'function') renderMods(); else renderHub(); }
 function rosterMerge() {
   const r = ROSTER_IN; ROSTER_IN = null; closeModal(); if (!r) return;
   const m = mergeRoster(r.list, r.reserve);
   rosterNames(r); save();
+  if (r.mod && typeof modAfterApply === 'function') modAfterApply(r, false);
   const keys = new Set(r.list.map(x => rosterKey(x && x.name)));
   const noFace = typeof faceUrl === 'function' ? activePlayers().filter(p => !p.user && keys.has(rosterKey(p.name)) && !faceUrl(p.name)).length : 0;
-  toast(m.added ? `${m.added} Spieler ergänzt${noFace > 5 ? `<small>${noFace} noch ohne Foto – Foto-Datei unter „Fotos &amp; Logos“ laden</small>` : ''}` : 'Nachwuchs übernommen');
-  renderHub();
+  toast(m.added ? `${m.added} Spieler ergänzt${noFace > 5 ? `<small>${noFace} noch ohne Foto – im Spieler-Editor ergänzen</small>` : ''}` : r.mod ? `Mod „${esc(r.mod.name)}“ aktiv` : 'Nachwuchs übernommen');
+  rosterBack();
 }
 function rosterReplaceTap(b) {
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Wirklich? Namen und Titellisten werden neu vergeben'; return; }
@@ -1282,8 +1340,9 @@ function rosterReplace() {
   const r = ROSTER_IN; ROSTER_IN = null; if (!r) return;
   rosterNames(r);
   const n = applyRoster(r.list, r.history);
-  if (r.reserve) S.reserve = r.reserve.slice();
-  save(); toast(`${n} Spieler übernommen`); renderHub();
+  if (r.reserve || r.mod) S.reserve = (r.reserve || []).slice();
+  if (r.mod && typeof modAfterApply === 'function') modAfterApply(r, true);
+  save(); toast(r.mod ? `Mod „${esc(r.mod.name)}“ übernommen<small>${n} Spieler mit neuen Namen</small>` : `${n} Spieler übernommen`); rosterBack();
 }
 function importPrivateRoster() {
   if (!window.PRIVATE_ROSTER) return toast('Private Kaderdatei nicht gefunden');

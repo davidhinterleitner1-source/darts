@@ -209,8 +209,10 @@ function defending(p, weeks = 4) {
   return (p.pe || []).filter(e => e[0] <= wk - ROLL_WEEKS + weeks).reduce((a, e) => a + e[1], 0);
 }
 
+const hasNamePool = c => !!(COUNTRIES[c] && COUNTRIES[c].first && COUNTRIES[c].first.length && COUNTRIES[c].last && COUNTRIES[c].last.length);
 function uniqueName(country) {
-  const C = COUNTRIES[country];
+  // Nationen ohne eigene Namensliste (nur Flagge und Name) leihen sich die Namen aus einem Land mit Liste
+  const C = COUNTRIES[hasNamePool(country) ? country : weightedCountry()];
   for (let k = 0; k < 40; k++) {
     const n = `${R.pick(C.first)} ${R.pick(C.last)}`;
     if (!S.players.some(p => p.name === n)) return n;
@@ -326,6 +328,7 @@ function loadSlot(n) {
     S = JSON.parse(t); SLOT = n;
     upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); upgradeV6();
     if (typeof attrsFromRoster === 'function') attrsFromRoster();
+    if (typeof modSync === 'function') modSync(); // Fotos des Mods dieser Karriere
     return true;
   } catch (e) { S = null; SLOT = null; return false; }
 }
@@ -408,7 +411,7 @@ function newCareer(o, slot) {
   SLOT = slot;
   for (const k of Object.keys(PHOTOS)) if (k.startsWith('c' + slot + '_')) delete PHOTOS[k];
   S = {
-    v: 6, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null,
+    v: 6, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null, mod: (o.roster && o.roster.mod) || null,
     user: { name: o.name, nick: o.nick, country: o.country, home: o.home, walkon: o.walkon, walkonStart: o.walkonStart || 0, birth: o.birth, arm: o.arm, estAvg: o.estAvg, startCard: o.startCard },
     settings: { diff: o.diff },
     players: [], calendar: [], evIdx: 0, news: [], qsPts: {}, pl: null, rankPrev: null,
@@ -439,6 +442,7 @@ function newCareer(o, slot) {
   maybeSponsorMail('start');
   if (typeof compactSave === 'function') compactSave(false);
   save();
+  if (typeof modSync === 'function') modSync();
 }
 function newCareerStats() {
   return { matches: 0, wins: 0, legs: 0, legsWon: 0, points: 0, darts: 0, f9p: 0, f9d: 0, s100: 0, s140: 0, s180: 0,

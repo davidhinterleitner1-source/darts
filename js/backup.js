@@ -199,18 +199,36 @@ async function showSnapshots() {
 
 /* ---------------- Datei teilen / laden ---------------- */
 function markExported() { SYNCM.lastExportAt = Date.now(); saveSyncMeta(); }
-async function shareBackup() {
-  const d = collectBackup();
-  const name = `darts-sicherung-${ymd()}.json`;
+// Datei weitergeben: in der iPhone-App über das Teilen-Menü (Capacitor), sonst Web-Teilen oder Download.
+// Ergebnis: 'shared', 'cancel' oder 'download'
+async function shareFile(name, text, title, mime = 'application/json') {
+  const fsP = typeof nativePlugin === 'function' ? nativePlugin('Filesystem') : null, shP = typeof nativePlugin === 'function' ? nativePlugin('Share') : null;
+  if (fsP && shP) {
+    try {
+      const r = await fsP.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+      await shP.share({ title, files: [r.uri] });
+      return 'shared';
+    } catch (e) { if (/cancel/i.test(String(e && (e.message || e)))) return 'cancel'; }
+  }
   const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   if (touch && navigator.canShare && typeof File !== 'undefined') {
-    const file = new File([JSON.stringify(d)], name, { type: 'application/json' });
+    const file = new File([text], name, { type: mime });
     if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Darts-Sicherung' }); markExported(); toast('Sicherung übergeben'); return; }
-      catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], title }); return 'shared'; }
+      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
     }
   }
-  downloadJSON(d, name); markExported();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return 'download';
+}
+async function shareBackup() {
+  const r = await shareFile(`darts-sicherung-${ymd()}.json`, JSON.stringify(collectBackup()), 'Darts-Sicherung');
+  if (r === 'cancel') return;
+  markExported();
+  if (r === 'shared') toast('Sicherung übergeben');
 }
 function importBackupFile(file) {
   if (!file) return;

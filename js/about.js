@@ -7,10 +7,18 @@
 
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
-const APP_VERSION = '4.1';
-const APP_BUILD = 59;
+const APP_VERSION = '4.2';
+const APP_BUILD = 60;
 
 const CHANGELOG = [
+  { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Mods: eigene Spieler, Fotos, Turniernamen, Sponsoren und Siegerlisten in einer Datei – installieren, teilen und jederzeit wechseln. Zu finden im Karriere-Menü und in der Karriere unter Mehr → Mods',
+    'Spieler-Editor: Namen, Nationen, Stärken, Werte und Fotos aller Spieler ändern, mit Suche und Filter „Ohne Foto“',
+    'Fotos aus der Mediathek wählen und mit zwei Fingern zuschneiden',
+    'Als Mod speichern: dein Kader samt Fotos als Datei zum Weitergeben – oder als Excel-Tabelle zum Bearbeiten am PC',
+    'Neue Karriere direkt mit einem Mod starten; zurück zu erfundenen Spielern geht jederzeit',
+    'Behoben: Bei Nationen wie Spanien oder Dänemark bekamen erfundene Spieler keinen richtigen Namen',
+  ] },
   { v: '4.1', t: 'Kader ergänzen', items: [
     'Neuere Kaderdatei in eine laufende Karriere laden: „Spieler ergänzen“ ersetzt nur die vom Spiel erfundenen Spieler – deine Karriere, Titel und Statistiken bleiben',
     'Fotos & Logos zeigt, wie viele Spieler deiner Karriere ein Foto haben, und sagt, was fehlt',

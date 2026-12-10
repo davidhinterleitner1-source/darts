@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'world', 'logos', 'calls', 'storage'];
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'extras', 'attrs', 'world', 'logos', 'calls', 'storage', 'faces', 'mods'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -24,7 +24,12 @@ const localStorage = {
   get length() { return Object.keys(store).length; },
 };
 const toasts = [];
-const ctx = { localStorage, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Error, setTimeout: f => { try { f(); } catch (e) { } return 0; } };
+// Bilder-Speicher (IndexedDB) für Mods nachbauen
+const media = new Map();
+const MEDIA = { put: async (k, v) => { media.set(k, v); }, get: async k => media.get(k), del: async k => { media.delete(k); },
+  keys: async pre => [...media.keys()].filter(k => String(k).startsWith(pre)) };
+const ctx = { localStorage, console, Math, Date, JSON, Set, Map, Object, Array, Number, String, Error, Promise, Blob, TextDecoder, MEDIA,
+  URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, setTimeout: f => { try { f(); } catch (e) { } return 0; } };
 vm.createContext(ctx);
 
 // UI-Helfer, die im Test nichts anzeigen müssen
@@ -300,6 +305,123 @@ try {
   console.log(`Kader ergänzen: ${r.added} neue Spieler auf ${r.genBefore} erfundenen Plätzen, vorhandene Spieler und Titel unverändert`);
 } catch (e) { errors.push('Kader ergänzen: ' + e.message); }
 
+
+// ---------- Mods: Dateien prüfen, Excel-Tabelle, Mod wechseln, zurück zum Standard ----------
+try {
+  quota = Infinity;
+  const r = run(`(() => {
+    const out = {};
+    // 1) Fremde Datei mit Unsinn: wird bereinigt statt übernommen
+    const c = modClean({ players: [
+      { name: '<script>alert(1)</script>Max  Muster', nick: 'The "Teapot"', country: 'de', avg: '98,5', werte: { doppel: 99, mentalitaet: -3, konstanz: '12' } },
+      { name: "Sean O'Brien", land: 'Deutschland', born: 1990 }, { name: 'Max Muster' }, { name: '' }, { name: '日本' }, 42, null,
+      { name: 'Ann Example', country: 'XY', age: 200, titles: 'viele' }],
+      reserve: [{ name: 'Tim Talent', country: 'NL', born: 2009 }],
+      events: { wc: 'Test-WM <b>', zzz: 'weg', etList: ['A', 5, 'C'] }, sponsors: { darts: ['Eins', 'Zwei'], main: ['nur einer'], evil: ['x', 'y'] },
+      history: { wc: [[2020, 'Max Muster'], ['abc', 'X'], [2021]], nope: [[2020, 'Y']] } });
+    out.names = c.players.map(p => p.name); out.first = c.players[0]; out.second = c.players[1]; out.fourth = c.players[3];
+    out.reserve = c.reserve; out.events = c.events; out.sponsors = c.sponsors; out.history = c.history;
+    // 2) Excel-Tabelle (Semikolon, Komma als Dezimalzeichen, Anführungszeichen, Umlaute in Spaltennamen)
+    const NL = String.fromCharCode(13, 10);
+    const csv = ['Name;Spitzname;Land;Geburtsjahr;Average;Doppel;Mentalität;Konstanz;Typ', 'Max Muster;"Der ""Hammer"";Boss";GER;1994;96,5;15;14;13;',
+      'Jan Voorbeeld;;NED;1989;94,2;;;;', 'Leo Talent;;AUT;2008;78;9;10;8;Nachwuchs', ';;;;;;;;'].join(NL);
+    const t = modParseCSV(csv); out.csv = t;
+    const plain = modParseCSV('Max Muster;Hammer;GER;1994;96' + NL + 'Jan Test;;NED;1990;90'); out.plain = plain.players.map(p => p.name + '|' + p.country + '|' + p.avg);
+    // 3) Karriere ohne Mod → als Mod speichern → wieder einlesen
+    newCareer({ name: 'Mod Test', nick: '', country: 'GER', home: 'Berlin', walkon: '', estAvg: 60, diff: 'standard', startCard: true, birth: '2000-05-17', arm: 'R', age: 26, mode: 'card' }, 3);
+    const d = modCareerData({ reserve: true, events: true }), ai = activePlayers().filter(p => !p.user).length;
+    out.export = { n: d.players.length, ai, born: d.players.every(p => p.born > 1930), werte: d.players.every(p => p.werte && [p.werte.doppel, p.werte.mentalitaet, p.werte.konstanz].every(v => v >= 1 && v <= 20)),
+      again: modClean(JSON.parse(JSON.stringify(d))).players.length };
+    // 4) Mod A (230 Spieler, Turniernamen) übernehmen, dann auf den kleineren Mod B wechseln
+    const letters = i => { let s = ''; do { s = String.fromCharCode(97 + i % 26) + s; i = Math.floor(i / 26); } while (i); return s; };
+    const mk = (pre, i) => ({ name: pre + ' ' + letters(i + 26), country: 'ENG', avg: 99 - i * 0.1, born: 1990 });
+    const A = { list: Array.from({ length: 230 }, (_, i) => mk('Qa', i)), history: { wc: [[2019, 'Qa ' + letters(26)], [2018, 'Alter Meister']] }, events: { wc: 'Mod-A-WM', pc: 'A Series' }, sponsors: null, reserve: [mk('Qr', 1)], mod: { id: 'mod-a', name: 'Mod A', v: '1' } };
+    S.mod = A.mod; S.eventNames = A.events; applyRoster(A.list, A.history); S.reserve = A.reserve.slice(); modAfterApply(A, true);
+    const wcEv = S.calendar.find(e => e.type === 'wc');
+    out.a = { top: A.list.every(x => S.players.some(p => p.name === x.name)), wc: wcEv && wcEv.name, pc: (S.calendar.find(e => e.type === 'pc' && !e.done) || {}).name };
+    const B = { list: Array.from({ length: 100 }, (_, i) => mk('Qb', i)), history: null, events: null, sponsors: null, reserve: [], mod: { id: 'mod-b', name: 'Mod B', v: '1' } };
+    S.mod = B.mod; S.eventNames = null; applyRoster(B.list, null); S.reserve = []; modAfterApply(B, true);
+    const names = S.players.map(p => p.name);
+    out.b = { leftA: S.players.filter(p => p.name.startsWith('Qa ')).length, haveB: B.list.filter(x => names.includes(x.name)).length, dup: names.length - new Set(names).size,
+      wc: S.calendar.find(e => e.type === 'wc').name, honours: (S.honours.wc || []).filter(x => x.w == null).map(x => x.wn) };
+    // 5) Zurück zu erfundenen Spielern
+    const n = modToStandard(), names2 = S.players.map(p => p.name);
+    out.std = { n, real: S.players.filter(p => !p.user && !isGenName(p.name)).length, dup: names2.length - new Set(names2).size, mod: S.mod, ev: S.eventNames, res: S.reserve.length,
+      user: U().name, honours: Object.values(S.honours).flat().filter(x => x.w == null && x.wn && !isGenName(x.wn)).length };
+    out.slug = [modSlug('Mein Kader 2026!'), modSlug('Über-Pro Tür'), modSlug('  '), modSlug('Jürgen’s Mod')];
+    out.ver = [modNextVer({ v: '1.0' }), modNextVer({ v: '2' }), modNextVer(null)];
+    // Nationen ohne eigene Namensliste dürfen keine kaputten Namen erzeugen
+    out.pool = Object.keys(COUNTRIES).filter(c => { const nm = uniqueName(c); return !isGenName(nm) || /undefined/.test(nm); });
+    return out;
+  })()`);
+  check(r.names.length === 4 && !r.names.some(n => /[<>"]/.test(n)) && r.names[0] === 'scriptalert(1)/scriptMax Muster' && r.names[1] === 'Sean O’Brien' && r.names[2] === 'Max Muster' && r.names[3] === 'Ann Example',
+    'Mods: Namen werden nicht sauber bereinigt: ' + JSON.stringify(r.names));
+  check(r.first.country === 'GER' && r.first.avg === 98.5 && r.first.nick === 'The Teapot' && r.first.werte.doppel === 20 && r.first.werte.mentalitaet === 1 && r.first.werte.konstanz === 12, 'Mods: Werte des ersten Spielers falsch: ' + JSON.stringify(r.first));
+  check(r.second.country === 'GER' && r.second.born === 1990, 'Mods: Land aus Ländername wird nicht erkannt: ' + JSON.stringify(r.second));
+  check(r.fourth.age === 80 && r.fourth.country === 'ENG' && !('titles' in r.fourth) && !r.fourth.born, 'Mods: Alter/Land/Titel nicht begrenzt: ' + JSON.stringify(r.fourth));
+  check(r.reserve.length === 1 && r.reserve[0].country === 'NED', 'Mods: Nachwuchs aus der Datei fehlt');
+  check(r.events && r.events.wc === 'Test-WM b' && !r.events.zzz && r.events.etList.length === 3, 'Mods: Turniernamen nicht richtig geprüft: ' + JSON.stringify(r.events));
+  check(r.sponsors && r.sponsors.darts.length === 2 && !r.sponsors.main && !r.sponsors.evil, 'Mods: Sponsoren nicht richtig geprüft: ' + JSON.stringify(r.sponsors));
+  check(r.history && r.history.wc.length === 1 && !r.history.nope, 'Mods: Siegerlisten nicht richtig geprüft: ' + JSON.stringify(r.history));
+  check(r.csv.players.length === 2 && r.csv.reserve.length === 1 && r.csv.players[0].nick === 'Der "Hammer";Boss'.replace(/"/g, '') && r.csv.players[0].avg === 96.5 && r.csv.players[0].werte.mentalitaet === 14 && r.csv.reserve[0].name === 'Leo Talent',
+    'Mods: Excel-Tabelle falsch gelesen: ' + JSON.stringify(r.csv));
+  check(r.plain.join() === 'Max Muster|GER|96,Jan Test|NED|90', 'Mods: Tabelle ohne Kopfzeile falsch gelesen: ' + r.plain.join());
+  check(r.export.n === r.export.ai && r.export.born && r.export.werte && r.export.again === r.export.n, 'Mods: Karriere als Mod unvollständig: ' + JSON.stringify(r.export));
+  check(r.a.top && r.a.wc === 'Mod-A-WM' && /^A Series/.test(r.a.pc || ''), 'Mods: Mod A nicht richtig übernommen: ' + JSON.stringify(r.a));
+  check(r.b.leftA === 0 && r.b.haveB === 100 && r.b.dup === 0 && r.b.wc !== 'Mod-A-WM' && !r.b.honours.includes('Alter Meister'), 'Mods: Wechsel auf Mod B unsauber: ' + JSON.stringify(r.b));
+  check(r.std.real === 0 && r.std.dup === 0 && r.std.mod === null && r.std.ev === null && r.std.res === 0 && r.std.user === 'Mod Test' && r.std.honours === 0, 'Mods: Zurück zum Standard unvollständig: ' + JSON.stringify(r.std));
+  check(r.slug.join() === 'mein-kader-2026,ueber-pro-tuer,mod,juergen-s-mod' && r.ver.join() === '1.1,3,1.0', 'Mods: Kennung/Version falsch: ' + r.slug.join() + ' / ' + r.ver.join());
+  check(!r.pool.length, 'Erfundene Namen kaputt für: ' + r.pool.join(', '));
+  console.log(`Mods: Datei-Prüfung, Excel-Tabelle, Export (${r.export.n} Spieler), Wechsel A → B und zurück zum Standard (${r.std.n} umbenannt) in Ordnung`);
+} catch (e) { errors.push('Mods: ' + e.message); }
+
+// ---------- Mods speichern, aktualisieren, löschen (Bilder-Speicher) und Dateien lesen ----------
+const asyncTests = [async () => {
+  try {
+    const jpg = n => new Blob(['x'.repeat(n)], { type: 'image/jpeg' }), png = () => new Blob(['p'], { type: 'image/png' });
+    const imgKeys = () => [...media.keys()].filter(k => /^m(face|logo):/.test(k)).sort().join();
+    const meta = { id: 'test-mod', name: 'Test Mod', author: 'Ich', version: '1.0', desc: '' };
+    const data = { players: [{ name: 'Max Muster', country: 'GER' }, { name: 'Jan Test', country: 'NED' }], reserve: [], events: { wc: 'X-WM' }, sponsors: null, history: null };
+    // Fassung 1.0: zwei Fotos, ein Foto, das sich nicht lesen lässt, ein Logo
+    ctx.__F = [['Max Muster', jpg(120)], ['Jan Test', jpg(80)], ['Kaputt Bild', png()]]; ctx.__L = [['wc', png()]];
+    const r1 = await run(`modStore(${JSON.stringify(meta)}, ${JSON.stringify(data)}, __F, __L)`);
+    check(r1.info.n === 2 && r1.info.f === 2 && r1.info.l === 1 && r1.bad === 1 && r1.info.cover === 'maxmuster' && r1.info.ev,
+      'Mods speichern: Fassung 1.0 falsch: ' + JSON.stringify({ info: r1.info, bad: r1.bad }));
+    check(imgKeys() === 'mface:test-mod:jantest,mface:test-mod:maxmuster,mlogo:test-mod:wc', 'Mods speichern: Bilder fehlen: ' + imgKeys());
+    // Update auf 1.1: nur noch ein Spieler mit Foto, kein Logo – alte Bilder verschwinden
+    ctx.__F = [['Jan Test', jpg(60)]]; ctx.__L = [];
+    await run(`modStore(${JSON.stringify({ ...meta, version: '1.1' })}, ${JSON.stringify({ players: [data.players[1]] })}, __F, __L)`);
+    const list2 = run(`MODS.map(m => m.id + '@' + m.version + ':' + m.f + '/' + m.l).join()`), rec2 = media.get('mod:test-mod');
+    check(imgKeys() === 'mface:test-mod:jantest' && list2 === 'test-mod@1.1:1/0' && rec2 && rec2.meta.version === '1.1' && rec2.players.length === 1 && !rec2.events,
+      'Mods speichern: Update unsauber: ' + imgKeys() + ' / ' + list2);
+    // Löschen: nichts bleibt übrig
+    await run(`modRemove('test-mod')`);
+    const left = [...media.keys()].filter(k => /^(mface|mlogo|mod):/.test(k));
+    check(!left.length && run('MODS.length') === 0 && media.get('mods:list').length === 0, 'Mods löschen: Reste bleiben: ' + left.join());
+    // Dateien lesen: Mod-Datei, Excel-Tabelle, Foto, Sicherung, Spielstand, kaputte und unbekannte Datei
+    const file = (name, type, body) => { const b = new Blob([body], { type }); return { name, type, size: b.size, arrayBuffer: () => b.arrayBuffer() }; };
+    const PNG = 'data:image/png;base64,iVBORw0KGgo=', NL = String.fromCharCode(13, 10);
+    ctx.__FILES = [
+      file('kader-2027.darts-mod.json', 'application/json', JSON.stringify({ _type: 'darts-mod', format: 1, mod: { id: 'kader-2027', name: 'Kader 2027', author: 'Fan', version: '2.0' },
+        players: [{ name: 'Max Muster', country: 'GER', avg: 97 }, { name: 'Jan Test', country: 'NED' }],
+        faces: { 'Max Muster': PNG, 'Böse <b>': 'javascript:alert(1)' }, logos: { wc: PNG, 'x y!': 'data:text/html;base64,AAAA' } })),
+      file('extra.csv', 'text/csv', 'Name;Land;Average' + NL + 'Tom Example;ENG;91,5' + NL + 'Max Muster;GER;90'),
+      file('Tom_Example.jpg', 'image/jpeg', 'jpg'),
+      file('sicherung.json', 'application/json', JSON.stringify({ _type: 'darts-app', data: {} })),
+      file('spielstand.json', 'application/json', JSON.stringify({ calendar: [], players: [] })),
+      file('kaputt.json', 'application/json', '{nicht json'),
+      file('liesmich.pdf', 'application/pdf', '%PDF')];
+    const acc = await run('modReadFiles(__FILES)');
+    const got = { meta: acc.meta && acc.meta.name, fname: acc.fname, players: acc.players.map(p => p.name).join(), avg: acc.players[2] && acc.players[2].avg,
+      faces: acc.faces.map(f => f[0]).join(), logos: acc.logos.map(l => l[0]).join(), notes: acc.notes.length };
+    check(got.meta === 'Kader 2027' && got.fname === 'kader-2027' && got.players === 'Max Muster,Jan Test,Tom Example' && got.avg === 91.5 && got.faces === 'Max Muster,Tom Example' && got.logos === 'wc' && got.notes === 4,
+      'Mods: Dateien falsch gelesen: ' + JSON.stringify(got) + ' ' + JSON.stringify(acc.notes));
+    const meta2 = run(`modMeta(${JSON.stringify(acc.meta)}, 'x')`);
+    check(meta2.id === 'kader-2027' && meta2.version === '2.0' && meta2.author === 'Fan', 'Mods: Mod-Angaben falsch: ' + JSON.stringify(meta2));
+    console.log('Mods speichern: Fotos, Logos, Update auf 1.1, Löschen und Datei-Import (Mod, Tabelle, Foto, falsche Dateien) in Ordnung');
+  } catch (e) { errors.push('Mods speichern: ' + (e.stack || e.message)); }
+}];
+
 // ---------- Version & Offline-Liste: Build-Nummer passt zum Cache, jede Datei aus index.html ist offline verfügbar ----------
 try {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), about = fs.readFileSync(path.join(ROOT, 'js', 'about.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -314,6 +436,9 @@ try {
   console.log(`Version: Build ${build}, ${need.length} Dateien offline verfügbar`);
 } catch (e) { errors.push('Version: ' + e.message); }
 
-const all = errors.concat(fails);
-console.log(all.length ? '\nFEHLER:\n- ' + all.join('\n- ') : '\nAlles in Ordnung.');
-process.exit(all.length ? 1 : 0);
+(async () => {
+  for (const t of asyncTests) await t();
+  const all = errors.concat(fails);
+  console.log(all.length ? '\nFEHLER:\n- ' + all.join('\n- ') : '\nAlles in Ordnung.');
+  process.exit(all.length ? 1 : 0);
+})();
