@@ -61,17 +61,18 @@ function dartPos(seg, seed, k = 1) {
   else r = rnd() < 0.6 ? j(DB_R.t2 + 6, DB_R.d1 - 6) : j(DB_R.sb + 14, DB_R.t1 - 8);
   return bPolar(r, ang);
 }
-function dartSVG(x, y, cls, isNew) {
+function dartSVG(x, y, cls, isNew, look) {
+  const L = look || null;
   return `<g transform="translate(${x} ${y}) scale(1.9)"><g class="bdart ${cls || ''} ${isNew ? 'new' : ''}">
     <line x1="1" y1="1" x2="16" y2="22" class="sh"/>
-    <line x1="0" y1="0" x2="15" y2="21" class="bo"/><line x1="0" y1="0" x2="15" y2="21" class="br"/>
-    <path d="M13 18 L26 22 L19 33 Z" class="fl"/>
+    <line x1="0" y1="0" x2="15" y2="21" class="bo"/><line x1="0" y1="0" x2="15" y2="21" class="br"${L ? ` style="stroke:${L.b}"` : ''}/>
+    <path d="M13 18 L26 22 L19 33 Z" class="fl"${L ? ` style="fill:${L.f1}"` : ''}/>${L ? `<path d="M13 18 L19.5 20 L16 27 Z" style="fill:${L.f2}"/>` : ''}
     <circle r="3.6" class="tip"/></g></g>`;
 }
 // darts: Labels oder Segmente; opts: {cls, newLast, seed, size}
 function hitBoardSVG(darts, opts = {}) {
   const segs = (darts || []).map(labelSeg);
-  const pins = segs.map((s, k) => { const [x, y] = dartPos(s, (opts.seed || '') + ':' + k + ':' + segLabel(s), k); return dartSVG(x, y, opts.cls, opts.newLast && k === segs.length - 1); }).join('');
+  const pins = segs.map((s, k) => { const [x, y] = dartPos(s, (opts.seed || '') + ':' + k + ':' + segLabel(s), k); return dartSVG(x, y, opts.cls, opts.newLast && k === segs.length - 1, opts.look); }).join('');
   return `<svg class="dboard" viewBox="-200 -200 400 400" ${opts.size ? `width="${opts.size}" height="${opts.size}"` : ''} aria-hidden="true">${boardBase()}${pins}</svg>`;
 }
 
@@ -123,11 +124,11 @@ function guessDarts(score, fin, dartsUsed) {
 }
 
 /* ---------- Kurz-Einblendung nach einer eigenen Aufnahme ---------- */
-function boardFlash(darts, title, cls) {
+function boardFlash(darts, title, cls, look) {
   if (!boardOn() || !darts || !darts.length) return false;
   let el = document.getElementById('bflash');
   if (!el) { el = document.createElement('div'); el.id = 'bflash'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="bf ${cls || ''}">${hitBoardSVG(darts, { cls, seed: Date.now(), newLast: false })}
+  el.innerHTML = `<div class="bf ${cls || ''}">${hitBoardSVG(darts, { cls, seed: Date.now(), newLast: false, look })}
     <div class="bfl"><b>${esc(title)}</b><span>${darts.map(d => segLabel(labelSeg(d))).join(' · ')}</span></div></div>`;
   el.className = 'show';
   el.onclick = () => { el.className = ''; };

@@ -59,7 +59,7 @@ function equipOf(cat) {
   if (cat === 'darts' && id === 'std' && typeof activeSponsor === 'function' && activeSponsor('darts')) id = 'pro';
   return C.items.find(i => i.id === id) || C.items[0];
 }
-function eq(key, def = 1) { let v = def; for (const c of Object.keys(EQUIP)) { const it = equipOf(c); if (it[key] != null) v = key === 'edge' ? v + it[key] : v * it[key]; } return v; }
+function eq(key, def = 1) { let v = def; for (const c of Object.keys(EQUIP)) { const it = equipOf(c); if (it[key] != null) v = key === 'edge' ? v + it[key] : v * it[key]; } const l = typeof lifeEq === 'function' ? lifeEq(key) : null; return l != null ? v * l : v; }
 function buyEquip(cat, id) {
   const P = pro(), it = EQUIP[cat].items.find(i => i.id === id);
   if (!it) return;
@@ -89,6 +89,7 @@ function hireCoach(id) {
   if (S.money < c.fee * 4) return toast(`Für ${c.n} brauchst du mindestens ${money(c.fee * 4)} auf dem Konto`);
   P.coach = { id, since: seasonYear(), kw: curKw(), c: Object.assign({}, c) };
   addNews(`${c.n} (${c.role}) ist dein neuer Coach.`, 'good');
+  if (typeof tlAdd === 'function') tlAdd('coach', `Coach: ${c.n} (${c.role})`);
   feedPost({ k: 'me', text: `Neues Kapitel: Ab sofort arbeite ich mit ${c.n} zusammen. Lasst uns angreifen!` });
   save(); closeModal(); renderHub();
 }
@@ -1036,6 +1037,7 @@ function hubPro() {
     ${proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '')}
     ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}
     ${sponsorsHTML()}`;
+  h += typeof lifeTilesHTML === 'function' ? lifeTilesHTML() : '';
   // Coach
   h += `<div class="sec">Coach</div>`;
   h += c ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(c.n)},30%,30%)">${esc(initials(c.n))}</div><div><b>${esc(c.n)}</b><small>${c.role} · ${money(c.fee)} pro Woche</small></div><button class="btn sm" onclick="fireCoach()">Trennen</button></div>

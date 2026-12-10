@@ -488,7 +488,7 @@ async function doCreate() {
 /* ================= Karriere-Hub (eigene Navigation) ================= */
 function careerNav() {
   const items = [['home', 'home', 'Übersicht'], ['cal', 'cal', 'Kalender'], ['rank', 'list', 'Tabellen'], ['pro', 'target', 'Profi'], ['stats', 'chart', 'Statistik'], ['more', 'more', 'Mehr']];
-  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k || (k === 'pro' && (TAB === 'brand' || TAB === 'gear')) ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
+  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k || (k === 'pro' && ['brand', 'gear', 'album', 'life', 'tl'].includes(TAB)) ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
 }
 function renderHub() {
   if (!S) return renderCareerMenu();
@@ -516,6 +516,9 @@ function renderHub() {
   else if (TAB === 'pro') body = typeof hubPro === 'function' ? hubPro() : '';
   else if (TAB === 'brand') body = typeof hubBrand === 'function' ? hubBrand() : '';
   else if (TAB === 'gear') body = typeof hubGear === 'function' ? hubGear() : '';
+  else if (TAB === 'album') body = typeof hubAlbum === 'function' ? hubAlbum() : '';
+  else if (TAB === 'life') body = typeof hubLife === 'function' ? hubLife() : '';
+  else if (TAB === 'tl') body = typeof hubTimeline === 'function' ? hubTimeline() : '';
   else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
   const now = document.querySelector('.ss-row .now'); if (now) now.parentNode.scrollLeft = Math.max(0, now.offsetLeft - 70);
@@ -1053,6 +1056,8 @@ function showProfile(id) {
       <div><b>${p.s180 || 0}</b><span>180er ${seasonYear()}</span></div><div><b>${p.s180c || 0}</b><span>180er gesamt</span></div>
       <div><b>${p.hiCo || '–'}</b><span>High Finish</span></div><div><b>${p.nineC || 0}</b><span>Neun-Darter</span></div></div>
     ${typeof attrsHTML === 'function' ? attrsHTML(p) : ''}
+    ${typeof gearProfileHTML === 'function' ? gearProfileHTML(p) : ''}
+    ${typeof albumProfileHTML === 'function' ? albumProfileHTML(p) : ''}
     ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(shortEvName(r.e).slice(0, 14))}</span>`).join('')}</div>` : ''}

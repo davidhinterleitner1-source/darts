@@ -8,10 +8,16 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 66;
+const APP_BUILD = 67;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Deine Ausrüstung im Match: Walk-on mit Trikot und Darts, Trikotfarben auf der Anzeigetafel, deine Darts im Trefferbild',
+    'Jeder Profi hat jetzt eigene Darts und ein eigenes Trikot – im Profil, beim Walk-on und als „Was die Top 10 spielen“',
+    'Fan-Shop: deine Dart-Sets und Trikots verkaufen sich, mit Bestseller-Liste auf der Marken-Seite',
+    'Sammelalbum: jeder geschlagene Profi wird zur Karte (Bronze bis Glanz), Sammlungen bringen Belohnungen, Sonderkarte für Neun-Darter',
+    'Lebensstil: Wohnung bis Villa, Auto bis Tourbus und Extras mit kleinen Effekten auf Training, Krisen, Presse und Popularität',
+    'Karriere-Zeitleiste: Titel, Ranglisten-Meilensteine, Coaches, Ausrüstung und Lebensstil auf einen Blick',
     'Profi: Dart-Schrank – bis zu 12 eigene Dart-Sets sammeln, wechseln, umbauen und verkaufen',
     'Dart-Editor mit Reitern: Gewicht, Länge, Durchmesser, Wolfram, Form, Grip-Muster, -Zone und -Tiefe, Beschichtung oder eigene Farbe, Oberfläche, Farb-Akzent, Gravur, Spitze, Schaft (Länge, Material, Drehkopf) und Flights (Form, Muster, Farben, Stärke) – mit Vorlagen und Werten fürs Wurfgefühl. Der Wolfram-Anteil bestimmt deinen Vorteil',
     'Kleiderschrank: mehrere eigene Bühnen-Trikots mit 15 Mustern, Seitenstreifen, fünf Kragen, kurzen oder langen Ärmeln, Logo in Position und Größe, Brust-Schriftzug, Flagge am Ärmel, Rückenname und -nummer in drei Schriften. Das getragene Trikot gibt deiner Marke die Farben',

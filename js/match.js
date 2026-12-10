@@ -114,9 +114,9 @@ function sideLabel(p) { return p.team ? p.name : firstName(p.name); }
 function sideNames(p) { return p.team ? p.team.map(t => firstName(t.name)).join(' & ') : ''; }
 function showWalkon(players, ctx, cb) {
   const big = ctx.type && EV[ctx.type] && EV[ctx.type].major;
-  const card = (p, cls) => `<div class="wo-player ${cls}">${p.team && p.country ? `<div class="wo-flag fl">${flagOf(p.country)}</div>` : sideBadge(p, 92, 'ring' + (p.bot ? ' red' : ''))}
+  const card = (p, cls) => `<div class="wo-player ${cls}"${typeof walkonKit === 'function' ? walkonKit(p) : ''}>${p.team && p.country ? `<div class="wo-flag fl">${flagOf(p.country)}</div>` : sideBadge(p, 92, 'ring' + (p.bot ? ' red' : ''))}
       <div><div class="big">${esc(p.name)}</div>${p.team ? `<div class="nick">${esc(p.team.map(t => t.name).join(' & '))}</div>` : p.nick ? `<div class="nick">„${esc(p.nick)}“</div>` : ''}
-      ${p.walkon ? `<div class="song">Walk-on: ${esc(p.walkon)}</div>` : `<div class="small mut">${!p.team && p.country ? `<span class="fl">${flagOf(p.country)}</span> ` : ''}${p.bot && !p.team ? 'Ø ' + f1(p.avg) : ''}</div>`}</div></div>`;
+      ${p.walkon ? `<div class="song">Walk-on: ${esc(p.walkon)}</div>` : `<div class="small mut">${!p.team && p.country ? `<span class="fl">${flagOf(p.country)}</span> ` : ''}${p.bot && !p.team ? 'Ø ' + f1(p.avg) : ''}</div>`}${typeof walkonGearHTML === 'function' ? walkonGearHTML(p) : ''}</div></div>`;
   let stage;
   if (players.length === 2) {
     const order = players[0].bot ? [0, 1] : [1, 0];
@@ -243,7 +243,7 @@ function renderMatch() {
     let co = needIn ? { text: 'Erst ein Doppel', mine: false } : coFor(th, rem, left);
     if (!co.text && !needIn) co = { text: setupHint(rem, left), su: true };
     const last = [...M.log].reverse().find(x => x.i === i);
-    return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}">
+    return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}"${typeof matchGearStyle === 'function' ? matchGearStyle(side) : ''}>
       <div class="last ${last && last.bust ? 'bust' : ''} ${last && last.score >= 100 ? 'hi' : ''}">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
       ${on ? '<i class="onw">am Wurf</i>' : ''}
       <div class="pn">${sideBadge(side, 26)}<span class="nmx">${esc(side.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
@@ -251,7 +251,7 @@ function renderMatch() {
       <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}${!M.done && onMatchDart(M, i) ? '<span class="mdart">Matchdarts</span>' : ''}</div>
       <div class="rem">${rem}</div>
       <div class="co ${co.mine ? 'mine' : ''} ${co.su ? 'su' : ''}">${co.text && !co.su && !needIn ? co.text.split(' ').map(x => `<span class="cop ${/^D|Bull/.test(x) ? 'd' : ''}">${x}</span>`).join('') : co.text ? `<span class="cos">${co.text}</span>` : ''}</div>
-      <div class="ps"><span>Ø <b>${f1(statAvg(st))}</b></span><span>Darts <b>${M.legDarts[i]}</b></span></div>
+      <div class="ps"><span>Ø <b>${f1(statAvg(st))}</b></span><span>Darts <b>${M.legDarts[i]}</b></span>${typeof matchGearTag === 'function' ? matchGearTag(side) : ''}</div>
     </div>`;
   };
   const vlog = M.log.map((x, k) => [x, k]).reverse().slice(0, 16).map(([x, k]) =>
@@ -449,7 +449,7 @@ function commit(v) {
   let flashed = false;
   if (typeof boardFlash === 'function' && !ev.leg && !ev.match && !ev.nine && !v.bust) {
     const darts = v.darts || guessDarts(v.score, v.finished, v.dartsUsed);
-    flashed = boardFlash(darts, String(ev.score === 180 ? '180!' : v.score), v.darts ? '' : 'guess');
+    flashed = boardFlash(darts, String(ev.score === 180 ? '180!' : v.score), v.darts ? '' : 'guess', typeof sideLook === 'function' ? sideLook(AM.M.p[i]) : null);
   }
   afterVisit(ev, i, pre, flashed);
 }
@@ -519,7 +519,7 @@ function aiTurn() {
     if (k < v.darts.length) {
       const lab = v.darts[k];
       if (spans[k]) { spans[k].textContent = lab; spans[k].classList.remove('e'); }
-      const bd = $('#aib'); if (bd && typeof hitBoardSVG === 'function') bd.innerHTML = hitBoardSVG(v.darts.slice(0, k + 1), { cls: 'opp', newLast: true, seed: M.log.length });
+      const bd = $('#aib'); if (bd && typeof hitBoardSVG === 'function') bd.innerHTML = hitBoardSVG(v.darts.slice(0, k + 1), { cls: 'opp', newLast: true, seed: M.log.length, look: typeof sideLook === 'function' ? sideLook(M.p[i]) : null });
       sum += labelVal(lab);
       const s = $('#aisum'); if (s) s.textContent = `= ${sum}`;
       sfx('dart');

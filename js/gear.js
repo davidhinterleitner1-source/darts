@@ -576,7 +576,7 @@ function gdOrder() {
     if (!v.name.trim() && !cur) v.name = list.length ? `${dartName({})} ${list.length + 1}` : '';
     if (price) book(`Darts nach Maß: ${dartName(v)}`, -price);
     if (cur) { cur.d = v; cur.paid = (cur.paid || 0) + price; }
-    else { const id = ++P.gearId; list.push({ id, d: v, paid: price, at: seasonYear() }); P.dartOn = id; }
+    else { const id = ++P.gearId; list.push({ id, d: v, paid: price, at: seasonYear(), wk: weekNo(curKw()) }); P.dartOn = id; if (typeof tlAdd === 'function') tlAdd('gear', `Neues Dart-Set: „${dartName(v)}“ (${dartSpecText(v)})`); }
     P.equip.darts = 'custom';
     if (price && typeof feedPost === 'function') feedPost({ k: 'me', text: !cur && list.length === 1 ? `Meine neuen Darts sind da: ${gNum(v.g)} Gramm, ${v.w} % Wolfram, ganz nach meinem Geschmack. Jetzt wird trainiert!` : cur ? `Kleines Tuning am Setup: ${dartSpecText(v)}.` : `Neues Set im Schrank: „${dartName(v)}“ – ${dartSpecText(v)}.` });
     toast(price ? (cur ? `„${esc(dartName(v))}“ umgebaut` : `Neue Darts: ${esc(dartName(v))}`) : 'Gespeichert');
@@ -585,7 +585,7 @@ function gdOrder() {
     if (price && S.money < price) return toast(`Dafür fehlen dir ${money(price - S.money)}`);
     if (price) book(cur ? 'Bühnen-Trikot neu bedruckt' : 'Bühnen-Trikot nach eigenem Design', -price);
     if (cur) { cur.s = v; cur.paid = (cur.paid || 0) + price; }
-    else { const id = ++P.gearId; list.push({ id, s: v, paid: price, at: seasonYear() }); P.shirtOn = id; }
+    else { const id = ++P.gearId; list.push({ id, s: v, paid: price, at: seasonYear(), wk: weekNo(curKw()) }); P.shirtOn = id; if (typeof tlAdd === 'function') tlAdd('shirt', `Neues Bühnen-Trikot: ${shirtName({ s: v })}`, { s: v }); }
     P.equip.outfit = 'custom';
     if (price && typeof feedPost === 'function') feedPost({ k: 'me', text: !cur && list.length === 1 ? 'Mein eigenes Bühnen-Trikot ist fertig! Wie gefällt es euch?' : 'Neuer Look für die Bühne – frisch aus der Produktion.', boost: !cur && list.length === 1 ? 1 : 0.5 });
     toast(price ? (cur ? 'Trikot geändert' : 'Dein Trikot ist produziert') : 'Gespeichert');
@@ -646,10 +646,10 @@ function hubGear() {
       <div class="lk-chips">${di.edge ? `<i class="good">Gegner −${gNum(di.edge * 100)} %</i>` : '<i>Kein Spielvorteil</i>'}${act ? `<i>${esc(DART_SHAPES[d.shape][0])}</i><i>Grip ${esc(DART_GRIPS[d.grip][0])}</i>` : ''}</div>
       <div class="lk-btns">${act ? `<button class="btn" onclick="openDartDesigner(${act.id})">${ic('edit', 15)} Bearbeiten</button>` : ''}<button class="btn primary" onclick="openDartDesigner()">${ic('plus', 15)} Neues Set</button></div></div>`;
     h += `<div class="sec">Dein Dart-Schrank<span>${list.length} von ${GEAR_MAX}</span></div><div class="lk-case">
-      ${list.map(x => `<button class="lk-shelf ${x.id === P.dartOn ? 'on' : ''}" onclick="gearSheet('dart',${x.id})"><div class="lk-art">${dartArtSVG(x.d)}</div><div class="lk-lbl"><b>${esc(dartName(x.d))}</b><small>${esc(dartSpecText(x.d))}</small></div>${x.id === P.dartOn ? '<span class="lk-on">Im Einsatz</span>' : ''}</button>`).join('')}
+      ${list.map(x => `<button class="lk-shelf ${x.id === P.dartOn ? 'on' : ''}" onclick="gearSheet('dart',${x.id})"><div class="lk-art">${dartArtSVG(x.d)}</div><div class="lk-lbl"><b>${esc(dartName(x.d))}</b><small>${esc(dartSpecText(x.d))}${x.sold ? ` · ${x.sold.toLocaleString('de-DE')} verkauft` : ''}</small></div>${x.id === P.dartOn ? '<span class="lk-on">Im Einsatz</span>' : ''}</button>`).join('')}
       <button class="lk-shelf std ${!P.dartOn ? 'on' : ''}" onclick="${P.dartOn ? "gearUse('dart',0)" : ''}"><div class="lk-art">${dartArtSVG({ w: 80, shape: 'straight', grip: 'ring', fpat: 'solid', f1: '#4a4f5c' })}</div><div class="lk-lbl"><b>${dartSponsored() ? 'Darts vom Ausrüster' : 'Standard-Darts'}</b><small>${!P.dartOn ? 'Im Einsatz' : 'Antippen zum Wechseln'}</small></div></button>
       ${list.length < GEAR_MAX ? `<button class="lk-new" onclick="openDartDesigner()">${ic('plus', 20)}<span>Neues Set gestalten</span><small>Gewicht, Barrel, Optik, Spitze, Schaft und Flights</small></button>` : ''}</div>
-      <p class="hint">Antippen zeigt die Werte – dort kannst du ein Set nutzen, umbauen, als Vorlage nehmen oder verkaufen. Nur neue Spitzen, Schäfte oder Flights sind günstig, ein neuer Barrel kostet den vollen Preis.</p>`;
+      <p class="hint">Antippen zeigt die Werte – dort kannst du ein Set nutzen, umbauen, als Vorlage nehmen oder verkaufen. Nur neue Spitzen, Schäfte oder Flights sind günstig, ein neuer Barrel kostet den vollen Preis.</p>${topGearHTML()}`;
   } else {
     const s = shirtSpec(), si = shirtItem();
     h += `<div class="lk-hero shirt"><span class="kicker">Auf der Bühne</span><div class="lk-hero-art">${shirtSVG(s, 'front')}${shirtSVG(s, 'back')}</div>
@@ -657,7 +657,7 @@ function hubGear() {
       <div class="lk-chips">${si.pop ? '<i class="good">Popularität +15 %</i><i>Markenfarben</i>' : '<i>Noch kein eigenes Trikot</i>'}</div>
       <div class="lk-btns">${act ? `<button class="btn" onclick="openShirtDesigner(${act.id})">${ic('edit', 15)} Bearbeiten</button>` : ''}<button class="btn primary" onclick="openShirtDesigner()">${ic('plus', 15)} Neues Trikot</button></div></div>`;
     h += `<div class="sec">Dein Kleiderschrank<span>${list.length} von ${GEAR_MAX}</span></div><div class="lk-rack">
-      ${list.map(x => `<button class="lk-hang ${x.id === P.shirtOn ? 'on' : ''}" onclick="gearSheet('shirt',${x.id})"><svg class="lk-hanger" viewBox="0 0 60 18" aria-hidden="true"><path d="M30 2a3 3 0 1 1 3 3c-2 0-3 1.4-3 3v1L4 16h52L30 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>${shirtSVG(x.s, 'front')}<b>${esc(shirtName(x))}</b>${x.id === P.shirtOn ? '<span class="lk-on">Auf der Bühne</span>' : ''}</button>`).join('')}
+      ${list.map(x => `<button class="lk-hang ${x.id === P.shirtOn ? 'on' : ''}" onclick="gearSheet('shirt',${x.id})"><svg class="lk-hanger" viewBox="0 0 60 18" aria-hidden="true"><path d="M30 2a3 3 0 1 1 3 3c-2 0-3 1.4-3 3v1L4 16h52L30 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>${shirtSVG(x.s, 'front')}<b>${esc(shirtName(x))}</b>${x.sold ? `<small class="lk-sold">${x.sold.toLocaleString('de-DE')} verkauft</small>` : ''}${x.id === P.shirtOn ? '<span class="lk-on">Auf der Bühne</span>' : ''}</button>`).join('')}
       ${list.length < GEAR_MAX ? `<button class="lk-new" onclick="openShirtDesigner()">${ic('plus', 20)}<span>Neues Trikot</span><small>Farben, Muster, Schnitt, Logo, Rücken</small></button>` : ''}</div>
       ${P.shirtOn ? `<button class="rowbtn" style="margin-top:10px" onclick="gearUse('shirt',0)">${ic('undo', 18)}<span>Standard-Trikot tragen</span></button>` : ''}`;
   }
@@ -692,3 +692,108 @@ if (typeof ACHIEVEMENTS !== 'undefined') ACHIEVEMENTS.push(
   { id: 'gear_darts', t: 'Sammler', d: 'Habe 5 Dart-Sets im Schrank', c: s => !!(s.pro && s.pro.darts && s.pro.darts.length >= 5) },
   { id: 'gear_shirts', t: 'Modebewusst', d: 'Habe 3 eigene Trikots im Kleiderschrank', c: s => !!(s.pro && s.pro.shirts && s.pro.shirts.length >= 3) },
 );
+
+/* ---------------- KI-Spieler: eigenes Dart-Setup und Trikot ---------------- */
+const NATION_KIT = { GER: ['#16181f', '#e8453c', '#f0b323'], NED: ['#ff7a1a', '#16181f', '#f4f2ee'], ENG: ['#f4f2ee', '#e8453c', '#1d3b8f'], SCO: ['#1d3b8f', '#f4f2ee', '#7fd6f0'],
+  WAL: ['#e8453c', '#24a85a', '#f4f2ee'], IRL: ['#24a85a', '#f4f2ee', '#ff7a1a'], NIR: ['#f4f2ee', '#1d3b8f', '#e8453c'], BEL: ['#16181f', '#f0b323', '#e8453c'], AUT: ['#e8453c', '#f4f2ee', '#16181f'],
+  POL: ['#f4f2ee', '#e8453c', '#16181f'], AUS: ['#f0b323', '#0f5c34', '#f4f2ee'], USA: ['#1d3b8f', '#e8453c', '#f4f2ee'], SWE: ['#3d7fe0', '#ffe16b', '#16181f'], JPN: ['#f4f2ee', '#e8453c', '#16181f'],
+  SUI: ['#e8453c', '#f4f2ee', '#16181f'], POR: ['#0f5c34', '#e8453c', '#f0b323'], CAN: ['#e8453c', '#f4f2ee', '#16181f'], ITA: ['#3d7fe0', '#f4f2ee', '#24a85a'], ESP: ['#e8453c', '#f0b323', '#16181f'] };
+const AI_GEAR = new Map();
+function aiGear(p) {
+  if (!p) return null;
+  const key = p.id + ':' + p.name;
+  if (AI_GEAR.has(key)) return AI_GEAR.get(key);
+  const rnd = gRng(gHash('gear:' + p.name) ^ Math.imul((p.id || 0) + 7, 2654435761)), pk = a => gPick(rnd, a);
+  const strong = (p.avg || 80) >= 92, pal = NATION_KIT[p.country] && rnd() < 0.55 ? NATION_KIT[p.country] : null;
+  const cols = GEAR_COLORS.filter(c => c !== '#4a4f5c');
+  const c1 = pal ? pal[0] : pk(cols), c2 = pal ? pal[1] : pk(cols.filter(c => c !== c1)), c3 = pal ? pal[2] : pk(['#f4f2ee', '#16181f', '#f0b323', '#c0c6cf'].filter(c => c !== c1 && c !== c2));
+  const d = dartNorm({ g: Math.round((18 + rnd() * 8) * 2) / 2, len: Math.round(40 + rnd() * 14), dia: +(6.2 + rnd() * 1.8).toFixed(1), w: strong ? pk([90, 95, 97, 97]) : pk([80, 85, 90, 90, 95]),
+    shape: pk(Object.keys(DART_SHAPES)), grip: pk(['ring', 'ring', 'micro', 'shark', 'knurl', 'pixel', 'double', 'wave']), zone: pk(['full', 'full', 'front', 'middle', 'rear']), depth: pk([1, 2, 2, 3]),
+    coat: pk(['silver', 'silver', 'black', 'black', 'gold', 'blue', 'red', 'green', 'purple', 'copper']), finish: pk(['gloss', 'gloss', 'matt', 'brushed']), acc: pk(['none', 'none', 'rings', 'front', 'rear', 'stripe']), ac: c2,
+    plen: pk([26, 30, 30, 34, 38]), ptype: pk(['smooth', 'smooth', 'grooved', 'facet']), pcol: pk(['silver', 'silver', 'black', 'gold']), shaft: pk(['xs', 's', 's', 'is', 'm', 'm']), smat: pk(['nylon', 'nylon', 'alu', 'carbon', 'titan']), sc: pk([c1, c2, '#16181f']),
+    spin: pk(['fix', 'fix', 'spin']), fl: pk(['std', 'std', 'small', 'slim', 'pear', 'kite', 'fan']), fpat: pk(['solid', 'split', 'stripe', 'flame', 'star', 'init', 'bolt', 'ring', 'check']), f1: c1, f2: c2, fthk: pk([75, 100, 100, 150]) });
+  const s = shirtNorm({ c1, c2, c3, pat: pk(Object.keys(SHIRT_PAT)), pc: pk(['c2', 'c2', 'c3']), side: pk(['none', 'none', 'c2', 'c3']), collar: pk(Object.keys(SHIRT_COLLAR)), colc: pk(['c2', 'c3']),
+    sleeve: rnd() < 0.15 ? 'long' : 'short', slc: pk(['c1', 'c1', 'c2']), cuff: pk(['c2', 'c3']), logo: pk(['mono', 'dart', 'star', 'crown', 'bolt', 'target']), lpos: pk(['l', 'l', 'm']), lsize: 2, flag: 'on', back: (p.nick || p.name.split(' ').slice(-1)[0]).slice(0, 14) });
+  const g = { d, s };
+  AI_GEAR.set(key, g);
+  return g;
+}
+// Ausrüstung einer Match-Seite (Karriere): du mit deinem Schrank, KI-Profis mit ihrem Setup
+function sideGear(side) {
+  if (!side || side.team || typeof S === 'undefined' || !S || !S.pro) return null;
+  if (!side.bot) {
+    if (side.id !== 0 && side.name !== U().name) return null;
+    const a = gearActive('dart'), b = gearActive('shirt');
+    return a || b ? { d: a ? dartNorm(a.d) : null, s: b ? shirtNorm(b.s) : null, me: true } : null;
+  }
+  const p = side.id != null && side.id !== 0 ? P(side.id) : S.players.find(q => q.name === side.name && !q.user);
+  if (!p) return null;
+  // Gegner-Namen tragen das eigene Rückenschild
+  const g = aiGear(p); return { d: g.d, s: g.s };
+}
+function sideLook(side) { const g = sideGear(side); return g && g.d ? dartLook(g.d) : null; }
+function dartLook(d) {
+  d = dartNorm(d);
+  const co = d.coat === 'custom' ? d.cc : d.coat === 'rainbow' ? '#9b6cf2' : DART_COATS[d.coat][2][1];
+  return { b: co, f1: d.f1, f2: d.f2 };
+}
+function gearShort(d) { d = dartNorm(d); return `${gNum(d.g)} g · ${DART_SHAPES[d.shape][0]}`; }
+// Anzeigetafel: Streifen in den Trikotfarben und das Gewicht der Darts
+function matchGearStyle(side) { const g = sideGear(side); return g && g.s ? ` style="--k1:${g.s.c1};--k2:${g.s.c2}" data-kit="1"` : ''; }
+function matchGearTag(side) { const g = sideGear(side); return g && g.d ? `<span class="pgear" title="${esc(dartSpecText(g.d))}">${ic('target', 11)} ${gNum(g.d.g)} g</span>` : ''; }
+// Walk-on: Trikot, Darts und Kurzbeschreibung
+function walkonGearHTML(side) {
+  const g = sideGear(side); if (!g) return '';
+  return `<div class="wo-gear">${g.s ? shirtSVG(g.s, 'front') : ''}${g.d ? `<div class="wo-gd">${dartArtSVG(g.d)}<small>${esc(gearShort(g.d))}</small></div>` : ''}</div>`;
+}
+function walkonKit(side) { const g = sideGear(side); return g && g.s ? ` style="--k1:${g.s.c1};--k2:${g.s.c2}"` : ''; }
+// Profil eines Spielers: sein Material
+function gearProfileHTML(p) {
+  if (!p) return '';
+  if (p.user) { const a = gearActive('dart'), b = gearActive('shirt'); if (!a && !b) return ''; }
+  const g = p.user ? { d: dartSpec(), s: shirtSpec() } : aiGear(p), st = dartStats(g.d);
+  return `<div class="sec">Ausrüstung</div><div class="card pgear-card"><div class="pg-art">${shirtSVG(g.s, 'front')}<div>${dartArtSVG(g.d)}</div></div>
+    <p class="hint nomt"><b>${esc(dartSpecText(g.d))}</b> · ${esc(DART_SHAPES[g.d.shape][0])}, Grip ${esc(DART_GRIPS[g.d.grip][0])}, Flights ${esc(DART_FLIGHTS[g.d.fl])}, Schaft ${esc(DART_SHAFT[g.d.shaft][0].toLowerCase())}</p>
+    <div class="pg-stats">${st.map(([t, v]) => `<span>${t} <b>${v}</b></span>`).join('')}</div></div>`;
+}
+// Ausrüstungs-Seite: womit spielen die Top 10?
+function topGearHTML() {
+  const top = typeof ranking === 'function' ? ranking().filter(p => !p.user && !p.retired).slice(0, 10) : [];
+  if (!top.length) return '';
+  return `<div class="sec">Was die Top 10 spielen</div><div class="list tg-list">${top.map(p => { const g = aiGear(p); return `<div class="li" onclick="showProfile(${p.id})"><span class="kw">#${rankOf(p.id)}</span><div class="nmc"><b>${esc(p.name)}</b><small>${esc(dartSpecText(g.d))}</small></div><div class="tg-art">${dartArtSVG(g.d)}</div></div>`; }).join('')}</div>`;
+}
+
+/* ---------------- Fan-Shop: deine Designs verkaufen sich ---------------- */
+// Wie gut kommt ein Design an? (fest je Design, dazu Neuheit und Bühne)
+function designAppeal(kind, x) {
+  const v = kind === 'dart' ? x.d : x.s;
+  const r = gRng(gHash(JSON.stringify(v)))();
+  let a = 0.7 + r * 0.6;
+  if (kind === 'shirt') { a += v.pat !== 'plain' ? 0.12 : 0; a += v.num ? 0.05 : 0; a += new Set([v.c1, v.c2, v.c3]).size === 3 ? 0.06 : 0; }
+  else { a += v.coat === 'gold' || v.coat === 'rainbow' || v.coat === 'custom' ? 0.1 : 0; a += v.eng ? 0.05 : 0; a += v.acc !== 'none' ? 0.05 : 0; }
+  return a;
+}
+function designNovelty(x) { const age = x.wk != null ? Math.max(0, weekNo(curKw()) - x.wk) : 30; return 1 + 1.2 * Math.exp(-age / 8); }
+// m = Merch-Umsatz der Woche, s = Signature-Darts-Umsatz: werden auf deine Designs verteilt; mehr Auswahl = etwas mehr Umsatz
+function gearSales(m, s) {
+  if (!S || !S.pro) return [m, s];
+  const P = pro(); gearMig(P);
+  const split = (kind, total, unitPrice) => {
+    const list = gearList(kind); if (!list.length || total <= 0) return total;
+    const on = kind === 'dart' ? P.dartOn : P.shirtOn;
+    const w = list.map(x => designAppeal(kind, x) * designNovelty(x) * (x.id === on ? 2 : 1));
+    const variety = 1 + Math.min(0.25, (list.length - 1) * 0.05);
+    const tot = Math.round(total * variety), W = w.reduce((a, b) => a + b, 0);
+    list.forEach((x, i) => { const rev = tot * w[i] / W; x.rev = Math.round((x.rev || 0) + rev); x.sold = (x.sold || 0) + Math.max(0, Math.round(rev / unitPrice)); x.wkRev = Math.round(rev); });
+    return tot;
+  };
+  return [split('shirt', m, 18), split('dart', s, 22)];
+}
+function bestsellerHTML() {
+  if (!S || !S.pro) return '';
+  const all = [...gearList('shirt').map(x => ['shirt', x]), ...gearList('dart').map(x => ['dart', x])].filter(([, x]) => x.sold > 0).sort((a, b) => b[1].sold - a[1].sold);
+  if (!all.length) return '';
+  return `<div class="sec">Bestseller im Fan-Shop</div><div class="card bsell">${all.slice(0, 6).map(([k, x], i) => `<div class="bs-row" onclick="openLocker('${k}')"><i class="bs-rk ${i === 0 ? 'top' : ''}">${i + 1}</i><div class="bs-art ${k}">${k === 'dart' ? dartArtSVG(x.d) : shirtSVG(x.s, 'front')}</div>
+    <div class="nmc"><b>${esc(k === 'dart' ? dartName(x.d) : shirtName(x))}</b><small>${x.sold.toLocaleString('de-DE')} verkauft · ${shortMoney(x.rev || 0)} Umsatz${x.wkRev ? ` · zuletzt ${money(x.wkRev)}/Woche` : ''}</small></div></div>`).join('')}
+    <p class="hint">Fans kaufen deine Trikots (ab den Fan-Shirts) und Dart-Sets (sobald deine Signature-Darts im Handel sind). Was du auf der Bühne trägst und neue Designs verkaufen sich am besten, mehr Auswahl bringt etwas mehr Umsatz.</p></div>`;
+}

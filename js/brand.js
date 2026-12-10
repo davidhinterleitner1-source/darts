@@ -36,6 +36,7 @@ function hireMgr(id) {
   if (popOf() < m.need) return toast(`${esc(m.role)} nimmt nur Spieler ab Popularität ${m.need}`);
   if (B.mgr) brandFlush();
   B.mgr = { id, since: seasonYear(), m: Object.assign({}, m) };
+  if (typeof tlAdd === 'function') tlAdd('mgr', `Manager: ${m.role} (${m.n})`);
   addNews(`Neuer Manager: ${m.n} (${m.role}) kümmert sich ab sofort um deine Verträge – für ${Math.round(m.cut * 100)} %.`, 'good');
   if (typeof feedPost === 'function') feedPost({ k: 'media', a: R.pick(MEDIA_OUTLETS), text: `${U().name} wird künftig von ${m.role} vertreten.` });
   save(); renderHub();
@@ -109,6 +110,7 @@ function buyMerch() {
   book(`Merch: ${nx.n} (Produktion)`, -nx.cost);
   B.merch++;
   addNews(`Merch: ${nx.n} ist auf dem Markt!`, 'good');
+  if (typeof tlAdd === 'function') tlAdd('merch', `Merch: ${nx.n}`);
   if (typeof feedPost === 'function') feedPost({ k: 'me', text: `Neu: ${nx.n}! Danke an alle, die mich unterstützen.`, boost: 1 });
   save(); renderHub();
 }
@@ -137,6 +139,7 @@ function sigWeek(spike) {
     if (bwk() >= sg.ready) {
       sg.live = true;
       addNews(`Die „${sg.name}“-Darts sind im Handel!`, 'big');
+      if (typeof tlAdd === 'function') tlAdd('sig', `Eigene Signature-Darts „${sg.name}“ im Handel`);
       if (typeof paperAdd === 'function') paperAdd(70, `Eigene Darts für ${U().name}`, `Die „${sg.name}“ sind ab sofort erhältlich.`, 'me');
       if (typeof feedPost === 'function') feedPost({ k: 'me', text: `Meine eigenen Darts sind da: „${sg.name}“. Ich hoffe, ihr trefft damit so gut wie ich!`, boost: 2 });
     }
@@ -159,6 +162,7 @@ function buildAcad() {
   book(`Akademie: ${nx.n}`, -nx.cost);
   if (!B.acad) B.acad = { lvl: 1, rep: 20, students: 4, since: seasonYear(), city: homeCity(), grads: [], ms: {} };
   else B.acad.lvl++;
+  if (typeof tlAdd === 'function') tlAdd('acad', B.acad.lvl === 1 ? `Eigene Darts-Schule in ${B.acad.city} eröffnet` : `Ausbau zur ${ACAD[B.acad.lvl - 1].n}`);
   addNews(B.acad.lvl === 1 ? `Eröffnung in ${B.acad.city}: Deine eigene Darts-Schule nimmt die ersten Schüler auf.` : `Ausbau: Aus deiner Schule wird ${acadName()}.`, 'big');
   if (typeof paperAdd === 'function') paperAdd(65, `${U().name} eröffnet ${acadName()}`, 'Der Profi will der nächsten Generation etwas zurückgeben.', 'me');
   if (typeof popAdd === 'function') popAdd(1.5);
@@ -208,7 +212,8 @@ function brandWeek(T, ev, userIn) {
   B.lastWk = wk;
   if (first) B.accWk = wk;
   const spike = userIn && T.winner === 0 ? (EV[T.type] && EV[T.type].major ? 4 : 2) : 1;
-  const m = merchWeek(spike), s = sigWeek(spike), a = acadWeek();
+  let m = merchWeek(spike), s = sigWeek(spike); const a = acadWeek();
+  if (typeof gearSales === 'function') [m, s] = gearSales(m, s);
   B.acc.merch += m; B.acc.sig += s; B.acc.acad += a;
   // alle 4 Wochen abrechnen
   if (wk - B.accWk >= 4) brandFlush();
@@ -297,6 +302,7 @@ function hubBrand() {
     <div class="bl-head">${typeof shirtSVG === 'function' ? shirtSVG(shirtSpec(), 'back', { w: 58 }) : ''}<div><b>${B.merch ? esc(MERCH[B.merch - 1].n) : 'Deine Kollektion'}</b><small>${B.merch ? `Etwa ${money(merchWeek(1))} pro Woche` : 'Noch keine Fanartikel – verkauft wird dein Trikot-Design.'}</small></div></div>
     ${MERCH.map((x, i) => brandStep(i, B.merch, x.n, `${esc(x.d)}${i >= B.merch && pop < x.need ? ' Ab Popularität ' + x.need + '.' : ''}`, `<button class="btn sm ${pop < x.need ? '' : 'primary'}" ${pop < x.need ? 'disabled' : ''} onclick="buyMerch()">${money(x.cost)}</button>`)).join('')}
     ${B.merch ? `<p class="hint">Nach Titeln verkaufst du ein Vielfaches. ${seasonYear()}: ${money(y.merch + B.acc.merch)}.</p>` : ''}</div>`;
+  h += typeof bestsellerHTML === 'function' ? bestsellerHTML() : '';
   // Signature-Darts – basieren auf deinem Dart-Design
   const sg = B.sig, dsp = typeof dartSpec === 'function' ? dartSpec() : null;
   h += `<div class="sec">Signature-Darts</div><div class="card bsig wrapl">${dsp ? `<div class="bs-art">${dartArtSVG(dsp, { w: 300 })}</div>` : ''}

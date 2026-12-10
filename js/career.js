@@ -993,6 +993,7 @@ function finishTour(T, silent) {
   if (!silent && typeof paperAfterTour === 'function') paperAfterTour(T, ev, all.has(0));
   if (typeof careerPathAfterTour === 'function') careerPathAfterTour(T, ev, silent);
   if (!silent && typeof brandWeek === 'function') brandWeek(T, ev, all.has(0));
+  if (!silent && typeof lifeWeekTick === 'function') lifeWeekTick();
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
@@ -1365,6 +1366,7 @@ function recordUserMatch(M, kind, oppId) {
   if (typeof chalAfterMatch === 'function') chalAfterMatch(M);
   if (typeof storyAfterMatch === 'function') storyAfterMatch(M, kind, oppId);
   if (typeof proAfterMatch === 'function') proAfterMatch(M, kind, oppId);
+  if (typeof lifeAfterMatch === 'function') lifeAfterMatch(M, kind, oppId);
   // Karriere-Matches zählen auch für den Trainingsplan des eigenen Profils
   if (!M.sim && typeof planEvent === 'function' && typeof APP !== 'undefined' && APP && !(M.p && M.p[0] && M.p[0].team)) planEvent(APP.main, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
   if (!M.sim && st.s180 >= 3) addNews(`${st.s180} × 180 in einem Match.`, 'good');
