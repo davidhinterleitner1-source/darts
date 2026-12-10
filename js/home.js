@@ -346,7 +346,6 @@ function matchSettingsHTML() {
       sgSwitch('grid', 'c-blue', 'Einzeldart-Eingabe als Standard', 'jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik', st.dartInput, set('dartInput'))])
     + sgGroup('Anzeige im Match', [
       sgSwitch('expand', 'c-purple', 'Großanzeige', 'Restpunkte riesig – gut lesbar vom Oche', st.bigView, set('bigView')),
-      sgSwitch('target', 'c-teal', 'Dartboard anzeigen', 'zeigt, wo die Darts stecken – bei Score-Eingabe geschätzt', st.board !== false, set('board')),
       sgSwitch('sun', 'c-gold', 'Bildschirm wach halten', 'während Matches und Training', st.wake, set('wake'))])
     + sgGroup('Bots', [sgSeg('bot', 'c-gray', 'Tempo der Bot-Würfe', [['fast', 'Schnell'], ['normal', 'Normal'], ['slow', 'Langsam']], st.speed || 'normal', v => `APP.settings.speed='${v}';saveApp();go('profile')`)])
     + `<div class="sg-tip">${sgIc('mic', 'c-red')}<div><b>Spracheingabe</b><p>Im Match aufs Mikrofon tippen und Scores ansagen („hundertvierzig“, „Check“, „No Score“, „Zurück“). Bei der Einzeldart-Eingabe und im Cricket: „Triple zwanzig, Single fünf, Doppel sechzehn“.${voiceSupported() ? '' : ' <b>Dieser Browser unterstützt keine Spracheingabe.</b>'}</p></div></div>`;

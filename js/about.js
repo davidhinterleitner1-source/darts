@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 67;
+const APP_BUILD = 68;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Match: Restpunkte am iPhone nicht mehr oben abgeschnitten, Legs-Anzeige größer, keine Dartboard-Einblendung mehr',
     'Deine Ausrüstung im Match: Walk-on mit Trikot und Darts, Trikotfarben auf der Anzeigetafel, deine Darts im Trefferbild',
     'Jeder Profi hat jetzt eigene Darts und ein eigenes Trikot – im Profil, beim Walk-on und als „Was die Top 10 spielen“',
     'Fan-Shop: deine Dart-Sets und Trikots verkaufen sich, mit Bestseller-Liste auf der Marken-Seite',

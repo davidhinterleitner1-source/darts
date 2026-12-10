@@ -272,7 +272,6 @@ function renderMatch() {
   else {
     const cur = thrower(M);
     input = `<div class="input"><div class="ai-throw" id="aiz"><div class="ai-k"><span class="kicker">${M.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${M.done ? 'Match beendet' : esc(cur.name)}</b></div>
-      ${typeof boardOn === 'function' && boardOn() && !M.done ? `<div class="aib" id="aib">${hitBoardSVG([], { cls: 'opp' })}</div>` : ''}
       <div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div></div></div>`;
   }
   show(`<div class="match ${big ? 'bigview' : ''}">
@@ -446,11 +445,7 @@ function commit(v) {
   if (AM.replay) { const r = AM.replay; AM.replay = null; if (!ev.leg) replayLater(r); }
   sfx('dart');
   callScore(ev, i);
-  let flashed = false;
-  if (typeof boardFlash === 'function' && !ev.leg && !ev.match && !ev.nine && !v.bust) {
-    const darts = v.darts || guessDarts(v.score, v.finished, v.dartsUsed);
-    flashed = boardFlash(darts, String(ev.score === 180 ? '180!' : v.score), v.darts ? '' : 'guess', typeof sideLook === 'function' ? sideLook(AM.M.p[i]) : null);
-  }
+  const flashed = false; // keine Dartboard-Einblendung mehr nach der Aufnahme
   afterVisit(ev, i, pre, flashed);
 }
 function undo() {

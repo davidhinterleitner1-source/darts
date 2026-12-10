@@ -3960,3 +3960,21 @@ html[data-theme="light"] .pg-stats span { background: rgba(0,0,0,.04); }
 .alb-mini { width: 86px; }
 .alb-mini .acard b { font-size: 10px; -webkit-line-clamp: 1; }
 .alb-mini .acard small { font-size: 8.5px; }
+
+/* Build 68: Restpunkte nicht mehr oben abgeschnitten (iOS schneidet Verlaufstext an der Zeilenbox ab), Legs deutlicher */
+.sb .pl .rem, .match.bigview .sb .pl .rem, .match.bigview .sb .pl.on .rem { padding-top: .14em; padding-bottom: .02em; overflow: visible; }
+.sbar.v6 { margin-top: 10px; border: 1px solid rgba(255,255,255,.12); }
+.sbs { gap: 12px; }
+.sbs b, .sbar > b { font-size: 44px; padding: 8px 0 4px; color: #e6e9ef; }
+.lpips { gap: 6px; }
+.lpips em { width: 12px; height: 12px; background: transparent; border: 2px solid rgba(255,255,255,.35); box-sizing: border-box; }
+.lpips em.w { border-color: transparent; }
+.sbar.v6 .sbar-c { padding: 6px 14px; }
+.sbar.v6 .sbar-c span { font-size: 12px; }
+.sbar.v6 .sbar-c small { font-size: 17px; }
+.sbar.v6 .sbar-c em { font-size: 11px; }
+@media (max-height: 880px) and (min-height: 701px) { .sbs b { font-size: 40px; padding-top: 7px; } }
+@media (max-height: 700px) { .sbs b { font-size: 34px; padding: 6px 0 3px; } .lpips em { width: 10px; height: 10px; } .lpips { gap: 5px; } .sbs { padding: 0 10px; } }
+html[data-theme="light"] .sbs b { color: #5b6070; }
+html[data-theme="light"] .lpips em:not(.w) { background: transparent; border-color: rgba(0,0,0,.25); }
+html[data-theme="light"] .sbar.v6 { border-color: rgba(0,0,0,.1); }
