@@ -438,7 +438,7 @@ function newCareer(o, slot) {
   S.ledger = [];
   S.goals = makeGoals();
   announcePL();
-  addMail({ type: 'info', from: 'Tour-Büro', subject: `Willkommen zur Saison ${seasonYear()}`, body: `Hallo ${o.name.split(' ')[0]},\n\nwillkommen auf der Tour! Dein Wohnort ist ${homeCity()} – von dort aus planst du deine Reisen. Flüge, Fahrten und Hotels zahlst du selbst, die Kosten siehst du vor jedem Turnier.\n\n${o.startCard ? 'Deine Tour Card ist aktiv – los geht es mit der Players Series.' : 'Ohne Tour Card führt dein Weg über die Q-School in KW 3 oder die Challenge Tour.'}\n\nSponsoren melden sich bei dir, sobald du auf dich aufmerksam machst.\n\nViel Erfolg!\nDas Tour-Büro` });
+  addMail({ type: 'info', from: 'Tour-Büro', subject: `Willkommen zur Saison ${seasonYear()}`, body: `Hallo ${o.name.split(' ')[0]},\n\nwillkommen auf der Tour! Dein Wohnort ist ${homeCity()} – von dort aus planst du deine Reisen. Flüge, Fahrten und Hotels zahlst du selbst, die Kosten siehst du vor jedem Turnier.\n\n${o.startCard ? 'Deine Tour Card ist aktiv – los geht es mit der ' + evName('pc', 'Players Series') + '.' : 'Ohne Tour Card führt dein Weg über die Q-School in KW 3 oder die Challenge Tour.'}\n\nSponsoren melden sich bei dir, sobald du auf dich aufmerksam machst.\n\nViel Erfolg!\nDas Tour-Büro` });
   maybeSponsorMail('start');
   if (typeof compactSave === 'function') compactSave(false);
   save();
@@ -950,7 +950,7 @@ function finishTour(T, silent) {
   }
   if (T.type === 'plo') {
     const pos = plTable().map(r => r.id);
-    [95000, 90000, 85000, 80000].forEach((amt, i) => { const p = P(pos[4 + i]); if (!p) return; p.earn += amt; if (p.user) { book('Elite League Endplatzierung', amt); S.earnings += amt; } });
+    [95000, 90000, 85000, 80000].forEach((amt, i) => { const p = P(pos[4 + i]); if (!p) return; p.earn += amt; if (p.user) { book(evName('pl', 'Elite League') + ' Endplatzierung', amt); S.earnings += amt; } });
   }
 
   // Q-School
@@ -1015,7 +1015,7 @@ function grantCard(p, silent, text) {
   p.cardUntil = S.season + 1;
   if (p.user) {
     S.flags.card = true;
-    if (!silent) addMail({ type: 'info', from: 'Tour-Büro', subject: 'Deine Tour Card', body: `Glückwunsch!\n\n${text}\n\nDeine Tour Card ist gültig bis Ende ${seasonYear(p.cardUntil)}. Damit bist du bei allen Players-Series-Turnieren startberechtigt und kannst dich für die Euro Tour qualifizieren.\n\nDas Tour-Büro` });
+    if (!silent) addMail({ type: 'info', from: 'Tour-Büro', subject: 'Deine Tour Card', body: `Glückwunsch!\n\n${text}\n\nDeine Tour Card ist gültig bis Ende ${seasonYear(p.cardUntil)}. Damit bist du bei allen Turnieren der ${evName('pc', 'Players Series')} startberechtigt und kannst dich für die ${evName('et', 'Euro Tour')} qualifizieren.\n\nDas Tour-Büro` });
   }
   if (!silent) addNews(text, p.user ? 'big' : 'info');
 }
@@ -1395,7 +1395,7 @@ const ACHIEVEMENTS = [
   { id: 'card', t: 'Tour Card', d: 'Hole dir eine Tour Card', c: s => !!s.flags.card },
   { id: 'title1', t: 'Erster Titel', d: 'Gewinne ein Turnier', c: s => s.titles.length >= 1 },
   { id: 'titles10', t: 'Seriensieger', d: 'Gewinne 10 Turniere', c: s => s.titles.length >= 10 },
-  { id: 'pl', t: 'Elite League', d: 'Qualifiziere dich für die Elite League', c: s => !!(s.pl && s.pl.players.includes(0)) },
+  { id: 'pl', get t() { return evName('pl', 'Elite League'); }, get d() { return 'Qualifiziere dich für die ' + evName('pl', 'Elite League'); }, c: s => !!(s.pl && s.pl.players.includes(0)) },
   { id: 'major', t: 'Major-Champion', d: 'Gewinne ein Major', c: s => s.titles.some(t => t.major) },
   { id: 'wc', t: 'Weltmeister', d: 'Gewinne die Weltmeisterschaft', c: s => s.titles.some(t => t.type === 'wc') },
   { id: 'top64', t: 'Top 64', d: 'Erreiche die Top 64 der Weltrangliste', c: s => rankOf(0) <= 64 && oom(U()) > 0 },

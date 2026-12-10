@@ -82,7 +82,7 @@ function renderPlay() {
   }
   const meta = readMeta(), li = meta.last && meta[meta.last] && hasSlot(meta.last) ? meta[meta.last] : null;
   if (li) h += `<button class="career-cont" onclick="openSlot(${meta.last})">
-      <div class="cc-rank"><span>Welt</span><b class="${li.rank ? '' : 'nr'}">${li.rank || 'NR'}</b></div>
+      <div class="cc-rank"><span>Welt</span><b class="${li.rank ? (String(li.rank).length > 2 ? 'l' + Math.min(4, String(li.rank).length) : '') : 'nr'}">${li.rank || 'NR'}</b></div>
       <div class="cc-text"><span class="kicker">Karriere fortsetzen · Saison ${li.year}</span><b>${esc(li.name)}</b><small>Als Nächstes: ${esc(li.next || '')}</small></div>${ic('play', 22)}</button>`;
   else h += `<button class="career-cont career-new" onclick="renderCareerMenu()">
       <div class="cc-rank">${ic('trophy', 34)}</div>

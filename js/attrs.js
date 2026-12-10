@@ -197,7 +197,7 @@ function oppAnalysis() {
     <div class="sec">Tipps</div><div class="an-tips">${scoutTips(a, p).map(x => `<p>${ic('target', 14)}<span>${x}</span></p>`).join('')}</div>
     <div class="sec">Form</div>
     <div class="statline"><div><b>${sa ? f1(sa * diffFactor()) : '–'}</b><span>Ø ${seasonYear()}</span></div><div><b>${p.sw}–${p.sl}</b><span>Matches</span></div><div><b>${p.s180 || 0}</b><span>180er</span></div><div><b>${p.hiCo || '–'}</b><span>High Finish</span></div></div>
-    ${rec.length ? `<div class="recent" style="margin-top:10px">${rec.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
+    ${rec.length ? `<div class="recent" style="margin-top:10px">${rec.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(shortEvName(r.e).slice(0, 14))}</span>`).join('')}</div>` : ''}
     <div class="sec">Duelle mit dir · ${h ? h.w + ':' + h.l : '0:0'}</div>
     ${log.length ? `<div class="list">${log.map(x => `<div class="li"><div class="kw">${x.y}</div><div class="nmc"><b>${esc(x.e)}</b><small>${x.sim ? 'simuliert' : 'Dein Ø ' + f1(x.a)}</small></div><div class="val ${x.w ? 'green' : 'redt'}">${esc(x.s)}</div></div>`).join('')}</div>` : '<p class="hint">Noch kein Duell.</p>'}
     <p class="hint">Dein Gesamtwert: <b>${me.ovr}</b> · seiner: <b>${a.ovr}</b>. Die Siegchance ist eine Schätzung aus ${160} simulierten Matches.</p>

@@ -428,6 +428,46 @@ try {
   console.log('Checkout-Wege: Profi-Tabelle für 1–3 Darts vollständig, persönliche Wege nur gleich gebaut und ohne Bull');
 } catch (e) { errors.push('Checkout: ' + e.message); }
 
+// ---------- Mod-Namen überall, gesperrte Pokale ohne Filter, Weltrang-Box ----------
+try {
+  const ui = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8'), css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8'), home = fs.readFileSync(path.join(ROOT, 'js', 'home.js'), 'utf8');
+  const a = ui.indexOf('// Turnierart zum Anzeigen'), b = ui.indexOf('function tierBadge(');
+  if (a < 0 || b < a) throw new Error('tierName fehlt in ui.js');
+  vm.runInContext(ui.slice(a, b) + '\nvar __shown = ""; var show = function (h) { __shown = h; };', ctx);
+  const r = run(`(() => {
+    const keep = S.eventNames, titles = S.titles;
+    S.eventNames = { pl: 'Test Liga', pc: 'Pro Serie', et: 'Euro Runde', ws: 'Welt Serie', wcup: 'Team Cup' };
+    const pl = ACHIEVEMENTS.find(a => a.id === 'pl');
+    const out = {
+      tiers: ['pl', 'plo', 'pc', 'et', 'ws', 'wsf', 'wcup', 'wc'].map(tierName).join('|'),
+      short: [shortEvName('Pro Serie 12'), shortEvName('Test Liga · Abend 3'), shortEvName('Players Series 4'), shortEvName('Elite League · Abend 2'), shortEvName('Weltmeisterschaft')].join('|'),
+      ach: pl.t + ' / ' + pl.d, iv: ivFill('Abend in der {league}', { event: 'x' }),
+    };
+    S.titles = []; renderTrophies();
+    out.ghostSlots = (__shown.match(/tr-slot ghost/g) || []).length;
+    out.ghostSvgs = (__shown.match(/class="trophy ghost"/g) || []).length;
+    out.heads = ['Euro Runde', 'Pro Serie', 'Test Liga'].filter(n => !__shown.includes(n));
+    S.eventNames = keep; S.titles = titles;
+    out.bannerNum = /pb-num/.test(playerBannerHTML());
+    show = undefined;
+    return out;
+  })()`);
+  check(r.tiers === 'Test Liga|Test Liga|Pro Serie|Euro Runde|Welt Serie|Welt Serie|Team Cup|WM', 'Turnierarten mit Mod-Namen: ' + r.tiers);
+  check(r.short === '12|Abend 3|4|Abend 2|Weltmeisterschaft', 'Kurznamen für Chips: ' + r.short);
+  check(r.ach === 'Test Liga / Qualifiziere dich für die Test Liga', 'Erfolg Liga ohne Mod-Namen: ' + r.ach);
+  check(r.iv === 'Abend in der Test Liga', 'Interviewfrage ohne Liga-Namen: ' + r.iv);
+  check(r.ghostSlots > 0 && r.ghostSvgs >= r.ghostSlots, 'Trophäenschrank: gesperrte Pokale nicht hellgrau gezeichnet (' + r.ghostSvgs + ' von ' + r.ghostSlots + ')');
+  check(!r.heads.length, 'Trophäenschrank ohne Mod-Namen: ' + r.heads.join(', '));
+  check(!r.bannerNum, 'Spielerkarte: große Zahl im Hintergrund ist zurück (wirkt am Handy abgeschnitten)');
+  // Quelltext: Turnierarten nur über tierName(), keine Filter bei gesperrten Pokalen (Safari zeichnet sie verschoben), Weltrang-Box für dreistellige Plätze
+  check(!/\$\{(esc\()?EV(\[[^\]]+\]|\.\w+)\.tier\)?\}/.test(ui), 'ui.js zeigt EV[…].tier direkt statt tierName()');
+  check(!/class="sec">Elite League</.test(ui), 'Liga-Überschrift fest auf „Elite League“');
+  const ghost = css.split('}').filter(x => /\.(tr-slot|tro-big)\.ghost[^{]*\{/.test(x));
+  check(ghost.length >= 2 && ghost.every(x => !/filter\s*:\s*(?!none)/.test(x.split('{')[1] || '')), 'Gesperrte Pokale mit CSS-Filter');
+  check(/\.cc-rank b\.l3\s*\{/.test(css) && /'l' \+ Math\.min\(4/.test(home), 'Weltrang-Box: dreistellige Plätze ohne eigene Schriftgröße');
+  console.log('Mod-Namen & Design: Liga und Serien überall mit Namen aus dem Mod, gesperrte Pokale ohne Filter, Weltrang-Box für dreistellige Plätze');
+} catch (e) { errors.push('Mod-Namen: ' + e.message); }
+
 // ---------- Mods speichern, aktualisieren, löschen (Bilder-Speicher) und Dateien lesen ----------
 const asyncTests = [async () => {
   try {

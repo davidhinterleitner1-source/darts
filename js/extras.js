@@ -40,7 +40,7 @@ function wcupSetPartner(id) {
   const p = P(id), def = wcupCandidates()[0];
   S.wcPick = { y: seasonYear(), id };
   const r = typeof rivalOf === 'function' ? rivalOf(id) : null;
-  if (id !== def.id) addNews(`Überraschung bei der Nominierung: Du nimmst ${p.name} mit zum Nations Cup – ${def.name} ist nur Zuschauer.`, 'info');
+  if (id !== def.id) addNews(`Überraschung bei der Nominierung: Du nimmst ${p.name} mit zum ${evName('wcup', 'Nations Cup')} – ${def.name} ist nur Zuschauer.`, 'info');
   if (r && r.heat >= 45) addNews(`Zweckgemeinschaft: Ausgerechnet mit deinem Rivalen ${p.name} trittst du im Doppel an.`, 'info');
   closeModal(); save(); renderHub();
 }

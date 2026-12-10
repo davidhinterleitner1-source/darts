@@ -63,7 +63,17 @@ function tierCls(type) {
   if (type === 'pub' || type === 'am') return 'am';
   return EV[type].major ? 'major' : type === 'qs' ? 'qs' : type === 'ct' ? 'ct' : type === 'et' ? 'et' : 'tour';
 }
-function tierBadge(type) { return `<span class="tag t-${tierCls(type)}">${EV[type].tier}</span>`; }
+// Turnierart zum Anzeigen: ein Mod mit eigenen Namen benennt Liga und Serien um
+const TIER_KEY = { pl: 'pl', plo: 'pl', pc: 'pc', et: 'et', ws: 'ws', wsf: 'ws', wcup: 'wcup' };
+function tierName(type) { const t = EV[type] ? EV[type].tier : ''; return TIER_KEY[type] ? evName(TIER_KEY[type], t) : t; }
+// Kurzname für kleine Chips: Serien- und Liganamen vorne weglassen – auch die Namen aus einem Mod
+function shortEvName(n) {
+  n = String(n || '');
+  const pre = [evName('pc', ''), evName('et', '') && evName('et', '') + ' ·', evName('pl', '') && evName('pl', '') + ' ·', 'Players Series', 'Euro Tour ·', 'Challenge Tour', 'Elite League ·'];
+  for (const p of pre) if (p && n.startsWith(p)) return n.slice(p.length).trim() || n;
+  return n;
+}
+function tierBadge(type) { return `<span class="tag t-${tierCls(type)}">${esc(tierName(type))}</span>`; }
 function pname(id, withFlag = true) { const p = P(id); if (!p) return 'Freilos'; return (withFlag ? `<span class="fl">${flagOf(p.country)}</span> ` : '') + esc(p.name); }
 
 /* ---------------- Icons (Linien, keine Emojis) ---------------- */
@@ -579,7 +589,7 @@ function hubHome() {
     + homeGoalsHTML()
     + (typeof feedHomeHTML === 'function' ? feedHomeHTML() : '')
     + (paperNew ? '' : paperCard);
-  if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">Elite League</div>${plTableHTML(true)}`;
+  if (S.pl && S.pl.season === S.season && (S.pl.players.includes(0) || (currentEvent() && ['pl', 'plo'].includes(currentEvent().type)))) h += `<div class="sec">${esc(evName('pl', 'Elite League'))}</div>${plTableHTML(true)}`;
   h += tickerHTML();
   return h;
 }
@@ -615,7 +625,6 @@ function playerBannerHTML() {
   const lastM = S.avgHistory.slice(-10), tit = S.titles.filter(t => t.season === S.season).length;
   const c = COUNTRIES[u.country] || {};
   return `<div class="pbanner">
-    <div class="pb-num" aria-hidden="true">${rk || ''}</div>
     <div class="pb-main" onclick="editPlayer(0)">${avatar(u, 66, 'pb-av')}
       <div class="pb-id"><span class="pb-k"><span class="fl">${flagOf(u.country)}</span> ${esc(c.name || '')}${u.nick ? ' · „' + esc(u.nick) + '“' : ''}</span><b>${esc(u.name)}</b>
         <small>${u.card ? 'Tour Card bis ' + seasonYear(u.cardUntil) : 'Ohne Tour Card'} · ${esc(homeCity())}</small></div></div>
@@ -695,7 +704,7 @@ function nextEventCard() {
   return `<div class="hero t-${tierCls(ev.type)}">
     <div class="hero-wm">${emblem(ev.type, 180, ev)}</div>
     <div class="hero-head">${emblem(ev.type, 56, ev)}<div>
-      <span class="kicker">${EV[ev.type].tier} · KW ${ev.kw}</span>
+      <span class="kicker">${esc(tierName(ev.type))} · KW ${ev.kw}</span>
       <div class="evname">${esc(ev.name)}</div>
       <div class="venue">${ev.city ? esc(ev.city) + ' · ' : ''}${fmtRange(ev)}</div></div></div>
     <div class="facts3"><div><b>${n}</b><span>${isW ? 'Nationen' : 'Spieler'}</span></div><div><b>${first}</b><span>${first === fin ? 'Format' : 'Finale ' + fin}</span></div><div><b>${prize[0]}</b><span>${prize[1]}</span></div></div>
@@ -831,7 +840,7 @@ function calRowHTML(ev, i) {
   else { const w = ev.kw - curKw; right = `<span class="ce-in">${w <= 0 ? 'diese Wo.' : w === 1 ? 'nächste Wo.' : 'in ' + w + ' Wo.'}</span>`; }
   return `<div class="cal-ev t-${tierCls(ev.type)} ${ev.done ? 'done' : ''} ${cur ? 'now' : ''} ${calBig(ev) ? 'big' : ''}">
     <div class="ce-date"><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span></div>${emblem(ev.type, 34, ev)}
-    <div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''} · ${EV[ev.type].tier}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}</small></div>${right}</div>`;
+    <div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''} · ${esc(tierName(ev.type))}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}</small></div>${right}</div>`;
 }
 function hubCalendar() {
   const L = S.calendar, cur = Math.min(S.evIdx, L.length);
@@ -873,7 +882,7 @@ function hubRankings() {
   if (sub === 'best') return `${seg}${leadersHTML()}`;
   if (sub === 'tal') return `${seg}${typeof talentsHTML === 'function' ? talentsHTML() : ''}`;
   if (sub === 'hof') return `${seg}${honoursHTML()}`;
-  if (sub === 'pl') return `${seg}${S.pl && S.pl.season === S.season ? plTableHTML(false) : '<p class="hint">Die Elite League startet in KW 6. Dabei sind die Top 8 der Weltrangliste.</p>'}`;
+  if (sub === 'pl') return `${seg}${S.pl && S.pl.season === S.season ? plTableHTML(false) : `<p class="hint">Die ${esc(evName('pl', 'Elite League'))} startet in KW 6. Dabei sind die Top 4 der Weltrangliste und 4 nominierte Spieler.</p>`}`;
   let list, valFn, note;
   if (sub === 'oom') {
     list = ranking().filter(p => oom(p) > 0 || p.user); valFn = p => shortMoney(oom(p)); // wie in echt: nur Spieler mit Ranglisten-Preisgeld
@@ -881,12 +890,12 @@ function hubRankings() {
     note = `<b>Order of Merit</b> – die Weltrangliste. Rollierend: Preisgeld der letzten zwei Jahre aus Ranglistenturnieren – das Geld eines Turniers zählt, bis es zwei Jahre später erneut gespielt wird. Top 64 behalten ihre Tour Card.${dfd ? ` <b>Bei dir fallen in den nächsten 4 Wochen ${money(dfd)} heraus.</b>` : ''}`;
   }
   else if (sub === 'dt') { list = dtRanking(); valFn = p => shortMoney(p.dt || 0); note = 'Development Tour (bis 23 Jahre). Die Top 2 ohne Tour Card bekommen eine Tour Card, die Top 4 spielen die WM.'; }
-  else if (sub === 'ws') { list = wsRanking(); valFn = p => shortMoney(p.ws || 0); note = 'Global Series – Einladungsturniere. Die Top 24 spielen die Global Series Finals.'; }
-  else if (sub === 'pc') { list = pcRanking(); valFn = p => shortMoney(p.pc); note = `Players Series ${seasonYear()}. Top 64 spielen die Series Finals.`; }
-  else if (sub === 'et') { list = etRanking(); valFn = p => shortMoney(p.et); note = `Euro Tour ${seasonYear()}. Top 32 spielen die Euro Championship.`; }
+  else if (sub === 'ws') { list = wsRanking(); valFn = p => shortMoney(p.ws || 0); note = `${esc(evName('ws', 'Global Series'))} – Einladungsturniere. Die Top 24 spielen die ${esc(evName('wsf', 'Global Series Finals'))}.`; }
+  else if (sub === 'pc') { list = pcRanking(); valFn = p => shortMoney(p.pc); note = `${esc(evName('pc', 'Players Series'))} ${seasonYear()}. Top 64 spielen die ${esc(evName('finals', 'Series Finals'))}.`; }
+  else if (sub === 'et') { list = etRanking(); valFn = p => shortMoney(p.et); note = `${esc(evName('et', 'Euro Tour'))} ${seasonYear()}. Top 32 spielen die ${esc(evName('ec', 'Euro Championship'))}.`; }
   else { list = ctRanking(); valFn = p => shortMoney(p.ct); note = 'Nur Spieler ohne Tour Card. Top 2 erhalten eine Tour Card, Top 24 spielen die WM.'; }
   const numFn = { oom: p => oom(p), dt: p => p.dt || 0, ws: p => p.ws || 0, pc: p => p.pc || 0, et: p => p.et || 0 }[sub] || (p => p.ct || 0);
-  const cuts = { oom: { 16: 'Top 16', 32: 'Top 32', 64: 'Tour-Card-Grenze' }, pc: { 64: 'Series Finals' }, et: { 32: 'Euro Championship' }, ws: { 24: 'Global Series Finals' },
+  const cuts = { oom: { 16: 'Top 16', 32: 'Top 32', 64: 'Tour-Card-Grenze' }, pc: { 64: esc(evName('finals', 'Series Finals')) }, et: { 32: esc(evName('ec', 'Euro Championship')) }, ws: { 24: esc(evName('wsf', 'Global Series Finals')) },
     ct: { 2: 'Tour Card', 24: 'WM-Startplatz' }, dt: { 2: 'Tour Card', 4: 'WM-Startplatz' } }[sub] || {};
   const myIdx = list.findIndex(p => p.user);
   const lim = RANK_SHOW[sub] || 100;
@@ -985,7 +994,7 @@ function honoursHTML() {
     const recName = recK[0] === 'i' ? (P(+recK.slice(1)).user ? 'Du' : esc(P(+recK.slice(1)).name)) : esc(recK.slice(1));
     cards += `<div class="hon-card ${champ && champ.user ? 'me' : ''}">
       <div class="hon-head"><div class="hon-cup">${typeof trophySVG === 'function' ? trophySVG(k, 44) : ic('trophy', 30)}</div>
-        <div class="hon-t"><span class="kicker">${t}</span><b ${champ ? `onclick="showProfile(${champ.id})"` : ''}>${champ && champ.user ? 'Du' : nm(c.w, c.wn)}</b>
+        <div class="hon-t"><span class="kicker">${esc(evName(k === 'plo' ? 'pl' : k, t))}</span><b ${champ ? `onclick="showProfile(${champ.id})"` : ''}>${champ && champ.user ? 'Du' : nm(c.w, c.wn)}</b>
         <small>${c.y}${c.ru != null ? ' · Finale gegen ' + esc(P(c.ru).name) : k === 'wcup' ? ' · Team-Sieger' : ''}${c.sc ? ' · ' + esc(c.sc) : ''}</small></div>
         ${champ ? avatar(champ, 42) : ''}</div>
       ${L.length > 1 ? `<div class="hon-past">${L.slice(1, 7).map(x => `<div class="${x.w != null && P(x.w).user ? 'me' : ''}"><span class="hy">${x.y}</span><span class="hn">${nm(x.w, x.wn)}</span><span class="hs">${esc(x.sc || '')}</span></div>`).join('')}</div>` : ''}
@@ -1045,7 +1054,7 @@ function showProfile(id) {
     ${typeof attrsHTML === 'function' ? attrsHTML(p) : ''}
     ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
-    ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(r.e.replace(/^(Players Series|Euro Tour ·|Challenge Tour|Elite League ·) ?/, '').slice(0, 14))}</span>`).join('')}</div>` : ''}
+    ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(shortEvName(r.e).slice(0, 14))}</span>`).join('')}</div>` : ''}
     ${typeof rankHistoryHTML === 'function' ? rankHistoryHTML(p) : ''}
     ${typeof talentHistHTML === 'function' ? talentHistHTML(p) : ''}
     ${p.titleList && p.titleList.length ? `<div class="sec">Titel</div><div class="list">${p.titleList.slice(0, 8).map(t => `<div class="li"><div class="kw">${t.y}</div><div class="nmc"><b>${esc(t.n)}</b></div>${t.major ? '<span class="tag t-major">Major</span>' : ''}</div>`).join('')}</div>` : ''}
@@ -1358,7 +1367,7 @@ let tourViewRound = null;
 function tourHead(T) {
   const ev = S.calendar[T.evIdx];
   return `<header class="pagehead sticky"><button class="iconbtn" onclick="renderHub()">${ic('back')}</button>${emblem(T.type, 36, ev)}
-    <div class="t"><span class="kicker">${EV[T.type].tier} · KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''}</span><b>${esc(T.name)}</b></div>
+    <div class="t"><span class="kicker">${esc(tierName(T.type))} · KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''}</span><b>${esc(T.name)}</b></div>
     <button class="iconbtn" onclick="tourSetup(false)" title="Format">${ic('edit', 18)}</button></header>`;
 }
 function renderTour() {
@@ -1541,9 +1550,9 @@ function renderTourResult() {
   if (T.stage === 'wcup') {
     const won = T.winner === T.userTeam, Wt = T.teams[T.winner];
     const mine = S.history.find(x => x.season === S.season && x.name === T.name);
-    show(`<div class="result ${won ? 'won' : ''}"><span class="kicker">${EV.wcup.tier} · KW ${ev.kw} · ${seasonYear()}</span><h1>${esc(T.name)}</h1>
+    show(`<div class="result ${won ? 'won' : ''}"><span class="kicker">${esc(tierName('wcup'))} · KW ${ev.kw} · ${seasonYear()}</span><h1>${esc(T.name)}</h1>
       <div class="result-av"><span class="fl" style="font-size:96px">${flagOf(Wt.c)}</span></div>
-      <div class="winner-n">${won ? 'Ihr gewinnt den Nations Cup' : esc(teamName(T, T.winner))}</div>
+      <div class="winner-n">${won ? 'Ihr gewinnt den ' + esc(evName('wcup', 'Nations Cup')) : esc(teamName(T, T.winner))}</div>
       <p class="mut">${Wt.p.map(id => esc(P(id).user ? U().name : P(id).name)).join(' & ')}</p>
       ${mine ? `<div class="statline"><div><b>${esc(mine.res)}</b><span>Euer Ergebnis</span></div><div><b>${money(mine.prize)}</b><span>Dein Anteil</span></div></div>` : ''}
       <button class="btn primary block lg" onclick="TAB='home';renderHub()">Weiter</button></div>`);
@@ -1554,7 +1563,7 @@ function renderTourResult() {
   const won = T.winner === 0;
   const W = P(T.winner);
   show(`<div class="result ${won ? 'won' : ''}">
-    <span class="kicker">${EV[T.type].tier} · KW ${ev.kw} · ${seasonYear()}</span>
+    <span class="kicker">${esc(tierName(T.type))} · KW ${ev.kw} · ${seasonYear()}</span>
     <h1>${esc(T.name)}</h1>
     <div class="result-av">${avatar(W, 120, 'ringgold')}</div>
     <div class="winner-n">${won ? 'Du gewinnst das Turnier' : esc(W.name)}</div>
