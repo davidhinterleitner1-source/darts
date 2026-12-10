@@ -65,7 +65,7 @@ const playSeason = `(() => {
     const B = brand();
     if (!B.mgr && popOf() >= 20) { const ok = mgrMarket().list.filter(m => m.need <= popOf()); hireMgr(ok[ok.length - 1].id); }
     if (!coachOf() && S.money > 20000) hireCoach(coachMarket().list[1].id);
-    try { gearCardsHTML(); openDartDesigner(); openShirtDesigner(); GD = null; } catch (e) { errs.push('Ausrüstung: ' + e.stack.slice(0, 300)); }
+    try { gearCardsHTML(); openDartDesigner(); openShirtDesigner(); GD = null; for (const v of ['dart', 'shirt']) { GEAR_VIEW = v; hubGear(); } } catch (e) { errs.push('Ausrüstung: ' + e.stack.slice(0, 300)); }
     if (B.merch < 3 && S.money > MERCH[B.merch].cost * 3 && popOf() >= MERCH[B.merch].need) buyMerch();
     if (!B.sig && popOf() >= 25 && S.money > 60000) startSig();
     if ((!B.acad || B.acad.lvl < 3) && S.money > ACAD[B.acad ? B.acad.lvl : 0].cost * 2 && popOf() >= 30) buildAcad();
@@ -100,35 +100,54 @@ for (let s = 0; s < SEASONS; s++) {
 try {
   const r = run(`(() => {
     const P = pro(), B = brand(), cal = S.calendar, i0 = S.evIdx;
-    const keep = { coach: P.coach, mgr: B.mgr, dart: P.dart, shirt: P.shirt, equip: Object.assign({}, P.equip), owned: Object.assign({}, P.owned || {}), money: S.money };
+    const keep = JSON.stringify({ coach: P.coach, mgr: B.mgr, darts: P.darts, shirts: P.shirts, dartOn: P.dartOn, shirtOn: P.shirtOn, gearId: P.gearId, equip: P.equip, owned: P.owned || {}, money: S.money });
     const a1 = coachMarket().list.map(c => c.n).join(), a2 = coachMarket().list.map(c => c.n).join();
     const m1 = mgrMarket().list.map(m => m.role);
-    // 12 Wochen später: andere Kandidaten
     const kw0 = curKw(), later = cal.findIndex(e => e.kw >= kw0 + 12);
     if (later > 0) S.evIdx = later;
     const b1 = coachMarket().list.map(c => c.n).join();
     S.evIdx = i0;
-    // alter Spielstand: Coach/Manager nur mit id, gekaufte Darts/Trikot aus dem alten Laden
+    // ganz alter Spielstand (Laden-Ausrüstung) und Build-65-Spielstand (ein Dart, ein Trikot)
     P.coach = { id: 'expro', since: 2026 }; B.mgr = { id: 'sport', since: 2026 };
-    delete P.dart; delete P.shirt; P.equip = { darts: 'sig', outfit: 'stage', board: 'std', mental: 'none' }; P.owned = { 'darts:sig': true, 'outfit:stage': true };
-    const old = [coachOf().n, mgrOf().n, equipOf('darts').edge, equipOf('outfit').pop, pro().dart.w, !!pro().shirt].join('|');
-    // Designer: Preis, Vorteil, Bestellung
-    S.money = 5000; P.dart = null; P.shirt = null;
-    GD = { kind: 'dart', v: Object.assign({}, DART_DEF, { w: 95, g: 24 }) }; gdOrder();
-    const sp = dartSponsored() ? 380 : 0, d1 = [S.money + sp, eq('edge', 0), P.dart.g].join('|');
-    GD = { kind: 'dart', v: Object.assign({}, P.dart, { f1: '#3d7fe0' }) }; gdOrder();
-    GD = { kind: 'shirt', v: Object.assign({}, SHIRT_DEF, { c1: '#1d3b8f' }) }; gdOrder();
-    const d2 = [S.money + sp, eq('pop'), brandColors()[0], /<svg/.test(dartArtSVG(P.dart)) && /<svg/.test(shirtSVG(P.shirt, 'back')) && /<svg/.test(brandBadgeSVG())].join('|');
-    Object.assign(P, { coach: keep.coach, dart: keep.dart, shirt: keep.shirt, equip: keep.equip, owned: keep.owned }); B.mgr = keep.mgr; S.money = keep.money;
-    return { same: a1 === a2, rot: a1 !== b1, n: coachMarket().list.length, uniq: new Set(m1).size === m1.length, old, d1, d2 };
+    delete P.darts; delete P.shirts; delete P.dart; delete P.shirt; P.equip = { darts: 'sig', outfit: 'stage', board: 'std', mental: 'none' }; P.owned = { 'darts:sig': true, 'outfit:stage': true };
+    const old = [coachOf().n, mgrOf().n, equipOf('darts').edge, equipOf('outfit').pop, dartSpec().w, P.shirts.length].join('|');
+    delete P.darts; delete P.shirts; P.dart = { g: 24, w: 95, shaft: 'l', coat: 'gold' }; P.shirt = { c1: '#1d3b8f', sleeve: 'c2' };
+    const b65 = [dartSpec().g, dartSpec().shaft, gearCount('dart'), shirtSpec().slc, shirtSpec().sleeve, P.dart === undefined].join('|');
+    // Schrank: neues Set, Umbau nur Zubehör, zweites Set, wechseln, verkaufen
+    S.money = 10000; P.darts = []; P.dartOn = null; P.shirts = []; P.shirtOn = null;
+    const sp = dartSponsored() ? 380 : 0;
+    GD = { kind: 'dart', v: dartNorm({ w: 95, g: 24 }) }; gdOrder();
+    const id1 = P.dartOn, d1 = [S.money + sp, eq('edge', 0), dartSpec().g].join('|');
+    GD = { kind: 'dart', edit: id1, v: Object.assign({}, dartSpec(), { f1: '#3d7fe0' }) }; gdOrder();
+    const m2 = S.money;
+    GD = { kind: 'dart', v: dartNorm(DART_PRESETS[1][1]) }; gdOrder();
+    const id2 = P.dartOn, two = [P.darts.length, id2 !== id1, eq('edge', 0)].join('|');
+    gearUse('dart', id1); const back = eq('edge', 0);
+    const paid2 = gearGet('dart', id2).paid, m3 = S.money; gearSell('dart', id2);
+    const sold = [P.darts.length, S.money - m3 === Math.round(paid2 * 0.3 / 5) * 5, P.dartOn === id1].join('|');
+    GD = { kind: 'shirt', v: shirtNorm({ c1: '#1d3b8f', sleeve: 'long', num: '18x0', collar: 'henley' }) }; gdOrder();
+    const sh = [eq('pop'), brandColors()[0], shirtSpec().num, P.shirts.length].join('|');
+    const art = DART_PRESETS.every(p => { const x = dartArtSVG(p[1]); return x.startsWith('<svg') && x.endsWith('svg>') && !/NaN|undefined/.test(x); }) && Object.keys(SHIRT_PAT).every(k => !/NaN|undefined/.test(shirtSVG({ pat: k, sleeve: 'long', chest: 'text', ctext: 'Test', num: '7' }, 'back') + shirtSVG({ pat: k }, 'front')))
+      && Object.keys(DART_GRIPS).every(k => !/NaN|undefined/.test(dartArtSVG({ grip: k, acc: 'rings', eng: 'AB', fpat: 'check', spin: 'spin', smat: 'carbon' })))
+      && Object.keys(DART_FPAT).every(k => !/NaN|undefined/.test(dartArtSVG({ fpat: k, fl: 'fan' })));
+    const st = dartStats(DART_DEF).every(([, v]) => v >= 5 && v <= 99);
+    const fx = JSON.parse(keep); Object.assign(P, { coach: fx.coach, darts: fx.darts, shirts: fx.shirts, dartOn: fx.dartOn, shirtOn: fx.shirtOn, gearId: fx.gearId, equip: fx.equip, owned: fx.owned }); B.mgr = fx.mgr; S.money = fx.money;
+    return { same: a1 === a2, rot: a1 !== b1, n: coachMarket().list.length, uniq: new Set(m1).size === m1.length, old, b65, d1, acc: 10000 - sp - 845 - m2, two, back, sold, sh, art, st };
   })()`);
   check(r.same && r.n === 4, 'Coach-Markt: nicht stabil');
   check(r.rot, 'Coach-Markt: wechselt nicht');
   check(r.uniq, 'Manager-Markt: doppelte Agenturen');
-  check(r.old === 'Dean Harlow|Miriam Kühn|0.02|1.15|97|true', 'Alte Spielstände: ' + r.old);
-  check(r.d1 === '4180|0.015|24', 'Dart-Designer: ' + r.d1);
-  check(r.d2 === '3805|1.15|#1d3b8f|true', 'Designer: ' + r.d2);
-  console.log('Team & Ausrüstung: Markt wechselt, alte Spielstände, Darts und Trikot nach Maß in Ordnung');
+  check(r.old === 'Dean Harlow|Miriam Kühn|0.02|1.15|97|1', 'Alte Spielstände: ' + r.old);
+  check(r.b65 === '24|l|1|c2|short|true', 'Spielstand aus Build 65: ' + r.b65);
+  check(r.d1 === '9155|0.015|24', 'Dart-Schrank, neues Set: ' + r.d1);
+  check(r.acc === 15, 'Dart-Schrank, nur neue Flights: ' + r.acc + ' € statt 15 €');
+  check(r.two === '2|true|0.015', 'Dart-Schrank, zweites Set: ' + r.two);
+  check(r.back === 0.015, 'Dart-Schrank, Set wechseln: ' + r.back);
+  check(r.sold === '1|true|true', 'Dart-Schrank, verkaufen: ' + r.sold);
+  check(r.sh === '1.15|#1d3b8f|180|1', 'Kleiderschrank: ' + r.sh);
+  check(r.art, 'Darts/Trikot zeichnen: kaputte Grafik');
+  check(r.st, 'Dart-Werte außerhalb 5–99');
+  console.log('Team & Ausrüstung: Markt wechselt, alte Spielstände, Dart-Schrank und Kleiderschrank (kaufen, umbauen, wechseln, verkaufen), alle Muster in Ordnung');
 } catch (e) { errors.push('Team & Ausrüstung: ' + e.stack.slice(0, 400)); }
 
 // ---------- Turnier-Logos: jedes Turnier im Kalender bekommt ein gültiges Logo ----------

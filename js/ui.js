@@ -488,7 +488,7 @@ async function doCreate() {
 /* ================= Karriere-Hub (eigene Navigation) ================= */
 function careerNav() {
   const items = [['home', 'home', 'Übersicht'], ['cal', 'cal', 'Kalender'], ['rank', 'list', 'Tabellen'], ['pro', 'target', 'Profi'], ['stats', 'chart', 'Statistik'], ['more', 'more', 'Mehr']];
-  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k || (k === 'pro' && TAB === 'brand') ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
+  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k || (k === 'pro' && (TAB === 'brand' || TAB === 'gear')) ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
 }
 function renderHub() {
   if (!S) return renderCareerMenu();
@@ -515,6 +515,7 @@ function renderHub() {
   else if (TAB === 'more') body = hubMore();
   else if (TAB === 'pro') body = typeof hubPro === 'function' ? hubPro() : '';
   else if (TAB === 'brand') body = typeof hubBrand === 'function' ? hubBrand() : '';
+  else if (TAB === 'gear') body = typeof hubGear === 'function' ? hubGear() : '';
   else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
   const now = document.querySelector('.ss-row .now'); if (now) now.parentNode.scrollLeft = Math.max(0, now.offsetLeft - 70);

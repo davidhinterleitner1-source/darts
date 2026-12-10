@@ -238,9 +238,9 @@ function brandSeasonEnd(summary) {
 /* ---------------- Oberfläche ---------------- */
 // Bausteine der Marke: daraus ergibt sich die Marken-Stufe
 function brandPillars() {
-  const B = S.brand || {}, Pr = S.pro || {};
+  const B = S.brand || {}, n = k => typeof gearCount === 'function' ? gearCount(k) : 0;
   return [
-    ['Manager', !!B.mgr], ['Trikot', !!Pr.shirt], ['Darts', !!Pr.dart], ['Merch', (B.merch || 0) > 0],
+    ['Manager', !!B.mgr], ['Trikot', n('shirt') > 0], ['Darts', n('dart') > 0], ['Merch', (B.merch || 0) > 0],
     ['Signature', !!(B.sig && B.sig.live)], ['Akademie', !!B.acad]];
 }
 function brandLabel() { const u = U(); return (u.nick || u.name.split(' ').slice(-1)[0]); }
