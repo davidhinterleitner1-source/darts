@@ -8,7 +8,7 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 60;
+const APP_BUILD = 61;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
@@ -23,7 +23,8 @@ const CHANGELOG = [
     'Turniernamen aus dem Mod jetzt überall: Liga-Tabelle, Kalender, Turnierkarten, Serien-Tabellen, Ehrentafel, Erfolge und Trophäenschrank',
     'Behoben: Bei Nationen wie Spanien oder Dänemark bekamen erfundene Spieler keinen richtigen Namen',
     'Behoben: Gesperrte Pokale im Trophäenschrank standen auf dem iPhone verschoben oder fehlten',
-    'Behoben: Der Weltrang auf der Spielerkarte wirkte abgeschnitten, dreistellige Plätze passten auf dem Startbildschirm nicht in die Box',
+    'Behoben: Der Weltrang auf der Spielerkarte war am iPhone oben abgeschnitten, dreistellige Plätze passten auf dem Startbildschirm nicht in die Box',
+    'Behoben: Der Name oben in der Karriere wirkte am iPhone verwaschen und dunkel überblendet',
   ] },
   { v: '4.1', t: 'Kader ergänzen', items: [
     'Neuere Kaderdatei in eine laufende Karriere laden: „Spieler ergänzen“ ersetzt nur die vom Spiel erfundenen Spieler – deine Karriere, Titel und Statistiken bleiben',
