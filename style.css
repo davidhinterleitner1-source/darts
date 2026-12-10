@@ -20,7 +20,9 @@
   --teal: #2aa59b;
   --pink: #c4508a;
   --r: 10px;
-  --sat: env(safe-area-inset-top, 0px);
+  /* Abstand oben: Statusleiste + 18px, sobald es eine gibt. iOS 26 verwischt Inhalte knapp unter der Statusleiste
+     (Scroll-Edge-Effekt) – so liegen Namen und Titel der Kopfleisten unterhalb davon. min(…, × 100) = 18px oder 0. */
+  --sat: calc(env(safe-area-inset-top, 0px) + min(18px, env(safe-area-inset-top, 0px) * 100));
   --sab: env(safe-area-inset-bottom, 0px);
   --ui: -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --disp: 'DIN Condensed', 'DIN Alternate', 'Bahnschrift', 'Arial Narrow', 'Roboto Condensed', sans-serif;
@@ -3597,7 +3599,9 @@ a.btn { text-decoration: none; color: var(--txt); }
 
 /* iPhone: die Ziffern der Display-Schrift ragen oben über die knappe Zeile. Bei Schrift mit Farbverlauf (background-clip: text)
    wird nur innerhalb des Kastens gemalt – deshalb oben Platz schaffen und den Abstand gleich wieder abziehen, das Layout bleibt gleich. */
-.pb-rank b { padding-top: .22em; margin-top: calc(2px - .22em); }
+.pb-rank b { padding-top: .22em; margin-top: calc(11px - .22em); }   /* am iPhone sitzt die Schrift höher – Zahl tiefer, sonst ragt sie in „Weltrang“ */
+/* iPhone-App: dort ist die Unschärfe am Rand abgeschaltet (tools/ios-setup.js), der Zusatzabstand oben nicht nötig */
+html.native { --sat: env(safe-area-inset-top, 0px); }
 .st-avg { padding-top: .2em; margin-top: calc(4px - .2em); }
 .fh-num { padding-top: .2em; margin-top: calc(4px - .2em); }
 .rs-score { padding-top: .2em; margin-top: -.2em; }

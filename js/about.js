@@ -8,7 +8,7 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 63;
+const APP_BUILD = 64;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
@@ -24,7 +24,7 @@ const CHANGELOG = [
     'Behoben: Bei Nationen wie Spanien oder Dänemark bekamen erfundene Spieler keinen richtigen Namen',
     'Behoben: Gesperrte Pokale im Trophäenschrank standen auf dem iPhone verschoben oder fehlten',
     'Behoben: Der Weltrang auf der Spielerkarte war am iPhone oben abgeschnitten, dreistellige Plätze passten auf dem Startbildschirm nicht in die Box',
-    'Behoben: Der Name oben in der Karriere wirkte am iPhone verwaschen und dunkel überblendet',
+    'Behoben: Am iPhone verwischte iOS 26 den Namen und die Titel ganz oben – die Kopfleisten sitzen jetzt etwas tiefer, die Weltrang-Zahl ragt nicht mehr in die Beschriftung',
   ] },
   { v: '4.1', t: 'Kader ergänzen', items: [
     'Neuere Kaderdatei in eine laufende Karriere laden: „Spieler ergänzen“ ersetzt nur die vom Spiel erfundenen Spieler – deine Karriere, Titel und Statistiken bleiben',
@@ -63,7 +63,7 @@ function nativeStatusBar(light) {
   const sb = nativePlugin('StatusBar');
   if (sb) Promise.resolve(sb.setStyle({ style: light ? 'LIGHT' : 'DARK' })).catch(() => { });
 }
-if (isNative()) nativeStatusBar(document.documentElement.dataset.theme === 'light');
+if (isNative()) { nativeStatusBar(document.documentElement.dataset.theme === 'light'); document.documentElement.classList.add('native'); }
 // Datenschutzerklärung als eigene Seite – der App Store verlangt sie als Webadresse und in der App.
 // In der iPhone-App liegt sie nicht im Paket, dort öffnet Safari die Webfassung.
 const PRIVACY_WEB = 'https://davidhinterleitner1-source.github.io/darts/datenschutz.html';
