@@ -1008,6 +1008,75 @@ function renderHallOfFame(back) {
     <p class="hint">Punkte: Titel 12 · Major 45 · WM-Titel 120 · bester Weltranglistenplatz bis 160 · Preisgeld bis 160 · 180er, Neun-Darter, erfüllte Visionen und Erfolge. Ab 130 Ehrenmitglied, ab 320 Hall of Fame, ab 650 Legende.</p></div>`);
 }
 
+/* ---------------- Profi-Unterseiten ---------------- */
+function proSubCoach() {
+  const P = pro(), c = coachOf(), tip = coachTip();
+  let h = subHead('Coach');
+  // Coach
+  h += c ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(c.n)},30%,30%)">${esc(initials(c.n))}</div><div><b>${esc(c.n)}</b><small>${c.role} · ${money(c.fee)} pro Woche</small></div><button class="btn sm" onclick="fireCoach()">Trennen</button></div>
+      ${typeof coachEffects === 'function' ? `<div class="tm-chips">${coachEffects(c).map(e => `<i>${esc(e)}</i>`).join('')}</div>` : ''}
+      <div class="iv-q">${ic('mic', 16)}<p>„${esc(tip.t)}“</p></div>${tip.a ? `<button class="btn sm" onclick="NAV='train';trainPid=APP.main;${tip.a[1]}">${esc(tip.a[0])}</button>` : ''}</div>`
+    : (() => { const M = coachMarket(); return `<div class="iv-q protip">${ic('mic', 16)}<p>${esc(tip.t)}</p></div><div class="pofs">${M.list.map(coachCardHTML).join('')}</div>
+      <p class="hint">${ic('clock', 13)} Der Markt wechselt: in ${M.left} Woche${M.left === 1 ? '' : 'n'} stellen sich neue Coaches vor. Engagieren kostet nur die Wochengage – du brauchst aber vier Wochen Rücklage.</p>`; })();
+  return h;
+}
+function proSubCamp() {
+  const P = pro();
+  let h = subHead('Trainingslager');
+  // Trainingslager
+  if (P.camp) { const cc = CAMPS.find(x => x.id === P.camp.id); h += `<div class="card"><b>${esc(cc.n)}</b><div class="pc-bar"><i style="width:${P.camp.done / P.camp.need * 100}%"></i></div><p class="hint">${P.camp.done} von ${P.camp.need} Einheiten · noch ${Math.max(0, Math.ceil((P.camp.until - Date.now()) / 86400000))} Tage. Trainiere in der App (Training-Tab) – jede Einheit wird beim nächsten Öffnen der Karriere gezählt, höchstens 4 pro Tag.</p><button class="btn sm" onclick="NAV='train';trainPid=APP.main;go('train')">Zum Training</button></div>`; }
+  else h += `<div class="pofs">${CAMPS.map(x => `<div class="pof camp"><div class="of-top"><span class="of-ic">${ic('train', 18)}</span><div><b>${esc(x.n)}</b></div></div><p>${esc(x.d)}</p><button class="btn sm primary" onclick="bookCamp('${x.id}')">${money(x.p)}</button></div>`).join('')}</div>
+    <p class="hint">Im Trainingslager zählen echte Trainingseinheiten in der App (Around the Clock, Bob's 27, Checkout-Leiter, Scoring, Doppel). Einheiten, die das Ziel deines Niveaus schaffen, zählen fast doppelt. Höchstens 4 Einheiten pro Tag werden gewertet.</p>`;
+  return h;
+}
+function proSubEquip() {
+  const P = pro();
+  let h = subHead('Ausrüstung');
+  // Ausrüstung
+  h += `${typeof gearCardsHTML === 'function' ? gearCardsHTML() : ''}${Object.entries(EQUIP).filter(([cat]) => typeof gearCardsHTML !== 'function' || (cat !== 'darts' && cat !== 'outfit')).map(([cat, C]) => {
+    const cur = equipOf(cat); P.owned = P.owned || {};
+    return `<div class="card eqcard"><span class="kicker">${C.t}</span>${C.items.map(it => {
+      const own = !it.p || P.owned[cat + ':' + it.id];
+      const on = cur.id === it.id;
+      return `<div class="eq ${on ? 'on' : ''}"><div class="nmc"><b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}</small>` : ''}</div>
+        ${on ? '<span class="tag t-tour">Aktiv</span>' : `<button class="btn sm" onclick="buyEquip('${cat}','${it.id}')">${own ? 'Nutzen' : money(it.p)}</button>`}</div>`;
+    }).join('')}</div>`;
+  }).join('')}`;
+  return h;
+}
+function proSubVision() {
+  const P = pro();
+  let h = subHead('Karriere-Vision');
+  // Vision
+  h += visionCardHTML();
+  if (P.visionDone.length) h += `<div class="list">${P.visionDone.map(v => `<div class="li"><i class="ach-mark ok">${ic('check', 16)}</i><div class="nmc"><b>${esc(v.t)}</b><small>erfüllt ${v.y}</small></div></div>`).join('')}</div>`;
+  return h;
+}
+// Übersicht: alles Weitere als Kacheln, damit die Seite am Handy kurz bleibt
+function proTilesHTML() {
+  const P = pro(), c = coachOf(), sp = (S.sponsors || []).length;
+  const gd = typeof gearActive === 'function' ? gearActive('dart') : null;
+  const L = typeof life === 'function' ? life() : null, hm = L && typeof lifeItem === 'function' ? lifeItem('home', L.home) : null;
+  const ar = typeof archRival === 'function' ? archRival() : null;
+  const yrs = seasonYear() - (S.baseYear || seasonYear(0)) + 1;
+  const best = S.career && S.career.hiAvg ? f1(S.career.hiAvg) : null;
+  const t = (tab, icon, title, status, cls = '') => `<button class="ptile ${cls}" onclick="openSub('${tab}')"><span class="pt-ic">${icon}</span><b>${title}</b><small>${status}</small></button>`;
+  return `<div class="sec">Team & Leben</div><div class="ptiles">
+      ${t('p_coach', '🧢', 'Coach', c ? esc(c.n.split(' ').slice(-1)[0]) : 'Kein Coach', c ? '' : 'todo')}
+      ${t('p_camp', '⛺', 'Trainings&shy;lager', P.camp ? `läuft · ${P.camp.done}/${P.camp.need}` : 'Bereit', P.camp ? 'live' : '')}
+      ${t('p_equip', '🎯', 'Ausrüstung', gd ? esc(dartName(gd.d)) : 'Standard-Set')}
+      ${t('p_spons', '🤝', 'Sponsoren', sp ? sp + ' Vertr' + (sp === 1 ? 'ag' : 'äge') : 'Noch keine')}
+      ${t('life', hm ? hm.ic : '🏠', 'Lebensstil', hm ? esc(hm.n) : '')}
+      ${t('p_vision', '🔭', 'Vision', P.vision && !P.vision.done ? 'Ziel offen' : P.visionDone.length + ' erfüllt')}
+    </div>
+    <div class="sec">Deine Geschichte</div><div class="ptiles">
+      ${t('rival', '⚔️', 'Rivalen', ar ? esc(ar.p.name.split(' ').slice(-1)[0]) + ' · ' + ar.r.w + ':' + ar.r.l : 'Noch keine')}
+      ${t('tl', '📜', 'Zeitleiste', yrs + '. Saison')}
+      ${t('rec', '🏛️', 'Rekorde', best ? 'Bester Ø ' + best : 'Noch leer')}
+    </div>`;
+}
+function proSubSpons() { return subHead('Sponsoren') + sponsorsHTML(); }
+
 /* ---------------- Oberfläche ---------------- */
 function formGaugeHTML(f) {
   const pctPos = (f + 10) / 20 * 100;
@@ -1035,34 +1104,8 @@ function hubPro() {
       ${formGaugeHTML(P.form)}
       <p>${esc(edgeText())} Form steigt durch echtes Training in der App, Siege, Trainingslager und gute Auftritte vor der Presse.</p></div>
     ${proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '')}
-    ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}
-    ${sponsorsHTML()}`;
-  h += typeof lifeTilesHTML === 'function' ? lifeTilesHTML() : '';
-  // Coach
-  h += `<div class="sec">Coach</div>`;
-  h += c ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(c.n)},30%,30%)">${esc(initials(c.n))}</div><div><b>${esc(c.n)}</b><small>${c.role} · ${money(c.fee)} pro Woche</small></div><button class="btn sm" onclick="fireCoach()">Trennen</button></div>
-      ${typeof coachEffects === 'function' ? `<div class="tm-chips">${coachEffects(c).map(e => `<i>${esc(e)}</i>`).join('')}</div>` : ''}
-      <div class="iv-q">${ic('mic', 16)}<p>„${esc(tip.t)}“</p></div>${tip.a ? `<button class="btn sm" onclick="NAV='train';trainPid=APP.main;${tip.a[1]}">${esc(tip.a[0])}</button>` : ''}</div>`
-    : (() => { const M = coachMarket(); return `<div class="iv-q protip">${ic('mic', 16)}<p>${esc(tip.t)}</p></div><div class="pofs">${M.list.map(coachCardHTML).join('')}</div>
-      <p class="hint">${ic('clock', 13)} Der Markt wechselt: in ${M.left} Woche${M.left === 1 ? '' : 'n'} stellen sich neue Coaches vor. Engagieren kostet nur die Wochengage – du brauchst aber vier Wochen Rücklage.</p>`; })();
-  // Trainingslager
-  h += `<div class="sec">Trainingslager</div>`;
-  if (P.camp) { const cc = CAMPS.find(x => x.id === P.camp.id); h += `<div class="card"><b>${esc(cc.n)}</b><div class="pc-bar"><i style="width:${P.camp.done / P.camp.need * 100}%"></i></div><p class="hint">${P.camp.done} von ${P.camp.need} Einheiten · noch ${Math.max(0, Math.ceil((P.camp.until - Date.now()) / 86400000))} Tage. Trainiere in der App (Training-Tab) – jede Einheit wird beim nächsten Öffnen der Karriere gezählt, höchstens 4 pro Tag.</p><button class="btn sm" onclick="NAV='train';trainPid=APP.main;go('train')">Zum Training</button></div>`; }
-  else h += `<div class="pofs">${CAMPS.map(x => `<div class="pof camp"><div class="of-top"><span class="of-ic">${ic('train', 18)}</span><div><b>${esc(x.n)}</b></div></div><p>${esc(x.d)}</p><button class="btn sm primary" onclick="bookCamp('${x.id}')">${money(x.p)}</button></div>`).join('')}</div>
-    <p class="hint">Im Trainingslager zählen echte Trainingseinheiten in der App (Around the Clock, Bob's 27, Checkout-Leiter, Scoring, Doppel). Einheiten, die das Ziel deines Niveaus schaffen, zählen fast doppelt. Höchstens 4 Einheiten pro Tag werden gewertet.</p>`;
-  // Ausrüstung
-  h += `<div class="sec">Ausrüstung</div>${typeof gearCardsHTML === 'function' ? gearCardsHTML() : ''}${Object.entries(EQUIP).filter(([cat]) => typeof gearCardsHTML !== 'function' || (cat !== 'darts' && cat !== 'outfit')).map(([cat, C]) => {
-    const cur = equipOf(cat); P.owned = P.owned || {};
-    return `<div class="card eqcard"><span class="kicker">${C.t}</span>${C.items.map(it => {
-      const own = !it.p || P.owned[cat + ':' + it.id];
-      const on = cur.id === it.id;
-      return `<div class="eq ${on ? 'on' : ''}"><div class="nmc"><b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}</small>` : ''}</div>
-        ${on ? '<span class="tag t-tour">Aktiv</span>' : `<button class="btn sm" onclick="buyEquip('${cat}','${it.id}')">${own ? 'Nutzen' : money(it.p)}</button>`}</div>`;
-    }).join('')}</div>`;
-  }).join('')}`;
-  // Vision
-  h += `<div class="sec">Karriere-Vision</div>${visionCardHTML()}`;
-  if (P.visionDone.length) h += `<div class="list">${P.visionDone.map(v => `<div class="li"><i class="ach-mark ok">${ic('check', 16)}</i><div class="nmc"><b>${esc(v.t)}</b><small>erfüllt ${v.y}</small></div></div>`).join('')}</div>`;
+    ${typeof brandRowHTML === 'function' ? brandRowHTML() : ''}`;
+  h += proTilesHTML();
   return h;
 }
 function legacyHTML() {

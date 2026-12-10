@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods'];
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'feel', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -43,7 +43,7 @@ function esc(s) { return String(s); } var LASTMODAL = ''; function modal(h) { LA
 function shortMoney(n) { return Math.round(n / 1000) + 'k'; } function ic() { return '<i>'; } function avatar() { return '<a>'; }
 function emblem() { return '<e>'; } function tierCls(t) { return t; } function renderHub() {} var TAB = 'home';
 function fmtKB(n) { return Math.round(n / 1024) + ' KB'; }
-function confetti() {} function hueOf() { return 1; } function $() { return null; } function initials(n) { return n[0]; }
+function confetti() {} function hueOf() { return 1; } function $() { return null; } function initials(n) { return n[0]; } function sponsorsHTML() { return ''; }
 `;
 const src = FILES.map(f => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8')).join('\n');
 vm.runInContext(src + STUBS + 'this.__get = () => ({ S, SLOT });', ctx);
@@ -66,7 +66,7 @@ const playSeason = `(() => {
     if (!B.mgr && popOf() >= 20) { const ok = mgrMarket().list.filter(m => m.need <= popOf()); hireMgr(ok[ok.length - 1].id); }
     if (!coachOf() && S.money > 20000) hireCoach(coachMarket().list[1].id);
     try { gearCardsHTML(); openDartDesigner(); openShirtDesigner(); GD = null; for (const v of ['dart', 'shirt']) { GEAR_VIEW = v; hubGear(); } } catch (e) { errs.push('Ausrüstung: ' + e.stack.slice(0, 300)); }
-    try { hubAlbum(); hubLife(); hubTimeline(); lifeTilesHTML(); bestsellerHTML(); topGearHTML(); const t = ranking()[3]; if (t && !t.user) { gearProfileHTML(t); albumProfileHTML(t); } if (S.money > 30000 && life().car === 'bus') lifeBuy('car', 'small'); if (S.money > 400000 && life().home === 'room') lifeBuy('home', 'house'); } catch (e) { errs.push('Album/Lebensstil: ' + e.stack.slice(0, 300)); }
+    try { hubLife(); hubTimeline(); proTilesHTML(); for (const k of Object.keys(PRO_PAGES)) PRO_PAGES[k](); hubRecords(); careerRecords(); bestsellerHTML(); topGearHTML(); const t = ranking()[3]; if (t && !t.user) { gearProfileHTML(t); } if (S.money > 30000 && life().car === 'bus') lifeBuy('car', 'small'); if (S.money > 400000 && life().home === 'room') lifeBuy('home', 'house'); } catch (e) { errs.push('Lebensstil: ' + e.stack.slice(0, 300)); }
     if (B.merch < 3 && S.money > MERCH[B.merch].cost * 3 && popOf() >= MERCH[B.merch].need) buyMerch();
     if (!B.sig && popOf() >= 25 && S.money > 60000) startSig();
     if ((!B.acad || B.acad.lvl < 3) && S.money > ACAD[B.acad ? B.acad.lvl : 0].cost * 2 && popOf() >= 30) buildAcad();
@@ -150,7 +150,7 @@ try {
   check(r.st, 'Dart-Werte außerhalb 5–99');
   console.log('Team & Ausrüstung: Markt wechselt, alte Spielstände, Dart-Schrank und Kleiderschrank (kaufen, umbauen, wechseln, verkaufen), alle Muster in Ordnung');
 } catch (e) { errors.push('Team & Ausrüstung: ' + e.stack.slice(0, 400)); }
-// ---------- Match-Look, KI-Ausrüstung, Fan-Shop, Album, Lebensstil, Zeitleiste ----------
+// ---------- Match-Look, KI-Ausrüstung, Fan-Shop, Lebensstil, Zeitleiste ----------
 try {
   const r = run(`(() => {
     const top = ranking().filter(p => !p.user).slice(0, 40);
@@ -163,9 +163,6 @@ try {
     const pin = dartSVG(0, 0, 'opp', false, look);
     const sales = gearSales(1000, 500);
     const sold = gearList('shirt').concat(gearList('dart')).reduce((a, x) => a + (x.sold || 0), 0);
-    const A = album(), c0 = albumCount();
-    albumAdd(top[0].id, true); albumAdd(top[1].id, true);
-    const c1 = albumCount(), r0 = A.cards[top[0].id].r;
     const lsave = S.life; S.life = null; const L = life(), m0 = S.money; S.money = 2000000;
     lifeBuy('home', 'house'); lifeBuy('car', 'tour'); lifeBuy('extra', 'dog');
     const tr = +lifeEq('train').toFixed(3), mt = +lifeEq('mental').toFixed(3), cost = lifeWeekCost();
@@ -173,10 +170,10 @@ try {
     const spent = 2000000 - 250000 - 450000 - 1500 - cost * 4 - S.money;
     lifeBuy('extra', 'dog');
     tlAdd('gear', 'Test-Eintrag');
-    const ev = tlEvents(), html = hubAlbum() + hubLife() + hubTimeline();
+    const ev = tlEvents(), html = hubLife() + hubTimeline();
     S.money = m0; S.life = lsave;
     return { same, diff, bad, look: !!look && look.f1.startsWith('#'), wo: wo.includes('<svg'), tag: tag.includes('g'), sty: sty.includes('--k1'), pin: pin.includes(look.f1),
-      sales: sales[0] >= 1000 && sales[1] >= 500, sold, c: c1 - c0 >= 0 && c1 >= 2, r0, tr, mt, spent, dog: !L.extra.dog, ev: ev.some(e => e.t === 'Test-Eintrag') && ev.some(e => e.k === 'start'),
+      sales: sales[0] >= 1000 && sales[1] >= 500, sold, tr, mt, spent, dog: !L.extra.dog, ev: ev.some(e => e.t === 'Test-Eintrag') && ev.some(e => e.k === 'start'),
       html: !html.includes('NaN') && !html.includes('undefined') };
   })()`);
   check(r.same, 'KI-Ausrüstung: nicht stabil');
@@ -184,15 +181,13 @@ try {
   check(!r.bad, 'KI-Ausrüstung: kaputte Grafik');
   check(r.look && r.wo && r.tag && r.sty && r.pin, 'Match-Look: ' + JSON.stringify([r.look, r.wo, r.tag, r.sty, r.pin]));
   check(r.sales, 'Fan-Shop: Umsatz verloren');
-  check(r.c, 'Sammelalbum: Karten fehlen');
-  check(r.r0 === 'holo', 'Sammelalbum: Nummer 1 ist keine Glanzkarte (' + r.r0 + ')');
   check(r.tr === 1.1 && r.mt === 0.612, 'Lebensstil-Effekte: ' + r.tr + ' / ' + r.mt);
   check(r.spent === 0, 'Lebensstil-Kosten: Abweichung ' + r.spent);
   check(r.dog, 'Lebensstil: Verkaufen klappt nicht');
   check(r.ev, 'Zeitleiste: Einträge fehlen');
-  check(r.html, 'Album/Lebensstil/Zeitleiste: NaN oder undefined');
-  console.log('Match-Look, KI-Ausrüstung, Fan-Shop, Sammelalbum, Lebensstil und Zeitleiste in Ordnung (Fan-Shop-Verkäufe: ' + r.sold + ')');
-} catch (e) { errors.push('Album/Lebensstil: ' + e.stack.slice(0, 400)); }
+  check(r.html, 'Lebensstil/Zeitleiste: NaN oder undefined');
+  console.log('Match-Look, KI-Ausrüstung, Fan-Shop, Lebensstil und Zeitleiste in Ordnung (Fan-Shop-Verkäufe: ' + r.sold + ')');
+} catch (e) { errors.push('Lebensstil: ' + e.stack.slice(0, 400)); }
 
 // ---------- Turnier-Logos: jedes Turnier im Kalender bekommt ein gültiges Logo ----------
 try {

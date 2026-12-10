@@ -274,11 +274,12 @@ function renderMatch() {
     input = `<div class="input"><div class="ai-throw" id="aiz"><div class="ai-k"><span class="kicker">${M.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${M.done ? 'Match beendet' : esc(cur.name)}</b></div>
       <div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div></div></div>`;
   }
-  show(`<div class="match ${big ? 'bigview' : ''}">
-    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${esc(sub)} · ${legInfo}</span></div>
+  show(`<div class="match ${big ? 'bigview' : ''}"${typeof venueStyle === 'function' ? venueStyle() : ''}>
+    <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${typeof venueTag === 'function' ? venueTag() : ''}${esc(sub)} · ${legInfo}</span></div>
       ${voiceBtn()}<button class="${big ? 'on' : ''}" onclick="toggleBig()" title="Großanzeige">${ic('expand')}</button></div>
     <div class="sb n${n}">${M.p.map((_, i) => pl(i)).join('')}</div>
     ${big ? '' : bar}
+    ${typeof tvLineHTML === 'function' && !big ? tvLineHTML() : ''}
     <div class="vlog">${vlog}</div>
     ${input}
   </div>`);
@@ -473,6 +474,7 @@ function callScore(ev, i) {
 }
 function afterVisit(ev, i, pre, flashed) {
   const M = AM.M;
+  if (typeof feelAfterVisit === 'function') feelAfterVisit(ev, i);
   if (pre && typeof tvAfterVisit === 'function') tvAfterVisit(ev, i, pre);
   persist();
   renderMatch();

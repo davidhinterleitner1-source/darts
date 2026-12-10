@@ -41,6 +41,14 @@ function tvSay(text, kicker = 'Kommentar', cls = '') {
 }
 function tvNext() {
   const it = tvQ.shift();
+  // im Match: als Zeile unter der Anzeigetafel statt als Einblendung über dem Bild
+  if (it && AM && document.getElementById('tvg') && typeof tvLineSet === 'function') {
+    tvBusy = true;
+    const ms = Math.min(4200, 2200 + it.text.length * 25);
+    tvLineSet(it.text, it.kicker, it.cls, ms);
+    clearTimeout(tvNext._t); tvNext._t = setTimeout(() => setTimeout(tvNext, 280), ms);
+    return;
+  }
   let bar = $('#tvbar');
   if (!it || !AM) { tvBusy = false; if (bar) bar.classList.remove('on'); return; }
   tvBusy = true;
@@ -110,7 +118,7 @@ function tvStart() {
   const homeC = CITY[ctx.venue] ? CITY[ctx.venue][2] : null;
   const uS = (homeC && homeC === U().country ? 2 : 0) + popOf() / 50;
   const oS = o ? (homeC && homeC === o.country ? 2 : 0) + ((rankOf(o.id) || 999) <= 8 ? 1 : 0) + Math.min(1, (o.majors || 0) * 0.25) : 0;
-  const fav = uS > oS + 0.3 ? 0 : oS > uS + 0.3 ? 1 : -1;
+  const fav = S.farewell && S.farewell.y === seasonYear() ? 0 : uS > oS + 0.3 ? 0 : oS > uS + 0.3 ? 1 : -1;
   const final = !!(T && !T.stage && T.round === T.rounds && T.type !== 'pl' && ctx.kind === 'tour');
   AM.tv = { loud, fav, final, md: [0, 0], n180: [0, 0], quiet: 0, req: {}, nine: {}, boards: tvBoards(T), bi: 0, ev: T ? T.name : ctx.title, down: [0, 0] };
 }

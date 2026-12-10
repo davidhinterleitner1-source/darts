@@ -1125,6 +1125,7 @@ function fieldNormalize(L) {
   });
 }
 function endSeason(silent = false) {
+  if (typeof farewellSeasonEnd === 'function') farewellSeasonEnd();
   if (typeof recSeasonEnd === 'function') recSeasonEnd(silent);
   const u = U();
   const review = !silent && typeof buildReview === 'function' ? buildReview() : null;
@@ -1364,9 +1365,11 @@ function recordUserMatch(M, kind, oppId) {
     if (won) (S.sponsors || []).forEach(c => c.winBonus && book(`Siegprämie ${c.name}`, c.winBonus));
   }
   if (typeof chalAfterMatch === 'function') chalAfterMatch(M);
+  if (typeof revengeMark === 'function') revengeMark(oppId);
   if (typeof storyAfterMatch === 'function') storyAfterMatch(M, kind, oppId);
   if (typeof proAfterMatch === 'function') proAfterMatch(M, kind, oppId);
   if (typeof lifeAfterMatch === 'function') lifeAfterMatch(M, kind, oppId);
+  if (typeof feelAfterMatch === 'function') feelAfterMatch(M, kind, oppId);
   // Karriere-Matches zählen auch für den Trainingsplan des eigenen Profils
   if (!M.sim && typeof planEvent === 'function' && typeof APP !== 'undefined' && APP && !(M.p && M.p[0] && M.p[0].team)) planEvent(APP.main, { kind: 'x01', won, avg, tons: st.s100 + st.s140 + st.s180 });
   if (!M.sim && st.s180 >= 3) addNews(`${st.s180} × 180 in einem Match.`, 'good');

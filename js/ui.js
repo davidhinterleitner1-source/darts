@@ -488,7 +488,7 @@ async function doCreate() {
 /* ================= Karriere-Hub (eigene Navigation) ================= */
 function careerNav() {
   const items = [['home', 'home', 'Übersicht'], ['cal', 'cal', 'Kalender'], ['rank', 'list', 'Tabellen'], ['pro', 'target', 'Profi'], ['stats', 'chart', 'Statistik'], ['more', 'more', 'Mehr']];
-  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k || (k === 'pro' && ['brand', 'gear', 'album', 'life', 'tl'].includes(TAB)) ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
+  return `<nav class="nav"><div class="in">${items.map(([k, i, t]) => `<button class="${TAB === k || (k === 'pro' && PRO_SUBS.includes(TAB)) ? 'on' : ''}" onclick="TAB='${k}';renderHub()">${ic(i, 22)}<span>${t}</span></button>`).join('')}</div></nav>`;
 }
 function renderHub() {
   if (!S) return renderCareerMenu();
@@ -516,20 +516,23 @@ function renderHub() {
   else if (TAB === 'pro') body = typeof hubPro === 'function' ? hubPro() : '';
   else if (TAB === 'brand') body = typeof hubBrand === 'function' ? hubBrand() : '';
   else if (TAB === 'gear') body = typeof hubGear === 'function' ? hubGear() : '';
-  else if (TAB === 'album') body = typeof hubAlbum === 'function' ? hubAlbum() : '';
   else if (TAB === 'life') body = typeof hubLife === 'function' ? hubLife() : '';
   else if (TAB === 'tl') body = typeof hubTimeline === 'function' ? hubTimeline() : '';
+  else if (PRO_SUBS.includes(TAB) && typeof PRO_PAGES !== 'undefined' && PRO_PAGES[TAB]) body = PRO_PAGES[TAB]();
   else if (TAB === 'mail') body = hubInbox();
   show(top + `<main class="content">${body}</main>` + careerNav());
   const now = document.querySelector('.ss-row .now'); if (now) now.parentNode.scrollLeft = Math.max(0, now.offsetLeft - 70);
   // lange Reiter: Sprungleiste zu den Abschnitten
-  if (['pro', 'stats', 'more', 'brand'].includes(TAB)) jumpBar();
+  if (['stats', 'more', 'brand'].includes(TAB)) jumpBar();
   // Kalender: beim Öffnen direkt zur aktuellen Woche
   if (TAB === 'cal' && window.scrollY === 0) { const k = document.querySelector('.kwhead.now'); if (k) window.scrollTo(0, Math.max(0, k.getBoundingClientRect().top + window.scrollY - 76)); }
   flushAchievements();
+  if (typeof tourMaybe === 'function') tourMaybe();
+  if (S.farewell && S.farewell.due && !S.ended && !S.activeTour && TAB === 'home' && !renderHub._fw && typeof farewellEnd === 'function') { renderHub._fw = 1; setTimeout(farewellEnd, 400); }
   if (S.ivPending && $('#modal').classList.contains('hidden')) setTimeout(showInterview, 300);
   else if (S.pressPending && $('#modal').classList.contains('hidden')) setTimeout(showPress, 300);
 }
+const PRO_SUBS = ['brand', 'gear', 'life', 'tl', 'p_coach', 'p_camp', 'p_equip', 'p_spons', 'p_vision', 'rival', 'rec'];
 function jumpBar() {
   const main = document.querySelector('main.content'); if (!main) return;
   const secs = [...main.querySelectorAll(':scope > .sec')];
@@ -557,6 +560,7 @@ function careerMenu() {
       <button class="km-x" onclick="closeModal()" aria-label="Schließen">${ic('close', 18)}</button></div>
     <div class="km-grid">${tiles.map(([i, t, s, a, dot]) => `<button onclick="${a}"><span class="km-ic">${ic(i, 20)}${dot ? '<i class="km-dot"></i>' : ''}</span><b>${t}</b><small>${esc(String(s))}</small></button>`).join('')}</div>
     <div class="km-acts">
+      <button class="km-act" onclick="closeModal();startTour()"><span class="km-ic">${ic('info', 20)}</span><span><b>Kurze Tour</b><small>Zeigt dir, wo du was findest</small></span></button>
       <button class="km-act" onclick="closeModal();exitCareer()"><span class="km-ic">${ic('save', 20)}</span><span><b>Spielstände</b><small>Speichern und Spielstand wechseln</small></span></button>
       <button class="km-act" onclick="closeModal();if(S)save();unloadCareer();go('play')"><span class="km-ic">${ic('exit', 20)}</span><span><b>Zum Hauptmenü</b><small>Speichern und zurück zur App</small></span></button>
     </div>`);
@@ -1057,7 +1061,6 @@ function showProfile(id) {
       <div><b>${p.hiCo || '–'}</b><span>High Finish</span></div><div><b>${p.nineC || 0}</b><span>Neun-Darter</span></div></div>
     ${typeof attrsHTML === 'function' ? attrsHTML(p) : ''}
     ${typeof gearProfileHTML === 'function' ? gearProfileHTML(p) : ''}
-    ${typeof albumProfileHTML === 'function' ? albumProfileHTML(p) : ''}
     ${!p.user ? `<p class="hint">Unter Druck: <b>${nervesLabel(clutchOf(p))}</b> · Bekanntheit ${Math.round(aiPop(p))}/100${rivalOf(id) && rivalOf(id).m >= 2 ? ` · ${heatLabel(rivalOf(id).heat)} (${rivalOf(id).w}:${rivalOf(id).l})` : ''}</p>` : `<p class="hint">Popularität: <b>${popLabel()}</b> · ${fmtFans(fansOf())} Follower</p>`}
     ${defending(p, 8) ? `<p class="hint">In den nächsten 8 Wochen fallen ${money(defending(p, 8))} aus der Weltrangliste.</p>` : ''}
     ${p.recent && p.recent.length ? `<div class="sec">Letzte Turniere</div><div class="recent">${p.recent.map(r => `<span class="${r.r === 'S' ? 'win' : r.r === 'F' ? 'fin' : ''}" title="${esc(r.e)}"><b>${r.r}</b>${esc(shortEvName(r.e).slice(0, 14))}</span>`).join('')}</div>` : ''}
@@ -1142,6 +1145,7 @@ function trophyBannerHTML() {
     <div><span class="kicker">Trophäenschrank</span><b>${T.length ? T.length + ' Pokal' + (T.length > 1 ? 'e' : '') : 'Noch leer'}</b><small>${T.length ? `${maj} Major${maj === 1 ? '' : 's'}${wc ? ` · ${wc}× Weltmeister` : ''}` : 'Dein erster Titel wartet'}</small></div><i class="tb-go">›</i></button>`;
 }
 const RES_CLS = r => r === 'Sieger' ? 'gold' : r === 'Finalist' ? 'silver' : r === 'Halbfinale' ? 'bronze' : '';
+let STATS_ALL = false;
 function hubStats() {
   const sub = SUBTAB.stats;
   const seg = [['season', 'Saison ' + seasonYear()], ['career', 'Karriere'], ['fans', 'Fans']]
@@ -1155,14 +1159,17 @@ function hubStats() {
   h += trophyBannerHTML();
   if (!C.matches) h += `<div class="st-empty">${ic('target', 26)}<div><b>Noch keine Matches</b><small>Spiel dein erstes Turnier – hier erscheinen dann Average, Checkout-Quote, 180er und Rekorde.</small></div><button class="btn primary sm" onclick="TAB='home';renderHub()">Los</button></div>`;
   else h += x01CardsHTML(C);
+  if (C.matches && typeof statsTilesHTML === 'function') h += statsTilesHTML(sub, C);
   if (C.simM) h += `<p class="hint">${C.simM} simulierte${C.simM === 1 ? 's' : ''} Match${C.simM === 1 ? '' : 'es'} – zählen für Bilanz und Rangliste, nicht für Average, Checkout & Co.</p>`;
   if (hist.length > 1) { const best = Math.max(...hist.map(x => x.a)); h += `<div class="sec">Average-Verlauf</div><div class="card chartcard"><div class="cc-h"><span>Letzte ${hist.length} Matches</span><b>Bestes ${f1(best)}</b></div>${avgChart(hist)}</div>`; }
   const rh = (S.rankHist || []).filter(x => sub === 'career' || x.y === seasonYear());
   if (rh.length > 1) h += `<div class="sec">Weltranglisten-Verlauf</div><div class="card chartcard">${rankChart(rh)}</div>`;
   if (C.matches) h += dblStatsHTML(C);
   if (typeof heatSectionHTML === 'function' && C.seg) h += heatSectionHTML(C.seg);
-  const hs = S.history.filter(x => sub === 'career' || x.season === S.season).slice(0, 50);
+  const hsAll = S.history.filter(x => sub === 'career' || x.season === S.season), hs = hsAll.slice(0, STATS_ALL ? 50 : 8);
+  if (hsAll.length && typeof resultTilesHTML === 'function') h += resultTilesHTML(hsAll);
   h += `<div class="sec">Turnierergebnisse</div><div class="list reslist">${hs.length ? hs.map(x => `<div class="li"><div class="kw">KW<b>${x.kw ?? ''}</b></div><i class="bar t-${tierCls(x.type)}"></i><div class="nmc"><b>${esc(x.name)}</b><small>${x.year || ''}${x.prize ? ' · ' + money(x.prize) : ''}</small></div><span class="resb ${RES_CLS(x.res)}">${esc(x.res)}</span></div>`).join('') : '<div class="li mut small">Noch keine Turniere gespielt.</div>'}</div>`;
+  if (hsAll.length > 8) h += `<button class="btn block ghost sm" style="margin-top:8px" onclick="STATS_ALL=!STATS_ALL;renderHub()">${STATS_ALL ? 'Weniger anzeigen' : `Alle ${Math.min(50, hsAll.length)} Ergebnisse anzeigen`}</button>`;
   if (S.titles.length) h += `<div class="sec">Titel (${S.titles.length})</div><div class="titlegrid">${S.titles.map(t => `<div class="${t.major ? 'maj' : ''}">${trophySVG(t.type, 46)}<b>${esc(t.name)}</b><small>${t.year || ''}${t.major ? ' · Major' : ''}</small></div>`).join('')}</div>`;
   if (S.seasonSummaries?.length && sub === 'career') {
     h += `<div class="sec">Saisons</div><div class="list">${S.seasonSummaries.map((s, i) => `<div class="li ${s.review ? 'click' : ''}" ${s.review ? `onclick="showReview(${i})"` : ''}><div class="kw">${s.year || s.season}</div><div class="nmc"><b>Platz ${s.rank}</b><small>${s.titles} Titel · ${s.record || ''}${s.review ? ' · Rückblick ansehen' : ''}</small></div><div class="val">${shortMoney(s.earnings)}</div></div>`).join('')}</div>`;
