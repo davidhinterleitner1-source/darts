@@ -359,36 +359,126 @@ function renderParty() {
   }
   show(`<div class="match party">
     <div class="mhead"><button onclick="pgMenu()">${ic('menu')}</button><div class="t"><b>${info.name}</b><span>${esc(pgOptsText(G.game, G.opts))}${G.game === 'killer' || G.game === 'rauswurf' ? ' · Runde ' + G.round : ''}</span></div>${voiceBtn()}</div>
-    <div class="pg-board">${board}</div>
+    <div class="pg-board${G.game === 'rauswurf' ? ' mb-mode' : ''}">${board}</div>
     ${input}
   </div>`);
   pgAfterRender();
 }
-// Nach dem Zeichnen: Spielfiguren gleiten lassen, Spieler am Zug ins Bild holen (viele Spieler am Handy).
+// Nach dem Zeichnen: Spielfiguren ziehen lassen, Spieler am Zug ins Bild holen (viele Spieler am Handy).
 // Bei Halve-It, Shanghai und Bermuda bleibt die Liste oben – dort ist das Rundenziel ganz oben das Wichtigste.
 function pgAfterRender() {
   const calm = (typeof PREFS !== 'undefined' && PREFS.calm) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (PG && PG.game === 'rauswurf') {
     const prev = pgPawnPos, now = [];
-    document.querySelectorAll('#app .rl').forEach(el => {
-      const j = +el.dataset.j, p = +el.dataset.p, was = prev ? prev[j] : null;
-      now[j] = p;
-      const pawn = el.querySelector('.rl-pawn'), fill = el.querySelector('.rl-fill');
-      if (calm || was == null || was === p || !pawn || !pawn.animate) return;
-      const opt = { duration: was > p ? 650 : 420, easing: 'cubic-bezier(.2,.8,.2,1)' }, pc = v => (v * 100).toFixed(2) + '%';
-      pawn.animate([{ left: pc(was) }, { left: pc(p) }], opt);
-      fill.animate([{ width: `calc(${pc(was)} + 8px)` }, { width: `calc(${pc(p)} + 8px)` }], opt);
+    document.querySelectorAll('#app .mb-pawn').forEach(el => {
+      const j = +el.dataset.j, to = { k: +el.dataset.k, x: +el.dataset.x, y: +el.dataset.y }, was = prev ? prev[j] : null;
+      now[j] = to;
+      if (calm || !was || (was.x === to.x && was.y === to.y) || !el.animate) return;
+      const a = mbMove(was, to, pgFlash.has(j));
+      el.animate(a.frames, a.opt);
     });
     pgPawnPos = now;
     pgFlash.clear();
   }
-  const b = $('#app .pg-board'), on = b && b.querySelector('.rl.on, .kc.on');
+  const b = $('#app .pg-board'), on = b && b.querySelector('.kc.on');
   if (on && b.scrollHeight > b.clientHeight + 2) {
     const br = b.getBoundingClientRect(), r = on.getBoundingClientRect();
     b.scrollTop += r.top - br.top - (b.clientHeight - r.height) / 2;
   }
 }
-// Rauswurf: eine Bahn pro Spieler mit Spielfigur, Stand und – für den Spieler am Zug – den Punkten zum Rauswerfen
+
+/* ---------------- Mensch ärgere dich nicht: Spielbrett ---------------- */
+// Wie beim Klassiker: 11 × 11 Raster (Einheiten 0–110), 40 Felder Laufweg ab dem Start links, Zielgerade zur Dartscheibe in der Mitte,
+// die Spieler sitzen mit Foto und Stand in den Ecken. Alle laufen denselben Weg – wer genau auf dem Stand eines anderen landet,
+// steht auf seinem Feld und wirft ihn raus.
+const MB_PATH = [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [4, 3], [4, 2], [4, 1], [4, 0], [5, 0], [6, 0], [6, 1], [6, 2], [6, 3], [6, 4], [7, 4], [8, 4], [9, 4], [10, 4], [10, 5],
+  [10, 6], [9, 6], [8, 6], [7, 6], [6, 6], [6, 7], [6, 8], [6, 9], [6, 10], [5, 10], [4, 10], [4, 9], [4, 8], [4, 7], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6], [0, 5]];
+const MB_GOAL = [[1, 5], [2, 5], [3, 5], [4, 5]];
+const MB_DECO = [[5, 1], [5, 2], [5, 3], [5, 4], [9, 5], [8, 5], [7, 5], [6, 5], [5, 9], [5, 8], [5, 7], [5, 6]];
+const MB_T = 'translate(-50%, -88%)';   // die Figur steht mit dem Fuß auf dem Feld (wie .mb-pawn in style.css)
+const mbU = v => (v / 1.1).toFixed(2) + '%';
+// Feld zu einem Stand: -1 = im Haus, 0–39 Laufweg, 40–43 Zielgerade, 44 = Dartscheibe in der Mitte
+function mbField(q, T) { return q <= 0 ? -1 : q >= T ? 44 : Math.min(43, Math.floor(q / T * 44)); }
+function mbXY(k) { const c = k >= 44 ? [5, 5] : k >= 40 ? MB_GOAL[k - 40] : MB_PATH[k]; return [c[0] * 10 + 5, c[1] * 10 + 5]; }
+// Platz eines Spielers: Ecken im Uhrzeigersinn ab links oben, zu zweit über Kreuz, ab 5 Spielern teilen sich zwei eine Ecke.
+// x/y/d = Foto, bx/by/bh = Grundfläche, px/py = Figur im Haus (vorne am Foto)
+function mbSeat(n, j) {
+  const c = n === 2 ? j * 2 : j % 4, two = n > 4 && (j >= 4 || j + 4 < n), s = j >= 4 ? 1 : 0;
+  const R = c === 1 || c === 2, B = c >= 2, fx = v => R ? 110 - v : v, fy = v => B ? 110 - v : v;
+  const g = two ? { cx: 9.5, cy: s ? 29 : 10.5, d: 12, top: s ? 20.5 : 2, h: 17 } : { cx: 12.5, cy: 12.5, d: 16, top: 2, h: 36 };
+  return { c, R, B, two, x: fx(g.cx), y: fy(g.cy), d: g.d, bx: R ? 72 : 2, by: B ? 110 - g.top - g.h : g.top, bh: g.h,
+    px: fx(g.cx + g.d * 0.36), py: fy(g.cy) + g.d * 0.46 };
+}
+function mbBoardSVG(n) {
+  const c = ([x, y]) => `cx="${x * 10 + 5}" cy="${y * 10 + 5}"`, line = L => L.map(([x, y]) => `${x * 10 + 5},${y * 10 + 5}`).join(' ');
+  // freie Ecken (2–3 Spieler) bekommen ein leeres Haus wie auf dem echten Brett
+  const used = new Set(Array.from({ length: n }, (_, j) => mbSeat(n, j).c));
+  const empty = [0, 1, 2, 3].filter(k => !used.has(k)).map(k => {
+    const R = k === 1 || k === 2, B = k >= 2, fx = v => R ? 110 - v : v, fy = v => B ? 110 - v : v;
+    return `<rect class="mb-eh" x="${R ? 72 : 2}" y="${B ? 72 : 2}" width="36" height="36" rx="6.6"/>` +
+      [[14, 14], [26, 14], [14, 26], [26, 26]].map(([x, y]) => `<circle class="mb-f dz" cx="${fx(x)}" cy="${fy(y)}" r="4"/>`).join('');
+  }).join('');
+  return `<svg class="mb-svg" viewBox="0 0 110 110" aria-hidden="true">
+    <path class="mb-cross" d="M40 1.5H70V40H108.5V70H70V108.5H40V70H1.5V40H40Z"/>${empty}
+    <polygon class="mb-line" points="${line(MB_PATH)}"/><polyline class="mb-line gl" points="${line([[0, 5], ...MB_GOAL, [5, 5]])}"/>
+    ${MB_DECO.map(f => `<circle class="mb-f dz" ${c(f)} r="3.3"/>`).join('')}${MB_PATH.map((f, k) => `<circle class="mb-f${k ? '' : ' st'}" ${c(f)} r="3.7"/>`).join('')}
+    ${MB_GOAL.map(f => `<circle class="mb-f gz" ${c(f)} r="3.7"/>`).join('')}<path class="mb-arr" d="M3.7 43.1l3.3 1.9-3.3 1.9z"/>
+    <g class="mb-db"><circle cx="55" cy="55" r="5.6"/><circle class="g" cx="55" cy="55" r="3.4"/><circle class="r" cx="55" cy="55" r="1.5"/></g></svg>`;
+}
+// Ecke eines Spielers: Grundfläche, Foto mit Ring in seiner Farbe, Stand und Name (bei zwei pro Ecke alles neben dem Foto)
+function mbSeatHTML(p, S, I) {
+  const r = S.d / 2, gap = S.two ? 1.8 : 2.4;
+  const inner = S.R ? `right:${mbU(110 - (S.x - r - gap))}` : `left:${mbU(S.x + r + gap)}`;
+  const sub = I.sub ? `<small class="${I.tone}">${I.sub}</small>` : '';
+  const lab = S.two
+    ? `<div class="mb-lab" style="${inner};top:${mbU(S.y)};width:${mbU(36 - S.d - 4.2)}"><b>${I.name}</b><span class="mb-v">${I.q}</span>${sub}</div>`
+    : `<span class="mb-v" style="${inner};top:${mbU(S.y)}">${I.q}</span><div class="mb-lab" style="${S.R ? `right:${mbU(110 - S.x - r)}` : `left:${mbU(S.x - r)}`};${S.B ? `bottom:${mbU(110 - (S.y - r - 1.4))}` : `top:${mbU(S.y + r + 1.4)}`};width:${mbU(33)}"><b>${I.name}</b>${sub}</div>`;
+  return `<div class="mb-seat${S.R ? ' r' : ''}${S.two ? ' two' : ''}${I.on ? ' on' : ''}${I.ko ? ' ko' : ''}${I.win ? ' win' : ''}" style="--pc:${I.col}">
+    <span class="mb-base" style="left:${mbU(S.bx)};top:${mbU(S.by)};width:${mbU(36)};height:${mbU(S.bh)}"></span>
+    <span class="mb-av" style="left:${mbU(S.x - r)};top:${mbU(S.y - r)};width:${mbU(S.d)};height:${mbU(S.d)}">${avatar(p, 48)}</span>${lab}</div>`;
+}
+// ganzes Brett: Ecken der Spieler und Figuren; info[j] kommt aus rausBoardHTML
+function mbBoardHTML(G, V, info) {
+  const n = G.players.length, at = G.players.map((_, j) => mbField(V.pts[j], G.opts.target));
+  const calm = (typeof PREFS !== 'undefined' && PREFS.calm) ? ' calm' : '';
+  let seats = '', pawns = '';
+  G.players.forEach((p, j) => {
+    const S = mbSeat(n, j), I = info[j], k = at[j];
+    seats += mbSeatHTML(p, S, I);
+    let x = S.px, y = S.py;
+    if (k >= 0) {
+      [x, y] = mbXY(k);
+      const same = at.map((f, i) => f === k ? i : -1).filter(i => i >= 0);   // mehrere Figuren auf einem Feld: nebeneinander
+      if (same.length > 1) x += (same.indexOf(j) - (same.length - 1) / 2) * 3.4;
+    }
+    pawns += `<i class="mb-pawn${I.on ? ' on' : ''}${y < 10 ? ' lo' : ''}" data-j="${j}" data-k="${k}" data-x="${x.toFixed(2)}" data-y="${y.toFixed(2)}" style="left:${mbU(x)};top:${mbU(y)};--pc:${I.col};z-index:${20 + Math.round(y)}">${PG_PAWN}${I.need ? `<u>${I.need}</u>` : ''}</i>`;
+  });
+  return `<div class="mb${n > 4 ? ' many' : ''}${calm}">${mbBoardSVG(n)}${seats}${pawns}</div>`;
+}
+// Zug einer Figur als Animation: vorwärts Feld für Feld hüpfen, rausgeworfen im Bogen zurück ins Haus, sonst gleiten
+function mbMove(was, to, hit) {
+  const P = (x, y, extra = '') => ({ left: mbU(x), top: mbU(y), transform: MB_T + extra });
+  if (to.k < 0 && was.k >= 0 && hit) {
+    const mx = (was.x + to.x) / 2, my = Math.max(6, Math.min(was.y, to.y) - 16);
+    return { frames: [P(was.x, was.y), { ...P(mx, my, ' rotate(-200deg) scale(1.4)'), offset: 0.5 }, P(to.x, to.y, ' rotate(-360deg)')], opt: { duration: 700, easing: 'ease-in-out' } };
+  }
+  if (to.k > was.k) {
+    let pts = [[was.x, was.y]];
+    for (let k = Math.max(0, was.k + 1); k < to.k; k++) pts.push(mbXY(k));
+    pts.push([to.x, to.y]);
+    if (pts.length > 13) { const st = (pts.length - 1) / 12; pts = Array.from({ length: 13 }, (_, i) => pts[Math.round(i * st)]); }
+    // jeder Hüpfer gleich lang – nur der Weg vom Haus zum Start (quer übers Brett) bekommt mehr Zeit
+    const w = pts.slice(1).map((_, i) => i === 0 && was.k < 0 ? 2.5 : 1), sum = w.reduce((a, b) => a + b, 0), frames = [];
+    let t = 0;
+    pts.forEach((p, i) => {
+      frames.push({ ...P(p[0], p[1]), offset: t / sum });
+      if (i < w.length) { frames.push({ ...P((p[0] + pts[i + 1][0]) / 2, (p[1] + pts[i + 1][1]) / 2, ' translateY(-32%)'), offset: (t + w[i] / 2) / sum }); t += w[i]; }
+    });
+    return { frames, opt: { duration: Math.min(640, 75 * sum + 110), easing: 'linear' } };
+  }
+  return { frames: [P(was.x, was.y), P(to.x, to.y)], opt: { duration: 320, easing: 'ease-out' } };
+}
+// Brett mit Ecken und Figuren; über den Figuren der Gegner steht, mit wie vielen Punkten der Spieler am Zug sie rauswirft
 function rausBoardHTML(G, V, pv) {
   const o = G.opts, me = G.turn, s = V.pts[me], left = 3 - G.cur.length, live = !G.done && !V.done;
   const nm = j => esc(pgShort(G, j));
@@ -396,20 +486,18 @@ function rausBoardHTML(G, V, pv) {
   const koBy = {};
   for (const l of G.log) { if (!l.ev) continue; delete koBy[l.i]; l.ev.forEach(e => { if (e.t === 'ko') koBy[e.j] = e.i; }); }
   const koNow = new Set(pv ? pv.r.ev.filter(e => e.t === 'ko').map(e => e.j) : []);
-  return `<div class="pg-lanes${G.players.length > 4 ? ' many' : ''}">${G.players.map((p, j) => {
-    const q = V.pts[j], rem = o.target - q, on = j === me && !G.done, pos = Math.min(1, Math.max(0, q / o.target));
-    let sub = 'noch ' + rem, hot = false;
-    if (V.done && V.winners.includes(j)) sub = q === o.target ? 'genau getroffen!' : 'höchster Stand';
-    else if (koNow.has(j)) { sub = 'rausgeworfen!'; hot = true; }
-    else if (on && pv && pv.r.bust) { sub = 'überworfen'; hot = true; }
-    else if (koBy[j] != null && (!on || !G.cur.length)) { sub = `von ${nm(koBy[j])} rausgeworfen`; hot = true; }
-    else if (on && o.dout && left > 0) { const co = checkoutText(rem, left); if (co) sub += ' · ' + co; }
-    const d = q - s, ko = live && j !== me && d > 0 && left > 0 && pgExactRoute(d, left);
-    return `<div class="rl${on ? ' on' : ''}${pgFlash.has(j) ? ' ko' : ''}" data-j="${j}" data-p="${pos.toFixed(4)}" style="--pc:${PG_COLORS[j % PG_COLORS.length]}">
-      ${avatar(p, 30)}<div class="rl-m"><div class="rl-t"><b>${nm(j)}</b><small class="${hot ? 'hot' : ''}">${sub}</small>${ko ? `<em>${ic('target', 11)}${d}</em>` : ''}</div>
-        <div class="rl-lane"><div class="rl-track"><span class="rl-fill" style="width:calc(${(pos * 100).toFixed(2)}% + 8px)"></span><i class="rl-pawn" style="left:${(pos * 100).toFixed(2)}%">${PG_PAWN}</i></div></div></div>
-      <div class="rl-v">${q}</div></div>`;
-  }).join('')}</div>`;
+  const info = G.players.map((p, j) => {
+    const q = V.pts[j], rem = o.target - q, on = j === me && !G.done, d = q - s, win = V.done && V.winners.includes(j);
+    let sub = 'noch ' + rem, tone = '';
+    if (win) { sub = q === o.target ? 'genau getroffen!' : 'höchster Stand'; tone = 'fin'; }
+    else if (koNow.has(j)) { sub = 'rausgeworfen!'; tone = 'hot'; }
+    else if (on && pv && pv.r.bust) { sub = 'überworfen'; tone = 'hot'; }
+    else if (koBy[j] != null && (!on || !G.cur.length)) { sub = `von ${nm(koBy[j])} rausgeworfen`; tone = 'hot'; }
+    else if (on && o.dout && left > 0) { const co = checkoutText(rem, left); if (co) { sub += ' · ' + co; tone = 'fin'; } }
+    return { q, on, win, sub, tone, name: nm(j), col: PG_COLORS[j % PG_COLORS.length], ko: pgFlash.has(j),
+      need: live && j !== me && d > 0 && left > 0 && pgExactRoute(d, left) ? d : 0 };
+  });
+  return `<div class="mb-wrap">${mbBoardHTML(G, V, info)}</div>`;
 }
 // Rauswurf: Felder, die mit einem Dart (beim gewählten Multiplikator) einen Gegner rauswerfen oder das Ziel treffen
 function rausHints(G, V) {

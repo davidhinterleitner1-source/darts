@@ -548,7 +548,16 @@ try {
     G.pts = [40, 57, 100]; G.log = [{ i: 2, ev: [{ t: 'ko', i: 2, j: 0, k: 0 }] }];
     const html = rausBoardHTML(G, G, null);
     pgMult = 1; const h1 = rausHints(G, G); pgMult = 3; const h3 = rausHints(G, G); pgMult = 1;
-    out.view = [(html.match(/<em>/g) || []).length, /<em><i>17</.test(html), /von Bot 2 \\(Ø 85\\) rausgeworfen/.test(html), [...h1.ko].join(','), [...h3.ko].join(',')].join('|');
+    out.view = [(html.match(/<u>/g) || []).length, /<u>17</.test(html), /von Bot 2 \\(Ø 85\\) rausgeworfen/.test(html), [...h1.ko].join(','), [...h3.ko].join(',')].join('|');
+    // Spielbrett: Stand → Feld (Haus, 40 Felder, Zielgerade, Mitte), Ecken der Spieler nie auf dem Laufweg und nie übereinander
+    let mono = true; for (let q = 2; q < 301; q++) if (mbField(q, 301) < mbField(q - 1, 301)) mono = false;
+    const free = (v, r) => v + r <= 40 || v - r >= 70;
+    const seats = [2, 3, 4, 5, 6, 7, 8].every(n => { const S = Array.from({ length: n }, (_, j) => mbSeat(n, j));
+      return S.every(a => free(a.x, a.d / 2) && free(a.y, a.d / 2) && a.x - a.d / 2 >= 1 && a.x + a.d / 2 <= 109 && a.y - a.d / 2 >= 1 && a.y + a.d / 2 <= 109 && free(a.px, 3) && free(a.py - 4, 4))
+        && S.every((a, i) => S.every((b, k) => k === i || Math.hypot(a.x - b.x, a.y - b.y) >= (a.d + b.d) / 2 + 1)); });
+    const big = pgNew('rauswurf', Array.from({ length: 8 }, (_, j) => ({ name: 'Spieler ' + j })), {}, 0);
+    out.board = [[0, 1, 300, 301].map(q => mbField(q, 301)).join(','), mono, MB_PATH.length, new Set(MB_PATH.map(String)).size, seats,
+      (rausBoardHTML(big, big, null).match(/class="mb-pawn/g) || []).length, (rausBoardHTML(big, big, null).match(/class="mb-seat/g) || []).length].join('|');
     out.opts = pgOptsText('rauswurf', { target: 501, dout: true, bust: 'zero' }) + '|' + pgOptsText('rauswurf');
     out.setup = /Ziel – genau treffen/.test(partySetupHTML({ pgame: 'rauswurf' }, (v, o) => o.map(x => x[1]).join('/'))) && PARTY.rauswurf.name;
     return out;
@@ -563,6 +572,7 @@ try {
   check(!r.sim.bad.length, 'Rauswurf: Bot-Spiele fehlerhaft: ' + r.sim.bad.join(' / '));
   check(r.sim.wins >= r.sim.games * 0.95 && r.sim.kos > r.sim.games && r.sim.rounds < 15, 'Rauswurf: Bot-Spiele unrealistisch: ' + JSON.stringify(r.sim));
   check(r.view === '2|true|true|17|20', 'Rauswurf: Anzeige (Punkte zum Rauswerfen, Hinweise, Status) falsch: ' + r.view);
+  check(r.board === '-1,0,43,44|true|40|40|true|8|8', 'Rauswurf: Spielbrett falsch (Felder|Reihenfolge|Weg|Plätze|Figuren): ' + r.board);
   check(r.opts === 'Bis 501 · Double Out · Überworfen auf 0|Bis 301', 'Rauswurf: Kurztext der Einstellungen falsch: ' + r.opts);
   check(r.setup === 'Mensch ärgere dich nicht', 'Rauswurf: Einstellungen oder Spielname fehlen: ' + r.setup);
   // Partyspiele am Handy: Tastatur bleibt bei vielen Spielern im Bild, nur die Liste scrollt
