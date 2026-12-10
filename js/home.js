@@ -160,7 +160,7 @@ function renderSetup() {
   const sideHTML = ix => `<div class="su-side"><div class="su-avs">${ix.map(i => avatar(who(S_.players[i]), ix.length > 1 ? 44 : 58)).join('')}</div>
     <b>${ix.map(i => nm(S_.players[i])).join(' & ')}</b>${ix.length === 1 && S_.players[ix[0]].t === 'b' ? `<small id="bv${ix[0]}">Ø ${S_.players[ix[0]].avg}</small>` : `<small>${ix.length > 1 ? 'Team' : S_.players[ix[0]].t === 'p' ? 'Profil' : 'Gast'}</small>`}</div>`;
   const unit = (S_.mode === 'sets' && g === 'x01' ? 'Set' : 'Leg') + (S_.to === 1 ? '' : 's');
-  const sum = g === 'party' ? `${PARTY[S_.pgame || 'killer'].name} · ${S_.players.length} Spieler`
+  const sum = g === 'party' ? `${S_.players.length} Spieler · ${PARTY[S_.pgame || 'killer'].name}` // Anzahl zuerst – lange Spielnamen werden hinten gekürzt
     : g === 'cricket' ? `${CR_VARIANTS[S_.variant || 'std']} · First to ${S_.to} ${S_.to === 1 ? 'Leg' : 'Legs'}`
     : `${S_.start} · First to ${S_.to} ${unit}${S_.din ? ' · Double-In' : ''}`;
   const vs = sides.length === 2 ? `<div class="su-vs">${sideHTML(sides[0])}<div class="su-mid"><b>VS</b></div>${sideHTML(sides[1])}</div>`

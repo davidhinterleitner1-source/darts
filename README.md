@@ -66,7 +66,7 @@ Mit [Capacitor](https://capacitorjs.com) wird derselbe Code zur iOS-App. Im Proj
 - **Cricket** (15–20 & Bull) für 2–4 Spieler: Standard, Cut-Throat oder Ohne Punkte, optionales Rundenlimit, Eingabe Dart für Dart, MPR-Statistik, Bots
 - **2 gegen 2** im X01: Partner werfen abwechselnd, Statistik zählt für jeden Spieler einzeln, auch mit Bot als Partner
 - **Turnier mit Freunden**: K.-o.-Baum (mit Freilosen) oder Liga für 4–16 Spieler aus Profilen, Gästen und Bots; Spiele in der App spielen, von Hand eintragen oder Bot-Duelle simulieren
-- **Partyspiele** für bis zu 8 Spieler: Killer (3/5 Leben, Doppel- oder Segment-Modus), Shanghai (Sofortsieg), Halve-It, Bermuda und Rauswurf (bis genau 301, Gegner zurück auf 0) – mit Bots, Spracheingabe und Statistik
+- **Partyspiele** für bis zu 8 Spieler: Killer (3/5 Leben, Doppel- oder Segment-Modus), Shanghai (Sofortsieg), Halve-It, Bermuda und Mensch ärgere dich nicht (bis genau 301, Gegner zurück auf 0) – mit Bots, Spracheingabe und Statistik
 
 **Training**
 - Around the Clock (Singles/Doppel/Triple), Bob's 27, Checkout-Leiter (61/81/121), Scoring (10/20/33 Aufnahmen), Doppel-Training, Nachwuchs-Challenge (Shanghai + Doppel), 121 mit Leben, Catch 40, Doppel-Rundlauf gegen die Uhr
@@ -141,7 +141,7 @@ Das Passwort verlässt das Gerät nie und kann nicht wiederhergestellt werden. D
 - `js/match.js` – X01-Match-Bildschirm (2–4 Spieler, Paare), Einzeldart-Eingabe, Großanzeige, Bots, Caller
 - `js/wcup.js` – Nations Cup (Team-Turnier der Nationen)
 - `js/story.js` – Popularität, Interviews, Rivalitäten, Storylines, Trophäenschrank, Saisonrückblick
-- `js/party.js` – Partyspiele (Killer, Shanghai, Halve-It, Bermuda, Rauswurf)
+- `js/party.js` – Partyspiele (Killer, Shanghai, Halve-It, Bermuda, Mensch ärgere dich nicht)
 - `js/plan.js` – Täglicher Trainingsplan mit Serie
 - `js/insights.js` – Trefferbild, Fortschritt, Training gegen Match, Schwächen-Analyse
 - `js/pro.js` – Profi-Leben: Form, Coach, Trainingslager, Ausrüstung, Presse, Feed, Vision, Hall of Fame

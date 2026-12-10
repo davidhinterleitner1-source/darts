@@ -1,6 +1,6 @@
 /* ============================================================
    DARTS APP – Partyspiele für 2–8 Spieler
-   Killer · Shanghai · Halve-It · Bermuda · Rauswurf
+   Killer · Shanghai · Halve-It · Bermuda · Mensch ärgere dich nicht
    Eingabe Dart für Dart, Bots, Spracheingabe, Statistik
    ============================================================ */
 
@@ -9,7 +9,7 @@ const PARTY = {
   shanghai: { name: 'Shanghai', short: 'Runde = Zahl, Sofortsieg', desc: 'Runde 1 zählt nur die 1, Runde 2 nur die 2 und so weiter. Single, Double und Triple derselben Zahl in einer Aufnahme ist ein Shanghai – Sofortsieg.' },
   halveit:  { name: 'Halve-It', short: 'Ziel verfehlt = halbiert', desc: 'Neun feste Ziele: 15, 16, beliebiges Doppel, 17, 18, beliebiges Triple, 19, 20, Bull. Wer sein Ziel in einer Runde nicht trifft, verliert die Hälfte seiner Punkte.' },
   bermuda:  { name: 'Bermuda', short: '13 Ziele, halbieren', desc: 'Das Bermuda-Dreieck: 12, 13, 14, Doppel, 15, 16, 17, Triple, 18, 19, 20, Bull außen (25) und Bull (50). Ziel verfehlt = Punkte halbiert.' },
-  rauswurf: { name: 'Rauswurf', short: 'Bis genau 301 – Gegner zurück auf 0', desc: 'Wie beim Brettspiel-Klassiker: Alle starten bei 0 und zählen hoch. Wer das Ziel genau trifft, gewinnt. Landest du genau auf dem Stand eines Gegners, wirfst du ihn raus – er muss zurück auf 0.' },
+  rauswurf: { name: 'Mensch ärgere dich nicht', short: 'Bis genau 301 – Gegner zurück auf 0', desc: 'Das Brettspiel als Darts-Spiel: Alle starten bei 0 und zählen hoch. Wer das Ziel genau trifft, gewinnt. Landest du genau auf dem Stand eines Gegners, wirfst du ihn raus – er muss zurück auf 0.' },
 };
 const HALVE_SEQ = [15, 16, 'D', 17, 18, 'T', 19, 20, 'SB'];
 const BERMUDA_SEQ = [12, 13, 14, 'D', 15, 16, 17, 'T', 18, 19, 20, 'SB', 'B'];

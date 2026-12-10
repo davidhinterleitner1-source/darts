@@ -468,7 +468,7 @@ try {
   console.log('Mod-Namen & Design: Liga und Serien überall mit Namen aus dem Mod, gesperrte Pokale ohne Filter, Weltrang-Box für dreistellige Plätze');
 } catch (e) { errors.push('Mod-Namen: ' + e.message); }
 
-// ---------- Partyspiel Rauswurf: Regeln, Bot-Zielwahl, ganze Bot-Spiele, Anzeige ----------
+// ---------- Partyspiel Mensch ärgere dich nicht (intern „rauswurf“): Regeln, Bot-Zielwahl, ganze Bot-Spiele, Anzeige ----------
 try {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'party.js'), 'utf8') + `
     function firstName(n) { return String(n).split(' ')[0]; } function banner() {} function speak() {} function sfx() {}
@@ -564,11 +564,11 @@ try {
   check(r.sim.wins >= r.sim.games * 0.95 && r.sim.kos > r.sim.games && r.sim.rounds < 15, 'Rauswurf: Bot-Spiele unrealistisch: ' + JSON.stringify(r.sim));
   check(r.view === '2|true|true|17|20', 'Rauswurf: Anzeige (Punkte zum Rauswerfen, Hinweise, Status) falsch: ' + r.view);
   check(r.opts === 'Bis 501 · Double Out · Überworfen auf 0|Bis 301', 'Rauswurf: Kurztext der Einstellungen falsch: ' + r.opts);
-  check(r.setup === 'Rauswurf', 'Rauswurf: Einstellungen fehlen');
+  check(r.setup === 'Mensch ärgere dich nicht', 'Rauswurf: Einstellungen oder Spielname fehlen: ' + r.setup);
   // Partyspiele am Handy: Tastatur bleibt bei vielen Spielern im Bild, nur die Liste scrollt
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   check(/\.match\.party\s*\{[^}]*height:\s*100dvh/.test(css), 'Partyspiele: Tastatur rutscht bei vielen Spielern aus dem Bild');
-  console.log(`Rauswurf: Regeln, Double Out, Bot-Zielwahl und ${r.sim.games} Bot-Spiele in Ordnung (Ø ${r.sim.rounds} Runden, ${(r.sim.kos / r.sim.games).toFixed(1)} Rauswürfe pro Spiel)`);
+  console.log(`Mensch ärgere dich nicht: Regeln, Double Out, Bot-Zielwahl und ${r.sim.games} Bot-Spiele in Ordnung (Ø ${r.sim.rounds} Runden, ${(r.sim.kos / r.sim.games).toFixed(1)} Rauswürfe pro Spiel)`);
 } catch (e) { errors.push('Rauswurf: ' + (e.stack || e.message)); }
 
 // ---------- Mods speichern, aktualisieren, löschen (Bilder-Speicher) und Dateien lesen ----------
