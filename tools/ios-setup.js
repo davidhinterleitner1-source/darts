@@ -72,4 +72,57 @@ else {
   if (d) ok('Geräte: nur iPhone');
 }
 
+// ---------- 4) iOS 26: keine Unschärfe am oberen/unteren Rand ----------
+// iOS 26 legt über jede scrollbare Ansicht oben und unten einen Unschärfe-Verlauf (Scroll-Edge-Effekt).
+// In der App lag die erste Zeile unter der Statusleiste darin – der Spielername oben wirkte verwaschen.
+const AD = path.join(APP, 'AppDelegate.swift');
+if (!fs.existsSync(AD)) hint('AppDelegate.swift nicht gefunden – Unschärfe am Rand bleibt');
+else {
+  let ad = fs.readFileSync(AD, 'utf8');
+  if (ad.includes('DartsEdge')) ok('AppDelegate: Rand-Unschärfe ist schon aus');
+  else {
+    const at = ad.search(/\n(\s*)return true/);
+    if (at < 0) hint('AppDelegate: Startfunktion nicht gefunden – Unschärfe am Rand bleibt');
+    else {
+      ad = ad.slice(0, at) + '\n        DartsEdge.install()' + ad.slice(at);
+      ad += `
+// Darts: iOS 26 legt oben und unten einen Unschärfe-Verlauf über die Web-Ansicht (Scroll-Edge-Effekt) –
+// der ließ den Namen oben verwaschen aussehen. Hier für alle Scroll-Ansichten ausschalten.
+@MainActor
+enum DartsEdge {
+    static func install() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in DartsEdge.apply() }
+        }
+        Task { @MainActor in
+            DartsEdge.apply()
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            DartsEdge.apply()
+        }
+    }
+    static func apply() {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            for scene in UIApplication.shared.connectedScenes {
+                guard let ws = scene as? UIWindowScene else { continue }
+                for w in ws.windows { DartsEdge.hide(w) }
+            }
+        }
+        #endif
+    }
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    static func hide(_ view: UIView) {
+        if let sv = view as? UIScrollView { sv.topEdgeEffect.isHidden = true; sv.bottomEdgeEffect.isHidden = true }
+        view.subviews.forEach { DartsEdge.hide($0) }
+    }
+    #endif
+}
+`;
+      fs.writeFileSync(AD, ad);
+      ok('AppDelegate: Rand-Unschärfe von iOS 26 aus');
+    }
+  }
+}
+
 console.log(warn ? `\nFertig, ${warn} ${warn === 1 ? 'Hinweis' : 'Hinweise'} oben beachten.` : '\nFertig – das iOS-Projekt ist eingerichtet.');
