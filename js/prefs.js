@@ -185,14 +185,17 @@ function sfxPack(kind) {
     const c = actx, t = c.currentTime;
     if (p === 'pub') {
       if (kind === 'dart') { burst(c, t, 0.09, 0.5, 900, 0, 0.8); tone(c, 'sine', 140, 60, t, 0.1, 0.25); }
+      else if (kind === 'ko') { burst(c, t, 0.25, 0.22, 500, 0, 0.7); tone(c, 'triangle', 392, 98, t, 0.45, 0.12); }
       else if (kind === 'win') { burst(c, t, 1.4, 0.18, 1400, 0, 0.4); burst(c, t, 1.2, 0.12, 700, 0.15, 0.5); tone(c, 'triangle', 523, 0, t, 0.25, 0.05, 0.1); tone(c, 'triangle', 784, 0, t, 0.4, 0.05, 0.3); }
       else burst(c, t, 0.05, 0.2, 2500, 0, 2);
     } else if (p === 'arcade') {
       if (kind === 'dart') { tone(c, 'square', 880, 440, t, 0.06, 0.06); }
+      else if (kind === 'ko') tone(c, 'square', 660, 110, t, 0.4, 0.05);
       else if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(c, 'square', f, 0, t, 0.12, 0.06, i * 0.09));
       else tone(c, 'square', 1200, 0, t, 0.04, 0.04);
     } else if (p === 'soft') {
       if (kind === 'dart') tone(c, 'sine', 330, 200, t, 0.07, 0.12);
+      else if (kind === 'ko') tone(c, 'sine', 520, 130, t, 0.45, 0.1);
       else if (kind === 'win') { tone(c, 'sine', 523, 0, t, 0.5, 0.06); tone(c, 'sine', 784, 0, t, 0.6, 0.05, 0.15); }
       else tone(c, 'sine', 700, 0, t, 0.04, 0.03);
     }

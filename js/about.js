@@ -18,6 +18,8 @@ const CHANGELOG = [
     'Als Mod speichern: dein Kader samt Fotos als Datei zum Weitergeben – oder als Excel-Tabelle zum Bearbeiten am PC',
     'Neue Karriere direkt mit einem Mod starten; zurück zu erfundenen Spielern geht jederzeit',
     'Checkout-Wege wie bei den Profis, z. B. 75 → T17 D12 statt 25 Bull – bei Dart-für-Dart-Eingabe passend zu den übrigen Darts. Persönliche Wege (★) erst mit genug Würfen und nie übers Bull',
+    'Neues Partyspiel „Rauswurf“: alle zählen hoch bis genau 301 (oder 201/501) – wer genau auf dem Stand eines Gegners landet, schickt ihn zurück auf 0. Mit Spielfiguren, Bots, Double-Out-Option und Hinweisen auf der Tastatur',
+    'Partyspiele mit vielen Spielern: die Tastatur bleibt am Handy immer im Bild, nur die Spielerliste scrollt',
     'Turniernamen aus dem Mod jetzt überall: Liga-Tabelle, Kalender, Turnierkarten, Serien-Tabellen, Ehrentafel, Erfolge und Trophäenschrank',
     'Behoben: Bei Nationen wie Spanien oder Dänemark bekamen erfundene Spieler keinen richtigen Namen',
     'Behoben: Gesperrte Pokale im Trophäenschrank standen auf dem iPhone verschoben oder fehlten',

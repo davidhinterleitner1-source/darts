@@ -468,6 +468,109 @@ try {
   console.log('Mod-Namen & Design: Liga und Serien überall mit Namen aus dem Mod, gesperrte Pokale ohne Filter, Weltrang-Box für dreistellige Plätze');
 } catch (e) { errors.push('Mod-Namen: ' + e.message); }
 
+// ---------- Partyspiel Rauswurf: Regeln, Bot-Zielwahl, ganze Bot-Spiele, Anzeige ----------
+try {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'party.js'), 'utf8') + `
+    function firstName(n) { return String(n).split(' ')[0]; } function banner() {} function speak() {} function sfx() {}
+    function sgSwitch(i, c, t) { return '<sw>' + t + '</sw>'; }`, ctx);
+  const r = run(`(() => {
+    const P = (n, avg = 60) => Array.from({ length: n }, (_, k) => ({ name: 'Spieler ' + k, bot: true, avg }));
+    const S_ = n => ({ m: 1, n }), D_ = n => ({ m: 2, n }), T_ = n => ({ m: 3, n }), BULL = { m: 2, n: 25 };
+    const ev = res => res.ev.map(e => e.t + (e.j != null ? e.j : '') + '@' + e.k).join();
+    const out = {};
+    // Hochzählen, Rauswurf genau auf dem Stand eines Gegners
+    let G = pgNew('rauswurf', P(3), {}, 0);
+    pgApplyVisit(G, 0, [T_(20), S_(20), S_(5)]);
+    const r1 = pgApplyVisit(G, 1, [T_(20), S_(20), S_(5)]);
+    out.ko = G.pts.join() + '|' + ev(r1) + '|' + G.kills.join() + '|' + G.lost.join() + '|' + G.turn;
+    // Überworfen: Aufnahme zählt nicht, ein Rauswurf aus derselben Aufnahme bleibt
+    G = pgNew('rauswurf', P(2), { target: 101 }, 0); G.pts = [60, 80];
+    const r2 = pgApplyVisit(G, 0, [S_(20), S_(20), S_(5)]);
+    out.bust = G.pts.join() + '|' + ev(r2) + '|' + r2.bust + '|' + G.turn;
+    // Überworfen = zurück auf 0, danach wird nicht weitergeworfen
+    G = pgNew('rauswurf', P(2), { target: 101, bust: 'zero' }, 0); G.pts = [90, 30];
+    const r3 = pgApplyVisit(G, 0, [S_(20), S_(1), S_(1)]);
+    out.zero = G.pts.join() + '|' + r3.darts.length + '|' + G.stats[0].darts;
+    // Genau getroffen = Sieg, Fehlwürfe und Stand 0 werfen niemanden raus
+    G = pgNew('rauswurf', P(3), {}, 0); G.pts = [281, 0, 0];
+    pgApplyVisit(G, 0, [{ m: 0, n: 0 }, S_(20)]);
+    out.win = G.done + '|' + G.winners.join() + '|' + G.pts.join();
+    // Double Out: Single aufs Ziel und 1 Rest sind überworfen, Doppel und Bull gewinnen
+    G = pgNew('rauswurf', P(2), { dout: true }, 0); G.pts = [261, 0];
+    pgApplyVisit(G, 0, [S_(20), S_(20)]); const a = G.pts[0]; G.turn = 0;
+    pgApplyVisit(G, 0, [S_(20), S_(19)]); const b = G.pts[0]; G.turn = 0;
+    pgApplyVisit(G, 0, [S_(20), D_(10)]); const c = G.done;
+    const G2 = pgNew('rauswurf', P(2), { dout: true }, 0); G2.pts = [251, 0]; pgApplyVisit(G2, 0, [BULL]);
+    out.dout = a + '|' + b + '|' + c + '|' + G2.done;
+    // Bot-Zielwahl: leichtes Finish vor Rauswurf, Rauswurf des Führenden, Double Out über Checkout-Wege
+    G = pgNew('rauswurf', P(3, 80), {}, 0);
+    const aim = () => segLabel(rausAim(G, 0, []));
+    G.pts = [100, 117, 150]; const aKo = aim();
+    G.pts = [281, 290, 0]; const aFin = aim();
+    G.pts = [100, 112, 119]; const aLead = aim();
+    G.opts.dout = true; G.pts = [261, 0, 0]; const aDout = aim();
+    out.aim = [aKo, aFin, aLead, aDout].join('|');
+    // Wege zum genauen Treffen: jede Punktzahl, die mit k Darts geht, wird gefunden – nie mehr Darts, Summe stimmt
+    const ONE = new Set(PG_DARTS.map(segVal)); let reach = [new Set([0])];
+    for (let k = 1; k <= 3; k++) { reach[k] = new Set(reach[k - 1]); for (const x of reach[k - 1]) for (const v of ONE) reach[k].add(x + v); }
+    const routeBad = [];
+    for (let k = 1; k <= 3; k++) for (let v = 1; v <= 180; v++) {
+      const rt = pgExactRoute(v, k), can = reach[k].has(v);
+      if (!!rt !== can || (rt && (rt.length > k || rt.reduce((s, d) => s + segVal(d), 0) !== v))) routeBad.push(v + '/' + k);
+    }
+    out.routes = routeBad.slice(0, 5).join() + '|' + pgExactRoute(37, 2).map(segLabel).join(' ');
+    // Ganze Bot-Spiele mit allen Einstellungen: Stände gültig, nie zwei auf demselben Feld, jedes Spiel endet
+    const bad = []; let games = 0, wins = 0, kos = 0, rounds = 0;
+    for (let g = 0; g < 240; g++) {
+      const n = 2 + g % 7, opts = { target: [201, 301, 501][g % 3], bust: g % 2 ? 'zero' : 'visit', dout: g % 4 === 3 };
+      const pl = Array.from({ length: n }, (_, k) => ({ name: 'Bot ' + k, bot: true, avg: 30 + ((g * 7 + k * 13) % 70) }));
+      const H = pgNew('rauswurf', pl, opts, g % n);
+      let guard = 0;
+      while (!H.done && guard++ < 3000) {
+        const i = H.turn, darts = []; let d;
+        while ((d = pgBotNextDart(H, i, darts))) darts.push(d);
+        if (!darts.length || darts.length > 3) bad.push('Aufnahme mit ' + darts.length + ' Darts');
+        pgApplyVisit(H, i, darts);
+        const live = H.pts.filter(p => p > 0 && p < opts.target);
+        if (H.pts.some(p => p < 0 || p > opts.target)) bad.push('Stand außerhalb: ' + H.pts.join());
+        if (new Set(live).size !== live.length) bad.push('Zwei Spieler auf demselben Stand: ' + H.pts.join());
+        if (opts.dout && H.pts.includes(opts.target - 1)) bad.push('Double Out mit 1 Rest');
+      }
+      games++; rounds += H.round; kos += H.kills.reduce((x, y) => x + y, 0);
+      if (!H.done) bad.push('Spiel endet nicht');
+      else if (H.pts[H.winners[0]] === opts.target) wins++;
+      const st = pgStandings(H);
+      if (st.length !== n || !H.winners.includes(st[0])) bad.push('Platzierung falsch');
+    }
+    out.sim = { games, wins, kos, rounds: +(rounds / games).toFixed(1), bad: [...new Set(bad)].slice(0, 3) };
+    // Anzeige: Punkte zum Rauswerfen, Hinweise auf der Tastatur, Status nach dem Rauswurf
+    G = pgNew('rauswurf', [{ name: 'Anna Test' }, { name: 'Bot (Ø 55)', bot: true, avg: 55 }, { name: 'Bot 2 (Ø 85)', bot: true, avg: 85 }], {}, 0);
+    G.pts = [40, 57, 100]; G.log = [{ i: 2, ev: [{ t: 'ko', i: 2, j: 0, k: 0 }] }];
+    const html = rausBoardHTML(G, G, null);
+    pgMult = 1; const h1 = rausHints(G, G); pgMult = 3; const h3 = rausHints(G, G); pgMult = 1;
+    out.view = [(html.match(/<em>/g) || []).length, /<em><i>17</.test(html), /von Bot 2 \\(Ø 85\\) rausgeworfen/.test(html), [...h1.ko].join(','), [...h3.ko].join(',')].join('|');
+    out.opts = pgOptsText('rauswurf', { target: 501, dout: true, bust: 'zero' }) + '|' + pgOptsText('rauswurf');
+    out.setup = /Ziel – genau treffen/.test(partySetupHTML({ pgame: 'rauswurf' }, (v, o) => o.map(x => x[1]).join('/'))) && PARTY.rauswurf.name;
+    return out;
+  })()`);
+  check(r.ko === '0,85,0|ko0@2|0,1,0|1,0,0|2', 'Rauswurf: genau auf dem Stand landen wirft nicht raus: ' + r.ko);
+  check(r.bust === '60,0|ko1@0,bust@2|true|1', 'Rauswurf: Überwerfen falsch (Aufnahme zählt nicht, Rauswurf bleibt): ' + r.bust);
+  check(r.zero === '0,30|1|1', 'Rauswurf: Überworfen = zurück auf 0 falsch: ' + r.zero);
+  check(r.win === 'true|0|301,0,0', 'Rauswurf: genau getroffen gewinnt nicht: ' + r.win);
+  check(r.dout === '261|261|true|true', 'Rauswurf: Double Out falsch: ' + r.dout);
+  check(r.aim === '17|20|19|D20', 'Rauswurf: Bot-Zielwahl falsch (Rauswurf|Finish|Führenden|Double Out): ' + r.aim);
+  check(r.routes === '|20 17', 'Rauswurf: Wege zum genauen Treffen falsch: ' + r.routes);
+  check(!r.sim.bad.length, 'Rauswurf: Bot-Spiele fehlerhaft: ' + r.sim.bad.join(' / '));
+  check(r.sim.wins >= r.sim.games * 0.95 && r.sim.kos > r.sim.games && r.sim.rounds < 15, 'Rauswurf: Bot-Spiele unrealistisch: ' + JSON.stringify(r.sim));
+  check(r.view === '2|true|true|17|20', 'Rauswurf: Anzeige (Punkte zum Rauswerfen, Hinweise, Status) falsch: ' + r.view);
+  check(r.opts === 'Bis 501 · Double Out · Überworfen auf 0|Bis 301', 'Rauswurf: Kurztext der Einstellungen falsch: ' + r.opts);
+  check(r.setup === 'Rauswurf', 'Rauswurf: Einstellungen fehlen');
+  // Partyspiele am Handy: Tastatur bleibt bei vielen Spielern im Bild, nur die Liste scrollt
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  check(/\.match\.party\s*\{[^}]*height:\s*100dvh/.test(css), 'Partyspiele: Tastatur rutscht bei vielen Spielern aus dem Bild');
+  console.log(`Rauswurf: Regeln, Double Out, Bot-Zielwahl und ${r.sim.games} Bot-Spiele in Ordnung (Ø ${r.sim.rounds} Runden, ${(r.sim.kos / r.sim.games).toFixed(1)} Rauswürfe pro Spiel)`);
+} catch (e) { errors.push('Rauswurf: ' + (e.stack || e.message)); }
+
 // ---------- Mods speichern, aktualisieren, löschen (Bilder-Speicher) und Dateien lesen ----------
 const asyncTests = [async () => {
   try {

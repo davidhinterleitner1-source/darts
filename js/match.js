@@ -49,6 +49,7 @@ function sfx(kind) {
     const o = actx.createOscillator(), g = actx.createGain();
     const t = actx.currentTime;
     if (kind === 'dart') { o.type = 'triangle'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.08); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); }
+    else if (kind === 'ko') { o.type = 'sawtooth'; o.frequency.setValueAtTime(440, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.45); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); }
     else if (kind === 'win') { o.type = 'square'; o.frequency.setValueAtTime(523, t); o.frequency.setValueAtTime(659, t + 0.12); o.frequency.setValueAtTime(784, t + 0.24); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); }
     else { o.type = 'sine'; o.frequency.setValueAtTime(600, t); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07); }
     o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.6);

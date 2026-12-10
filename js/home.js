@@ -78,7 +78,7 @@ function renderPlay() {
   }
   if (APP.activeParty) {
     const G = APP.activeParty;
-    h += `<div class="resume-bar" onclick="resumeParty()"><div><span class="kicker">Pausiert · ${PARTY[G.game].name}</span><b>${esc(G.players.map(p => firstName(p.name)).join(' – '))}${G.game === 'killer' ? '' : ' · Runde ' + Math.min(G.round, G.total) + '/' + G.total}</b></div>${ic('play', 20)}</div>`;
+    h += `<div class="resume-bar" onclick="resumeParty()"><div><span class="kicker">Pausiert · ${PARTY[G.game].name}</span><b>${esc(G.players.map(p => firstName(p.name)).join(' – '))}${G.game === 'killer' ? '' : G.game === 'rauswurf' ? ' · Runde ' + G.round : ' · Runde ' + Math.min(G.round, G.total) + '/' + G.total}</b></div>${ic('play', 20)}</div>`;
   }
   const meta = readMeta(), li = meta.last && meta[meta.last] && hasSlot(meta.last) ? meta[meta.last] : null;
   if (li) h += `<button class="career-cont" onclick="openSlot(${meta.last})">

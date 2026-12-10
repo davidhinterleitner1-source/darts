@@ -775,6 +775,8 @@ h2 { font-size: 26px; margin-bottom: 6px; }
 .partygrid button:nth-child(2) { border-left-color: var(--teal); }
 .partygrid button:nth-child(3) { border-left-color: var(--gold); }
 .partygrid button:nth-child(4) { border-left-color: var(--pink); }
+.partygrid button:nth-child(5) { border-left-color: var(--green); }
+.partygrid button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .partygrid button:active { background: var(--surf2); }
 .partygrid b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 21px; text-transform: uppercase; line-height: 1.05; }
 .partygrid small { display: block; color: var(--mut); font-size: 12px; margin-top: 3px; }
@@ -1300,6 +1302,7 @@ input[type=checkbox]:checked { background: var(--green); box-shadow: 0 0 14px rg
 .partygrid button:nth-child(2) { box-shadow: var(--elev), inset 3px 0 0 var(--teal); }
 .partygrid button:nth-child(3) { box-shadow: var(--elev), inset 3px 0 0 var(--gold); }
 .partygrid button:nth-child(4) { box-shadow: var(--elev), inset 3px 0 0 var(--pink); }
+.partygrid button:nth-child(5) { box-shadow: var(--elev), inset 3px 0 0 var(--green); }
 .rowbtn { border-radius: 14px; background: var(--surf); min-height: 52px; }
 .tcard { padding: 14px; margin-bottom: 10px; }
 .ticon { border-radius: 12px; background: linear-gradient(145deg, var(--surf3), var(--surf2)); }
@@ -3353,6 +3356,64 @@ html[data-theme="light"] .pg-rows .li.on { background: radial-gradient(120% 90% 
   .pg-rows .li .av { width: 28px !important; height: 28px !important; font-size: 11px !important; }
   .pg-rows .li .val.big { font-size: 24px; }
 }
+
+/* Party: Auswahl mit ungerader Anzahl – das letzte Spiel über die ganze Breite */
+.su-party button:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; }
+/* Party: Ziel-Felder auf der Tastatur – gold = Gegner rauswerfen/Ziel der Runde, grün = Spiel beenden */
+.dfoot button.tg { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
+.dgrid button.fin, .dfoot button.fin { box-shadow: inset 0 0 0 2px var(--green); color: var(--green); }
+html[data-theme="light"] .match .dgrid button.tg, html[data-theme="light"] .match .dfoot button.tg:not(.ok) { box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold); }
+html[data-theme="light"] .match .dgrid button.fin, html[data-theme="light"] .match .dfoot button.fin:not(.ok) { box-shadow: inset 0 0 0 2px var(--green); color: var(--green); }
+#banner .b.ko { background: var(--acc-grad, var(--accent)); color: #fff; }
+#banner .b.ko small { opacity: .9; }
+
+/* Partyspiele mit vielen Spielern: die Tastatur bleibt unten im Bild, nur die Spielerliste scrollt */
+.match.party { height: 100vh; height: 100dvh; min-height: 0; }
+.match.party .pg-board { min-height: 0; overscroll-behavior: contain; }
+
+/* Rauswurf: eine Bahn pro Spieler, die Spielfigur zieht bis zum Ziel */
+.pg-lanes { display: flex; flex-direction: column; gap: 6px; }
+.rl { --pc: var(--accent); display: flex; align-items: center; gap: 10px; padding: 8px 12px 6px 10px; background: var(--surf); border: 1px solid rgba(255,255,255,.07); border-radius: 14px; }
+.rl.on { border-color: rgba(255,61,46,.6); box-shadow: 0 8px 22px rgba(255,61,46,.18); background: radial-gradient(120% 90% at 0% 50%, rgba(255,61,46,.18), transparent 70%), var(--surf2); }
+.rl > .av { flex: none; }
+.rl-m { flex: 1; min-width: 0; }
+.rl-t { display: flex; align-items: baseline; gap: 7px; min-width: 0; line-height: 1.25; }
+.rl-t b { flex: 0 1 auto; max-width: 48%; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-t small { flex: 1 1 0; min-width: 0; font-size: 11.5px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-t small.hot { color: #ff8a82; font-weight: 700; }
+.rl-t em { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 99px; background: rgba(255,61,46,.16); color: #ff8a82; font-style: normal; font-size: 12px; font-weight: 800; line-height: 1.35; }
+.rl-lane { position: relative; height: 22px; margin-top: 2px; }
+.rl-lane::before { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 4px; border-radius: 2px; background: var(--surf3); }
+.rl-lane::after { content: ''; position: absolute; right: -1px; bottom: 1px; width: 6px; height: 6px; border-radius: 50%; border: 2px solid var(--txt); background: var(--surf); opacity: .75; }
+.rl-track { position: absolute; left: 0; right: 16px; top: 0; bottom: 0; }
+.rl-fill { position: absolute; left: 0; bottom: 4px; height: 4px; border-radius: 2px; background: var(--pc); opacity: .65; }
+.rl-pawn { position: absolute; bottom: 2px; z-index: 1; width: 16px; height: 20px; }
+.rl-pawn svg { display: block; width: 100%; height: 100%; fill: var(--pc); stroke: rgba(0,0,0,.45); stroke-width: .8; }
+.rl-pawn svg .hl { fill: #fff; stroke: none; opacity: .45; }
+.rl-v { flex: none; min-width: 46px; text-align: right; font-family: var(--disp); font-stretch: 85%; font-size: 28px; line-height: 1; }
+.rl.ko { animation: rlko .5s ease; }
+@keyframes rlko { 0% { background: rgba(255,61,46,.4); transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } 100% { transform: none; } }
+.pg-lanes.many { gap: 4px; }
+.pg-lanes.many .rl { padding: 5px 12px 4px 10px; gap: 8px; }
+.pg-lanes.many .rl > .av { width: 26px !important; height: 26px !important; font-size: 10px !important; }
+.pg-lanes.many .rl-lane { height: 18px; margin-top: 1px; }
+.pg-lanes.many .rl-track { right: 13px; }
+.pg-lanes.many .rl-pawn { width: 13px; height: 16px; }
+.pg-lanes.many .rl-v { font-size: 24px; }
+html[data-theme="light"] .rl { background: #fff; border-color: rgba(0,0,0,.07); }
+html[data-theme="light"] .rl.on { background: radial-gradient(120% 90% at 0% 50%, rgba(212,44,35,.10), transparent 70%), #fff; border-color: rgba(212,44,35,.45); box-shadow: 0 8px 22px rgba(212,44,35,.12); }
+html[data-theme="light"] .rl-t small.hot, html[data-theme="light"] .rl-t em { color: #c0261e; }
+html[data-theme="light"] .rl-t em { background: rgba(212,44,35,.10); }
+html[data-theme="light"] .rl-lane::before { background: rgba(0,0,0,.08); }
+html[data-theme="light"] .rl-lane::after { background: #fff; }
+html[data-theme="light"] .rl-pawn svg { stroke: rgba(0,0,0,.35); }
+@media (max-height: 700px) {
+  .pg-lanes { gap: 4px; }
+  .rl { padding-top: 5px; padding-bottom: 4px; }
+  .rl > .av { width: 28px !important; height: 28px !important; font-size: 11px !important; }
+  .rl-v { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) { .rl.ko { animation: none; } }
 
 /* ================= Über die App, Neuigkeiten, Fehlerprotokoll, Update-Hinweis ================= */
 #toast .t.err { background: #2a1513; color: #ffd9d5; border: 1px solid #5a2421; font-size: 13.5px; }

@@ -1,6 +1,6 @@
 /* ============================================================
    DARTS APP – Partyspiele für 2–8 Spieler
-   Killer · Shanghai · Halve-It · Bermuda
+   Killer · Shanghai · Halve-It · Bermuda · Rauswurf
    Eingabe Dart für Dart, Bots, Spracheingabe, Statistik
    ============================================================ */
 
@@ -9,15 +9,23 @@ const PARTY = {
   shanghai: { name: 'Shanghai', short: 'Runde = Zahl, Sofortsieg', desc: 'Runde 1 zählt nur die 1, Runde 2 nur die 2 und so weiter. Single, Double und Triple derselben Zahl in einer Aufnahme ist ein Shanghai – Sofortsieg.' },
   halveit:  { name: 'Halve-It', short: 'Ziel verfehlt = halbiert', desc: 'Neun feste Ziele: 15, 16, beliebiges Doppel, 17, 18, beliebiges Triple, 19, 20, Bull. Wer sein Ziel in einer Runde nicht trifft, verliert die Hälfte seiner Punkte.' },
   bermuda:  { name: 'Bermuda', short: '13 Ziele, halbieren', desc: 'Das Bermuda-Dreieck: 12, 13, 14, Doppel, 15, 16, 17, Triple, 18, 19, 20, Bull außen (25) und Bull (50). Ziel verfehlt = Punkte halbiert.' },
+  rauswurf: { name: 'Rauswurf', short: 'Bis genau 301 – Gegner zurück auf 0', desc: 'Wie beim Brettspiel-Klassiker: Alle starten bei 0 und zählen hoch. Wer das Ziel genau trifft, gewinnt. Landest du genau auf dem Stand eines Gegners, wirfst du ihn raus – er muss zurück auf 0.' },
 };
 const HALVE_SEQ = [15, 16, 'D', 17, 18, 'T', 19, 20, 'SB'];
 const BERMUDA_SEQ = [12, 13, 14, 'D', 15, 16, 17, 'T', 18, 19, 20, 'SB', 'B'];
+const RAUS_MAX = 40;    // Rauswurf: Sicherheitsnetz – nach so vielen Runden gewinnt der höchste Stand
+// Rauswurf: Farben der Spielfiguren (die ersten vier wie auf dem Brett)
+const PG_COLORS = ['#e8453c', '#3d7fe0', '#24a85a', '#f0b323', '#9b6cf2', '#17a8a0', '#f07d2c', '#e0559a'];
+const PG_PAWN = '<svg viewBox="0 0 14 18" aria-hidden="true"><circle cx="7" cy="4" r="3.4"/><path d="M5.2 7.4h3.6c.2 2.4 1.2 4.6 3.5 7.4.7.9.1 2.2-1 2.2H2.7c-1.1 0-1.7-1.3-1-2.2 2.3-2.8 3.3-5 3.5-7.4z"/><circle class="hl" cx="5.9" cy="2.9" r="1.1"/></svg>';
 let PG = null;          // laufendes Partyspiel
 let pgMult = 1, pgBusy = false, pgTimer = null;
+let pgPawnPos = null;   // Rauswurf: zuletzt gezeigte Stände (damit die Figuren gleiten)
+const pgFlash = new Set(); // Rauswurf: Bahnen, die beim nächsten Zeichnen kurz aufleuchten
 
 /* ---------------- Regeln (ohne DOM, auch für Tests) ---------------- */
 function pgDefaults(game) {
-  return { killer: { lives: 3, mode: 'double', selfHit: true }, shanghai: { rounds: 7, instant: true }, halveit: { start: 40 }, bermuda: { start: 0 } }[game];
+  return { killer: { lives: 3, mode: 'double', selfHit: true }, shanghai: { rounds: 7, instant: true }, halveit: { start: 40 }, bermuda: { start: 0 },
+    rauswurf: { target: 301, bust: 'visit', dout: false } }[game];
 }
 function pgNew(game, players, opts, starter = 0) {
   const n = players.length;
@@ -26,6 +34,9 @@ function pgNew(game, players, opts, starter = 0) {
   if (game === 'killer') {
     const nums = R.shuffle(Array.from({ length: 20 }, (_, k) => k + 1)).slice(0, n);
     Object.assign(G, { nums, lives: Array(n).fill(G.opts.lives), killer: Array(n).fill(false), prog: Array(n).fill(0), out: Array(n).fill(false), kills: Array(n).fill(0), outOrder: [] });
+  } else if (game === 'rauswurf') {
+    // kills = selbst rausgeworfen, lost = wie oft erwischt
+    Object.assign(G, { pts: Array(n).fill(0), total: RAUS_MAX, kills: Array(n).fill(0), lost: Array(n).fill(0) });
   } else {
     G.pts = Array(n).fill(game === 'halveit' || game === 'bermuda' ? (G.opts.start || 0) : 0);
     G.total = game === 'shanghai' ? G.opts.rounds : game === 'halveit' ? HALVE_SEQ.length : BERMUDA_SEQ.length;
@@ -77,6 +88,36 @@ function killerDart(G, i, d) {
   if (alive.length <= 1) { G.done = true; G.winners = alive.length ? alive : [i]; }
   return ev;
 }
+// Rauswurf: einen Dart anwenden → Ereignisse. vs = Stand zu Beginn der Aufnahme
+function rausDart(G, i, d, vs) {
+  const v = segVal(d), T = G.opts.target;
+  if (!v) return [];
+  const s = G.pts[i] + v;
+  // überworfen: über dem Ziel – mit Double Out auch 1 Rest oder das Ziel ohne Doppel
+  if (s > T || (G.opts.dout && (s === T - 1 || (s === T && d.m !== 2)))) {
+    G.pts[i] = G.opts.bust === 'zero' ? 0 : vs;
+    return [{ t: 'bust', i }];
+  }
+  G.pts[i] = s;
+  if (s === T) { G.done = true; G.winners = [i]; return [{ t: 'win', i }]; }
+  // genau auf dem Stand eines Gegners gelandet: der muss zurück auf 0
+  const ev = [];
+  G.pts.forEach((q, j) => { if (j !== i && q === s) { G.pts[j] = 0; G.kills[i]++; G.lost[j]++; ev.push({ t: 'ko', i, j }); } });
+  return ev;
+}
+// Rauswurf: Darts einer Aufnahme anwenden, ohne den Zug weiterzugeben. Überworfen oder Ziel = Aufnahme vorbei
+function rausVisit(G, i, darts) {
+  const vs = G.pts[i], ev = [];
+  let used = 0, bust = false;
+  for (const d of darts) {
+    const e = rausDart(G, i, d, vs);
+    e.forEach(x => { x.k = used; });
+    used++; ev.push(...e);
+    if (G.done) break;
+    if (e.some(x => x.t === 'bust')) { bust = true; break; }
+  }
+  return { ev, used, bust, s: G.pts[i] - vs };
+}
 // Eine Aufnahme auswerten (verändert G). Gibt eine Zusammenfassung zurück.
 function pgApplyVisit(G, i, darts) {
   const st = G.stats[i];
@@ -90,6 +131,10 @@ function pgApplyVisit(G, i, darts) {
       res.ev.push(...ev);
       if (G.done) break;
     }
+  } else if (G.game === 'rauswurf') {
+    const v = rausVisit(G, i, darts);
+    used = v.used; res.ev = v.ev; res.s = v.s; res.bust = v.bust;
+    res.darts = darts.slice(0, used).map(segLabel); // nach dem Überwerfen wird nicht weitergeworfen
   } else {
     const tg = pgTarget(G);
     const sc = darts.map(d => pgHitScore(tg, d));
@@ -135,7 +180,7 @@ function pgFinishByPoints(G) {
 function pgStandings(G) {
   const idx = G.players.map((_, j) => j);
   if (G.game === 'killer') { const oo = G.outOrder || []; return idx.sort((a, b) => (G.winners.includes(b) - G.winners.includes(a)) || G.lives[b] - G.lives[a] || oo.indexOf(b) - oo.indexOf(a) || G.kills[b] - G.kills[a]); }
-  return idx.sort((a, b) => (G.winners.includes(b) - G.winners.includes(a)) || G.pts[b] - G.pts[a]);
+  return idx.sort((a, b) => (G.winners.includes(b) - G.winners.includes(a)) || G.pts[b] - G.pts[a] || (G.kills ? G.kills[b] - G.kills[a] : 0));
 }
 
 /* ---------------- Bots ---------------- */
@@ -149,6 +194,7 @@ function pgBotAim(G, i, cur = []) {
     opp.sort((a, b) => G.lives[a] - G.lives[b] || G.killer[b] - G.killer[a] || Math.random() - 0.5);
     return { m: dbl ? 2 : 3, n: G.nums[opp[0]] };
   }
+  if (G.game === 'rauswurf') return rausAim(G, i, cur);
   const tg = pgTarget(G);
   if (typeof tg === 'number') {
     if (G.game === 'shanghai' && G.opts.instant && (p.avg || 50) >= 45) {
@@ -166,6 +212,58 @@ function pgBotAim(G, i, cur = []) {
 function pgBotDart(G, i, cur) {
   const p = G.players[i];
   return throwDart(makeSkill(p.avg || 50, p.dbl || 0), pgBotAim(G, i, cur));
+}
+// Nächster Bot-Dart dieser Aufnahme (null = Aufnahme vorbei)
+function pgBotNextDart(G, i, darts) {
+  if (darts.length >= 3) return null;
+  const T = JSON.parse(JSON.stringify({ ...G, undo: [], log: [] }));
+  if (darts.length) pgApplyVisitPartial(T, i, darts.slice());
+  if (T.done || T.vEnd) return null;
+  return pgBotDart(T, i, darts);
+}
+// Wie schwer ein Dart zu treffen ist (für die Bot-Planung): Single leicht, Bull am schwersten
+function pgDartCost(d) { return d.n === 25 ? (d.m === 2 ? 3.5 : 2.2) : d.m === 1 ? 1 : d.m === 2 ? 2.5 : 3; }
+const PG_DARTS = [1, 2, 3].flatMap(m => Array.from({ length: 20 }, (_, k) => ({ m, n: 20 - k }))).concat([{ m: 1, n: 25 }, { m: 2, n: 25 }])
+  .sort((a, b) => pgDartCost(a) - pgDartCost(b));
+const pgRouteMemo = {};
+// Leichtester Weg, mit höchstens k Darts genau r Punkte zu werfen (Singles bevorzugt) – oder null
+function pgExactRoute(r, k) {
+  if (r <= 0 || k <= 0 || r > 60 * k) return null;
+  const key = r + ':' + k;
+  if (key in pgRouteMemo) return pgRouteMemo[key];
+  let best = null, bc = Infinity;
+  for (const d of PG_DARTS) {
+    const v = segVal(d);
+    if (v > r) continue;
+    const rest = v === r ? [] : pgExactRoute(r - v, k - 1);
+    if (!rest) continue;
+    const c = pgDartCost(d) + rest.reduce((a, x) => a + pgDartCost(x), 0);
+    if (c < bc) { bc = c; best = [d, ...rest]; }
+  }
+  return (pgRouteMemo[key] = best);
+}
+// Rauswurf-Bot: leichtes Finish zuerst, dann den Gegner ganz vorne rauswerfen, sonst Punkte sammeln ohne zu überwerfen
+function rausAim(G, i, cur = []) {
+  const p = G.players[i], o = G.opts, s = G.pts[i], rem = o.target - s, left = Math.max(1, 3 - cur.length);
+  const good = (p.avg || 50) >= 45, cost = rt => rt.reduce((a, d) => a + pgDartCost(d), 0), aim = d => ({ m: d.m, n: d.n });
+  const fin = o.dout ? checkoutRoute(rem, left) : pgExactRoute(rem, left);
+  if (fin && cost(fin) <= 3.5) return aim(fin[0]);
+  if (good || R.chance(0.6)) {
+    // Wert = Punkte, die der Gegner verliert, mal grobe Trefferchance des Wegs (ein Single ist sicherer als drei)
+    let best = null;
+    G.pts.forEach((q, j) => {
+      if (j === i || q <= s) return;
+      const rt = pgExactRoute(q - s, left), c = rt ? cost(rt) : 99, v = q * Math.pow(good ? 0.8 : 0.6, c);
+      if (rt && c <= (good ? 3.5 : 2) && (!best || v > best.v)) best = { v, d: rt[0] };
+    });
+    if (best) return aim(best.d);
+  }
+  if (fin) return aim(fin[0]);
+  if (o.dout) return aim(pickTarget(rem, left));
+  if (rem > 60) return { m: 3, n: 20 };
+  // nur noch ein Dart und kein Finish: so stellen, dass die nächste Aufnahme leicht wird
+  const setup = pgExactRoute(rem, 2);
+  return setup ? aim(setup[0]) : { m: 1, n: Math.min(20, Math.max(1, rem - 20)) };
 }
 
 /* ---------------- Start / Fortsetzen ---------------- */
@@ -185,11 +283,12 @@ function pgOptsText(game, o) {
   if (game === 'killer') return `${o.lives} Leben · ${o.mode === 'double' ? 'Doppel' : 'Segment'}${o.selfHit ? ' · Eigentreffer kostet' : ''}`;
   if (game === 'shanghai') return `${o.rounds} Runden${o.instant ? ' · Shanghai = Sieg' : ''}`;
   if (game === 'halveit') return `9 Ziele · Start ${o.start}`;
+  if (game === 'rauswurf') return `Bis ${o.target}${o.dout ? ' · Double Out' : ''}${o.bust === 'zero' ? ' · Überworfen auf 0' : ''}`;
   return '13 Ziele';
 }
 function resumeParty() { PG = APP.activeParty; if (!PG) return go('play'); pgEnter(); }
 function pgEnter() {
-  pgBusy = false; pgMult = 1; pgPersist(); renderParty();
+  pgBusy = false; pgMult = 1; pgPawnPos = null; pgFlash.clear(); pgPersist(); renderParty();
   if (PG.done) return setTimeout(() => { if (PG && PG.done && $('#modal').classList.contains('hidden')) pgEnd(); }, 300); // beendet, aber nie bestätigt
   pgMaybeBot(500);
 }
@@ -199,6 +298,7 @@ function pgPersist() { APP.activeParty = PG; saveApp(); }
 function pgPreview() {
   if (!PG.cur.length) return null;
   const T = JSON.parse(JSON.stringify({ ...PG, undo: [], log: [] }));
+  if (PG.game === 'rauswurf') return { G: T, r: { i: PG.turn, ...rausVisit(T, PG.turn, PG.cur) } };
   if (PG.game !== 'killer') {
     // Punktespiele: laufende Aufnahme nur aufaddieren, halbiert wird erst nach dem dritten Dart
     const tg = pgTarget(PG), s = PG.cur.reduce((a, d) => a + pgHitScore(tg, d), 0);
@@ -223,6 +323,8 @@ function renderParty() {
         <div class="kn">${V.nums[j]}</div><div class="kp">${avatar(p, 24)}<b>${esc(firstName(p.name))}</b></div>
         <div class="pips">${pips}</div><div class="ks">${V.out[j] ? 'raus' : V.killer[j] ? 'Killer' : G.opts.mode === 'double' ? 'braucht D' + V.nums[j] : `${V.prog[j]}/3 Treffer`}</div></div>`;
     }).join('')}</div>`;
+  } else if (G.game === 'rauswurf') {
+    board = rausBoardHTML(G, V, pv);
   } else {
     const tg = pgTarget(G);
     const seq = G.game === 'shanghai' ? Array.from({ length: G.total }, (_, k) => k + 1) : G.game === 'halveit' ? HALVE_SEQ : BERMUDA_SEQ;
@@ -238,26 +340,88 @@ function renderParty() {
   const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return `<span class="${d ? '' : 'e'}">${d ? segLabel(d) : ''}</span>`; }).join('');
   let input;
   if (!G.done && !cp.bot && !pgBusy) {
-    const hi = new Set();
+    let hi = new Set(), fin = new Set();
     if (G.game === 'killer') { if (!V.killer[G.turn]) hi.add(G.nums[G.turn]); else pgAlive(V).filter(j => j !== G.turn).forEach(j => hi.add(G.nums[j])); }
+    else if (G.game === 'rauswurf') ({ ko: hi, fin } = rausHints(G, V));
     else if (typeof pgTarget(G) === 'number') hi.add(pgTarget(G));
-    const nums = Array.from({ length: 20 }, (_, k) => `<button class="${hi.has(k + 1) ? 'tg' : ''}" onclick="pgTap(${k + 1})">${k + 1}</button>`).join('');
-    const sum = pv ? (G.game === 'killer' ? pgEvText(pv.r) : pv.r.sh ? 'Shanghai!' : pv.r.s ? '+' + pv.r.s : '–') : '';
+    const cls = k => fin.has(k) ? 'fin' : hi.has(k) ? 'tg' : '';
+    const nums = Array.from({ length: 20 }, (_, k) => `<button class="${cls(k + 1)}" onclick="pgTap(${k + 1})">${k + 1}</button>`).join('');
+    const sum = pv ? (G.game === 'killer' ? pgEvText(pv.r) : pv.r.bust ? 'Bust' : pv.r.sh ? 'Shanghai!' : pv.r.s ? '+' + pv.r.s : '–') : '';
     input = `<div class="input dartmode">
       <div class="disp"><div class="who-turn">${avatar(cp, 30)}<b>${esc(firstName(cp.name))}</b>${G.game === 'killer' ? `<small class="mut">Zahl ${G.nums[G.turn]}</small>` : ''}</div><div class="dslots">${slots}</div><div class="dsum"><span>Aufnahme</span><b>${sum || 0}</b></div></div>
       <div class="crmult">${[[1, 'Single'], [2, 'Double'], [3, 'Triple']].map(([m, t]) => `<button class="${pgMult === m ? 'on' : ''}" onclick="pgMult=${m};renderParty()">${t}</button>`).join('')}</div>
       <div class="dgrid">${nums}</div>
-      <div class="dfoot"><button onclick="pgTap(25,1)">25</button><button onclick="pgTap(25,2)">Bull</button><button class="miss" onclick="pgTap(0)">Daneben</button>
+      <div class="dfoot"><button class="${cls('25')}" onclick="pgTap(25,1)">25</button><button class="${cls('Bull')}" onclick="pgTap(25,2)">Bull</button><button class="miss" onclick="pgTap(0)">Daneben</button>
         <button class="fn" onclick="pgBack()">${ic('undo', 18)}</button><button class="ok" onclick="pgCommit()">${G.cur.length && G.cur.length < 3 ? 'Fertig' : 'OK'}</button></div></div>`;
   } else {
     input = `<div class="input"><div class="crvisit"><div class="who-turn">${avatar(cp, 30)}<b>${esc(firstName(cp.name))}</b></div><div class="crslots">${slots}</div></div>
       <div class="ai-throw cr-wait"><div class="ai-k"><span class="kicker">${G.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${G.done ? 'Spiel beendet' : esc(cp.name)}</b></div></div></div>`;
   }
   show(`<div class="match party">
-    <div class="mhead"><button onclick="pgMenu()">${ic('menu')}</button><div class="t"><b>${info.name}</b><span>${esc(pgOptsText(G.game, G.opts))}${G.game === 'killer' ? ' · Runde ' + G.round : ''}</span></div>${voiceBtn()}</div>
+    <div class="mhead"><button onclick="pgMenu()">${ic('menu')}</button><div class="t"><b>${info.name}</b><span>${esc(pgOptsText(G.game, G.opts))}${G.game === 'killer' || G.game === 'rauswurf' ? ' · Runde ' + G.round : ''}</span></div>${voiceBtn()}</div>
     <div class="pg-board">${board}</div>
     ${input}
   </div>`);
+  pgAfterRender();
+}
+// Nach dem Zeichnen: Spielfiguren gleiten lassen, Spieler am Zug ins Bild holen (viele Spieler am Handy).
+// Bei Halve-It, Shanghai und Bermuda bleibt die Liste oben – dort ist das Rundenziel ganz oben das Wichtigste.
+function pgAfterRender() {
+  const calm = (typeof PREFS !== 'undefined' && PREFS.calm) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (PG && PG.game === 'rauswurf') {
+    const prev = pgPawnPos, now = [];
+    document.querySelectorAll('#app .rl').forEach(el => {
+      const j = +el.dataset.j, p = +el.dataset.p, was = prev ? prev[j] : null;
+      now[j] = p;
+      const pawn = el.querySelector('.rl-pawn'), fill = el.querySelector('.rl-fill');
+      if (calm || was == null || was === p || !pawn || !pawn.animate) return;
+      const opt = { duration: was > p ? 650 : 420, easing: 'cubic-bezier(.2,.8,.2,1)' }, pc = v => (v * 100).toFixed(2) + '%';
+      pawn.animate([{ left: pc(was) }, { left: pc(p) }], opt);
+      fill.animate([{ width: `calc(${pc(was)} + 8px)` }, { width: `calc(${pc(p)} + 8px)` }], opt);
+    });
+    pgPawnPos = now;
+    pgFlash.clear();
+  }
+  const b = $('#app .pg-board'), on = b && b.querySelector('.rl.on, .kc.on');
+  if (on && b.scrollHeight > b.clientHeight + 2) {
+    const br = b.getBoundingClientRect(), r = on.getBoundingClientRect();
+    b.scrollTop += r.top - br.top - (b.clientHeight - r.height) / 2;
+  }
+}
+// Rauswurf: eine Bahn pro Spieler mit Spielfigur, Stand und – für den Spieler am Zug – den Punkten zum Rauswerfen
+function rausBoardHTML(G, V, pv) {
+  const o = G.opts, me = G.turn, s = V.pts[me], left = 3 - G.cur.length, live = !G.done && !V.done;
+  const nm = j => esc(pgShort(G, j));
+  // wer zuletzt rausgeworfen wurde und seitdem noch nicht wieder dran war
+  const koBy = {};
+  for (const l of G.log) { if (!l.ev) continue; delete koBy[l.i]; l.ev.forEach(e => { if (e.t === 'ko') koBy[e.j] = e.i; }); }
+  const koNow = new Set(pv ? pv.r.ev.filter(e => e.t === 'ko').map(e => e.j) : []);
+  return `<div class="pg-lanes${G.players.length > 4 ? ' many' : ''}">${G.players.map((p, j) => {
+    const q = V.pts[j], rem = o.target - q, on = j === me && !G.done, pos = Math.min(1, Math.max(0, q / o.target));
+    let sub = 'noch ' + rem, hot = false;
+    if (V.done && V.winners.includes(j)) sub = q === o.target ? 'genau getroffen!' : 'höchster Stand';
+    else if (koNow.has(j)) { sub = 'rausgeworfen!'; hot = true; }
+    else if (on && pv && pv.r.bust) { sub = 'überworfen'; hot = true; }
+    else if (koBy[j] != null && (!on || !G.cur.length)) { sub = `von ${nm(koBy[j])} rausgeworfen`; hot = true; }
+    else if (on && o.dout && left > 0) { const co = checkoutText(rem, left); if (co) sub += ' · ' + co; }
+    const d = q - s, ko = live && j !== me && d > 0 && left > 0 && pgExactRoute(d, left);
+    return `<div class="rl${on ? ' on' : ''}${pgFlash.has(j) ? ' ko' : ''}" data-j="${j}" data-p="${pos.toFixed(4)}" style="--pc:${PG_COLORS[j % PG_COLORS.length]}">
+      ${avatar(p, 30)}<div class="rl-m"><div class="rl-t"><b>${nm(j)}</b><small class="${hot ? 'hot' : ''}">${sub}</small>${ko ? `<em>${ic('target', 11)}${d}</em>` : ''}</div>
+        <div class="rl-lane"><div class="rl-track"><span class="rl-fill" style="width:calc(${(pos * 100).toFixed(2)}% + 8px)"></span><i class="rl-pawn" style="left:${(pos * 100).toFixed(2)}%">${PG_PAWN}</i></div></div></div>
+      <div class="rl-v">${q}</div></div>`;
+  }).join('')}</div>`;
+}
+// Rauswurf: Felder, die mit einem Dart (beim gewählten Multiplikator) einen Gegner rauswerfen oder das Ziel treffen
+function rausHints(G, V) {
+  const o = G.opts, me = G.turn, s = V.pts[me], ko = new Set(), fin = new Set();
+  const add = (set, v, dbl) => {
+    if (v === 25 && !dbl) set.add('25');
+    if (v === 50) set.add('Bull');
+    if ((!dbl || pgMult === 2) && v % pgMult === 0 && v / pgMult <= 20) set.add(v / pgMult);
+  };
+  V.pts.forEach((q, j) => { if (j !== me && q > s) add(ko, q - s, false); });
+  add(fin, o.target - s, o.dout);
+  return { ko, fin };
 }
 function pgEvText(r) {
   if (!r || !r.ev.length) return '–';
@@ -275,11 +439,32 @@ function pgTap(n, mOverride) {
   G.cur.push({ m, n: m ? n : 0 });
   pgMult = 1; sfx('dart');
   const pv = pgPreview();
+  pgDartFx(G, G.cur);
   renderParty();
-  if (G.cur.length >= 3 || (pv && pv.G.done)) {
+  if (G.cur.length >= 3 || (pv && (pv.G.done || pv.r.bust))) {
     pgBusy = true; const tok = G.cur;
     clearTimeout(pgTimer);
     pgTimer = setTimeout(() => { pgTimer = null; pgBusy = false; if (PG === G && G.cur === tok) pgCommit(); }, 420);
+  }
+}
+// Kurzer Name, aber eindeutig: haben zwei denselben Vornamen (z. B. zwei Bots), bleibt der ganze Name
+function pgShort(G, j) {
+  const n = G.players[j].name, f = firstName(n);
+  return G.players.filter(p => firstName(p.name) === f).length > 1 ? n : f;
+}
+// Rauswurf: Wirkung des gerade geworfenen Darts sofort zeigen – Rauswurf oder Überworfen
+function pgDartFx(G, darts) {
+  if (G.game !== 'rauswurf' || !darts.length) return;
+  const T = JSON.parse(JSON.stringify({ ...G, undo: [], log: [] }));
+  const k = darts.length - 1, ev = rausVisit(T, G.turn, darts).ev.filter(e => e.k === k);
+  const ko = ev.filter(e => e.t === 'ko');
+  if (ko.length) {
+    ko.forEach(e => pgFlash.add(e.j));
+    banner(`${ko.map(e => esc(pgShort(G, e.j))).join(' & ')}<small>${ko.length > 1 ? 'fliegen' : 'fliegt'} raus – zurück auf 0</small>`, 'ko', 1400);
+    sfx('ko');
+  } else if (ev.some(e => e.t === 'bust')) {
+    pgFlash.add(G.turn);
+    banner(`Überworfen<small>${G.opts.bust === 'zero' ? 'zurück auf 0' : 'die Aufnahme zählt nicht'}</small>`, 'opp', 1100);
   }
 }
 function pgStopTimer() { if (pgTimer) { clearTimeout(pgTimer); pgTimer = null; pgBusy = false; } }
@@ -317,6 +502,10 @@ function pgAfterVisit(r) {
       if (e.t === 'out') { banner(`${esc(nm(e.i))} ist raus`, 'opp', 1300); }
     }
     if (!r.ev.length) speak('No score');
+  } else if (G.game === 'rauswurf') {
+    // Rauswürfe und Überwerfen wurden schon beim Dart gezeigt – hier nur noch der Caller
+    if (r.ev.some(e => e.t === 'win')) speak('Game shot!');
+    else speak(r.bust || r.s <= 0 ? 'No score' : String(r.s));
   } else {
     if (r.sh) { banner('SHANGHAI!', 'max', 1800); speak('Shanghai!'); }
     else if (r.halved) { banner('Halbiert', 'opp', 900); speak('Halved'); }
@@ -335,24 +524,21 @@ function pgMaybeBot(delay) {
 function pgBotVisit() {
   const G = PG, i = G.turn, step = speedMs();
   const darts = [];
-  let k = 0;
   const next = () => {
     if (PG !== G) return;
-    if (k < 3) {
-      // Ziel nach jedem Dart neu wählen (z. B. nach dem Killer-Werden)
-      const T = JSON.parse(JSON.stringify({ ...G, undo: [], log: [] }));
-      if (darts.length) { const tmp = darts.slice(); pgApplyVisitPartial(T, i, tmp); }
-      if (T.done) { G.cur = darts.slice(); return finish(); }
-      darts.push(pgBotDart(T, i, darts)); k++;
-      G.cur = darts.slice(); sfx('dart'); renderParty();
-      setTimeout(next, step);
-    } else finish();
+    // Ziel nach jedem Dart neu wählen (z. B. nach dem Killer-Werden); null = Aufnahme vorbei
+    const d = pgBotNextDart(G, i, darts);
+    if (!d) return finish();
+    darts.push(d);
+    G.cur = darts.slice(); sfx('dart'); pgDartFx(G, darts); renderParty();
+    setTimeout(next, step);
   };
   const finish = () => { G.cur = []; pgBusy = false; pgAfterVisit(pgApplyVisit(G, i, darts)); };
   setTimeout(next, step * 0.5);
 }
 // Darts anwenden, ohne den Zug weiterzugeben (für Bot-Zielwahl)
 function pgApplyVisitPartial(T, i, darts) {
+  if (T.game === 'rauswurf') { T.vEnd = rausVisit(T, i, darts).bust; return; }
   if (T.game !== 'killer') return;
   for (const d of darts) { killerDart(T, i, d); if (T.done) break; }
 }
@@ -387,9 +573,13 @@ function pgEnd() {
   const order = pgStandings(G);
   const wn = G.winners.map(j => esc(G.players[j].name)).join(' & ');
   const val = j => G.game === 'killer' ? `${G.lives[j]} Leben · ${G.kills[j]} raus` : `${G.pts[j]} Pkt.`;
+  const rw = G.game === 'rauswurf', w0 = G.winners[0];
+  const sub = j => rw ? `${G.kills[j]} ${G.kills[j] === 1 ? 'Rauswurf' : 'Rauswürfe'} · ${G.lost[j]}× erwischt` : `${G.stats[j].darts} Darts · ${G.stats[j].hits} Treffer`;
+  const note = G.winners.length > 1 ? `<p class="mut">${wn}</p>` : G.log.some(l => l.sh) ? '<p class="mut">mit einem Shanghai – Sofortsieg</p>'
+    : rw ? `<p class="mut">${G.pts[w0] === G.opts.target ? `genau ${G.opts.target} nach ${G.stats[w0].darts} Darts` : `nach ${RAUS_MAX} Runden mit dem höchsten Stand`}</p>` : '';
   modal(`<div class="center"><span class="kicker">${PARTY[G.game].name}</span><h2>${G.winners.length > 1 ? 'Unentschieden' : wn + ' gewinnt'}</h2>
-    ${G.winners.length > 1 ? `<p class="mut">${wn}</p>` : G.log.some(l => l.sh) ? '<p class="mut">mit einem Shanghai – Sofortsieg</p>' : ''}</div>
-    <div class="list" style="margin-top:12px">${order.map((j, k) => `<div class="li ${G.winners.includes(j) ? 'me' : ''}"><div class="rk">${k + 1}</div>${avatar(G.players[j], 32)}<div class="nmc"><b>${esc(G.players[j].name)}</b><small>${G.stats[j].darts} Darts · ${G.stats[j].hits} Treffer</small></div><div class="val">${val(j)}</div></div>`).join('')}</div>
+    ${note}</div>
+    <div class="list" style="margin-top:12px">${order.map((j, k) => `<div class="li ${G.winners.includes(j) ? 'me' : ''}"><div class="rk">${k + 1}</div>${avatar(G.players[j], 32)}<div class="nmc"><b>${esc(G.players[j].name)}</b><small>${sub(j)}</small></div><div class="val">${val(j)}</div></div>`).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="btn" onclick="closeModal();pgFinish(false)">Fertig</button><button class="btn primary" onclick="closeModal();pgFinish(true)">Nochmal</button></div>`);
   $('#modal').dataset.lock = '1';
   if (G.winners.length === 1 && !G.players[G.winners[0]].bot) speak(`${G.players[G.winners[0]].name} wins!`);
@@ -414,8 +604,8 @@ function recordParty(G) {
     const R_ = P_[G.game] || (P_[G.game] = { games: 0, wins: 0, best: null, hist: [] });
     R_.games++; if (won) R_.wins++;
     if (G.stats[i].seg) P_.seg = segMerge(P_.seg, G.stats[i].seg);
-    if (G.game !== 'killer') { R_.best = R_.best == null ? G.pts[i] : Math.max(R_.best, G.pts[i]); R_.hist.push({ v: G.pts[i], w: won, at: Date.now() }); if (R_.hist.length > 50) R_.hist.shift(); }
-    else { R_.kills = (R_.kills || 0) + G.kills[i]; }
+    if (G.game === 'killer' || G.game === 'rauswurf') R_.kills = (R_.kills || 0) + G.kills[i];
+    else { R_.best = R_.best == null ? G.pts[i] : Math.max(R_.best, G.pts[i]); R_.hist.push({ v: G.pts[i], w: won, at: Date.now() }); if (R_.hist.length > 50) R_.hist.shift(); }
     if (typeof planEvent === 'function') planEvent(p.pid, { kind: 'party', game: G.game, won });
   });
   APP.history.unshift(entry);
@@ -426,7 +616,7 @@ function partyStatsHTML(pid) {
   const P_ = pStats(pid).party || {};
   const rows = Object.entries(PARTY).map(([k, t]) => {
     const r = P_[k];
-    return `<div class="li"><div class="nmc"><b>${t.name}</b><small>${r ? `${r.games}× gespielt · ${r.wins} Siege${k === 'killer' ? ` · ${r.kills || 0} Gegner rausgeworfen` : ''}` : 'Noch nicht gespielt'}</small></div><div class="val">${r && r.best != null ? r.best : r ? pct(r.wins, r.games) : '–'}<small>${r && r.best != null ? 'Bestwert' : r ? 'Siegquote' : ''}</small></div></div>`;
+    return `<div class="li"><div class="nmc"><b>${t.name}</b><small>${r ? `${r.games}× gespielt · ${r.wins} Siege${k === 'killer' || k === 'rauswurf' ? ` · ${r.kills || 0} Gegner rausgeworfen` : ''}` : 'Noch nicht gespielt'}</small></div><div class="val">${r && r.best != null ? r.best : r ? pct(r.wins, r.games) : '–'}<small>${r && r.best != null ? 'Bestwert' : r ? 'Siegquote' : ''}</small></div></div>`;
   }).join('');
   return `<div class="sec">Partyspiele</div><div class="list">${rows}</div>`;
 }
@@ -446,6 +636,10 @@ function partySetupHTML(S_, seg) {
   if (g === 'shanghai') h += rule('Runden', seg(o.rounds, [7, 10, 20].map(v => [v, '1–' + v]), k + '.rounds'))
     + sgSwitch('star', 'c-gold', 'Shanghai = Sofortsieg', 'Single, Double und Triple derselben Zahl in einer Aufnahme', o.instant, 'SETUP.popts.shanghai.instant=this.checked');
   if (g === 'halveit') h += rule('Startpunkte', seg(o.start, [[0, '0'], [40, '40']], k + '.start'));
+  if (g === 'rauswurf') h += rule('Ziel – genau treffen', seg(o.target, [[201, '201'], [301, '301'], [501, '501']], k + '.target'))
+    + rule('Überworfen', seg(o.bust, [['visit', 'Zählt nicht'], ['zero', 'Zurück auf 0']], k + '.bust')
+      + `<p class="su-desc">${o.bust === 'zero' ? 'Wer über das Ziel wirft, muss zurück auf 0 – wie rausgeworfen.' : 'Wer über das Ziel wirft, bekommt die ganze Aufnahme nicht gewertet.'} Rauswürfe aus derselben Aufnahme bleiben bestehen.</p>`)
+    + sgSwitch('target', 'c-green', 'Double Out', 'Das Ziel nur mit einem Doppel oder Bull treffen', o.dout, 'SETUP.popts.rauswurf.dout=this.checked');
   if (g === 'halveit' || g === 'bermuda') {
     const G = { game: g };
     h += rule('Ziele', `<div class="pg-seq static">${(g === 'halveit' ? HALVE_SEQ : BERMUDA_SEQ).map(x => `<span>${esc(pgTargetLabel(G, x).replace(' · Bull', ''))}</span>`).join('')}</div>`);
