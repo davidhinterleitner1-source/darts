@@ -8,10 +8,14 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 64;
+const APP_BUILD = 65;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Profi: Darts nach Maß – Gewicht, Länge, Wolfram, Form, Grip, Farbe, Schaft und Flights selbst gestalten. Das Material bestimmt deinen Vorteil',
+    'Profi: Eigenes Bühnen-Trikot gestalten (Farben, Muster, Kragen, Logo, Name auf dem Rücken) – die Farben werden zu deinen Markenfarben',
+    'Profi: Coaches und Manager wechseln – alle paar Wochen stellen sich neue Kandidaten mit eigenen Stärken vor',
+    'Eigene Marke: auffälliger Einstieg im Profi-Reiter und neu gestaltete Seite mit Wappen, Marken-Stufe, Einnahmen nach Quellen und Merch-Leiter',
     'Mods: eigene Spieler, Fotos, Turniernamen, Sponsoren und Siegerlisten in einer Datei – installieren, teilen und jederzeit wechseln. Zu finden im Karriere-Menü und in der Karriere unter Mehr → Mods',
     'Spieler-Editor: Namen, Nationen, Stärken, Werte und Fotos aller Spieler ändern, mit Suche und Filter „Ohne Foto“',
     'Fotos aus der Mediathek wählen und mit zwei Fingern zuschneiden',

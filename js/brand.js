@@ -19,7 +19,7 @@ const MANAGERS = [
   { id: 'sport', n: 'Miriam Kühn', role: 'Kühn Sportmanagement', cut: 0.15, boost: 1.28, reach: 1.5, show: 1.3, need: 20, d: 'Holt deutlich mehr bei Sponsoren heraus und verhandelt Showkämpfe mit höherer Gage.' },
   { id: 'top', n: 'Victor Lindqvist', role: 'Lindqvist Global', cut: 0.2, boost: 1.45, reach: 1.9, show: 1.6, need: 45, d: 'Nimmt nur bekannte Spieler – öffnet dafür jede Tür: Top-Verträge, große Galas.' },
 ];
-function mgrOf() { const B = S && S.brand; return B && B.mgr ? MANAGERS.find(m => m.id === B.mgr.id) || null : null; }
+function mgrOf() { const B = S && S.brand; return B && B.mgr ? B.mgr.m || MANAGERS.find(m => m.id === B.mgr.id) || null : null; }
 function brandOfferBoost() { const m = mgrOf(); return m ? m.boost : 1; }
 function brandReach() { const m = mgrOf(); return m ? m.reach : 1; }
 const COMM_RE = /^(Saisongage|Siegprämie|Titelprämie|Showkampf|Merch|Signature-Darts)/;
@@ -31,9 +31,11 @@ function brandCommission(what, amt) {
   const B = brand(); B.acc.comm = (B.acc.comm || 0) + c; B.comm += c; B.ys.comm += c;
 }
 function hireMgr(id) {
-  const m = MANAGERS.find(x => x.id === id), B = brand();
-  if (popOf() < m.need) return toast(`${esc(m.n)} nimmt nur Spieler ab Popularität ${m.need}`);
-  B.mgr = { id, since: seasonYear() };
+  const m = (typeof mgrMarket === 'function' ? mgrMarket().list : []).concat(MANAGERS).find(x => x.id === id), B = brand();
+  if (!m) return;
+  if (popOf() < m.need) return toast(`${esc(m.role)} nimmt nur Spieler ab Popularität ${m.need}`);
+  if (B.mgr) brandFlush();
+  B.mgr = { id, since: seasonYear(), m: Object.assign({}, m) };
   addNews(`Neuer Manager: ${m.n} (${m.role}) kümmert sich ab sofort um deine Verträge – für ${Math.round(m.cut * 100)} %.`, 'good');
   if (typeof feedPost === 'function') feedPost({ k: 'media', a: R.pick(MEDIA_OUTLETS), text: `${U().name} wird künftig von ${m.role} vertreten.` });
   save(); renderHub();
@@ -234,47 +236,80 @@ function brandSeasonEnd(summary) {
 }
 
 /* ---------------- Oberfläche ---------------- */
+// Bausteine der Marke: daraus ergibt sich die Marken-Stufe
+function brandPillars() {
+  const B = S.brand || {}, Pr = S.pro || {};
+  return [
+    ['Manager', !!B.mgr], ['Trikot', !!Pr.shirt], ['Darts', !!Pr.dart], ['Merch', (B.merch || 0) > 0],
+    ['Signature', !!(B.sig && B.sig.live)], ['Akademie', !!B.acad]];
+}
+function brandLabel() { const u = U(); return (u.nick || u.name.split(' ').slice(-1)[0]); }
+function brandStyle() {
+  const c = typeof brandColors === 'function' ? brandColors() : ['#16181f', '#e8453c', '#f4f2ee'];
+  return `--b1:${c[0]};--b2:${c[1]};--b3:${c[2]}`;
+}
 function brandRowHTML() {
-  const B = S.brand || {};
-  const n = (B.shows || []).length;
-  return `<button class="rowbtn brandbtn" onclick="TAB='brand';renderHub()">${ic('trophy', 18)}<span>Eigene Marke</span><small>${n ? n + ' Showkampf-Anfrage' + (n > 1 ? 'n' : '') : 'Manager · Shows · Merch · Akademie'}</small></button>`;
+  const B = S.brand || {}, n = (B.shows || []).length, pl = brandPillars(), done = pl.filter(x => x[1]).length;
+  const y = B.ys && B.ys.y === seasonYear() ? B.ys : null, acc = B.acc || {};
+  const tot = y ? y.show + y.merch + y.sig + y.acad + (acc.merch || 0) + (acc.sig || 0) + (acc.acad || 0) : 0;
+  const nextP = pl.find(x => !x[1]);
+  return `<button class="brandhero" style="${brandStyle()}" onclick="TAB='brand';renderHub()">
+    <span class="bh-glow"></span>${typeof brandBadgeSVG === 'function' ? brandBadgeSVG(46) : ic('trophy', 30)}
+    <span class="bh-txt"><span class="bh-k">Dein Unternehmen</span><b>Eigene Marke</b><small>${n ? `${n} Showkampf-Anfrage${n > 1 ? 'n' : ''} warten auf dich` : tot ? `${shortMoney(tot)} eingenommen ${seasonYear()}` : nextP ? `Nächster Schritt: ${nextP[0]}` : 'Alle Bausteine aufgebaut'}</small>
+      <span class="bh-dots">${pl.map(x => `<i class="${x[1] ? 'on' : ''}"></i>`).join('')}<em>Stufe ${done}/${pl.length}</em></span></span>
+    ${n ? `<span class="bh-badge">${n}</span>` : ''}<span class="bh-go">${ic('chev', 18)}</span></button>`;
 }
 function brandHomeHTML() {
   const B = S.brand; if (!B || !B.shows || !B.shows.length || S.ended) return '';
   return `<button class="rowbtn brandbtn hl" style="margin-top:12px" onclick="TAB='brand';renderHub()">${ic('mic', 18)}<span>Showkampf-Anfrage</span><small>${esc(B.shows[0].n)} · ${money(B.shows[0].fee)}</small></button>`;
 }
+function brandStep(i, cur, t, small, btn) {
+  return `<div class="bstep ${i < cur ? 'done' : i === cur ? 'next' : ''}"><i>${i < cur ? ic('check', 14) : i + 1}</i><div class="nmc"><b>${esc(t)}</b><small>${small}</small></div>${i === cur && btn ? btn : ''}</div>`;
+}
 function hubBrand() {
   const B = brand(), m = mgrOf(), pop = popOf(), Pr = typeof pro === 'function' ? pro() : null;
   const y = B.ys, tot = y.show + y.merch + y.sig + y.acad + B.acc.merch + B.acc.sig + B.acc.acad;
+  const pl = brandPillars(), done = pl.filter(x => x[1]).length;
   let h = `<div class="pagehead" style="padding:0;margin-bottom:8px"><button class="iconbtn" onclick="TAB='pro';renderHub()">${ic('back')}</button><div class="t"><span class="kicker">Profi</span><h1>Eigene Marke</h1></div></div>
-    <div class="statline"><div><b>${Math.round(pop)}</b><span>Popularität</span></div><div><b>${shortMoney(tot)}</b><span>Marke ${seasonYear()}</span></div><div><b>${B.shows.length}</b><span>Anfragen</span></div></div>`;
+    <div class="bhero" style="${brandStyle()}"><div class="bhr-top">${typeof brandBadgeSVG === 'function' ? brandBadgeSVG(64) : ''}<div><span class="kicker">Marke</span><b>${esc(brandLabel())}</b><small>Marken-Stufe ${done} von ${pl.length}</small></div></div>
+      <div class="bhr-pills">${pl.map(x => `<span class="${x[1] ? 'on' : ''}">${x[1] ? ic('check', 12) : ''}${esc(x[0])}</span>`).join('')}</div>
+      <div class="bhr-stats"><div><b>${Math.round(pop)}</b><span>Popularität</span></div><div><b>${shortMoney(tot)}</b><span>Einnahmen ${seasonYear()}</span></div><div><b>${B.showN || 0}</b><span>Showkämpfe</span></div></div></div>`;
+  // Einnahmen nach Quelle
+  const src = [['Shows', y.show], ['Merch', y.merch + B.acc.merch], ['Darts', y.sig + B.acc.sig], ['Akademie', y.acad + B.acc.acad]], mx = Math.max(1, ...src.map(x => Math.abs(x[1])));
+  if (tot) h += `<div class="card bincome">${src.map(x => `<div class="bi-row"><span>${x[0]}</span><i><em class="${x[1] < 0 ? 'neg' : ''}" style="width:${Math.max(x[1] ? 3 : 0, Math.abs(x[1]) / mx * 100).toFixed(1)}%"></em></i><b>${shortMoney(x[1])}</b></div>`).join('')}${y.comm ? `<p class="hint nomt">Davon gehen ${money(y.comm)} Provision an deinen Manager.</p>` : ''}</div>`;
+  // Auftritt: Trikot und Darts selbst gestalten
+  if (typeof gearCardsHTML === 'function' && !S.ended) h += `<div class="sec">Dein Auftritt</div>${gearCardsHTML()}<p class="hint">Deine Trikotfarben sind deine Markenfarben – sie färben Wappen, Merch und diese Seite.</p>`;
   // Manager
   h += `<div class="sec">Manager</div>`;
-  h += m ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(m.n)},30%,30%)">${esc(initials(m.n))}</div><div><b>${esc(m.n)}</b><small>${esc(m.role)} · ${Math.round(m.cut * 100)} % Provision · seit ${B.mgr.since}</small></div><button class="btn sm" onclick="fireMgr()">Trennen</button></div>
-      <p class="hint">Sponsorenverträge +${Math.round((m.boost - 1) * 100)} %, mehr Angebote und Showkämpfe. Provision ${seasonYear()}: ${money(y.comm)} · gesamt ${money(B.comm)}.</p></div>`
-    : `<div class="list wrapl">${MANAGERS.map(x => `<div class="li"><div class="nmc"><b>${esc(x.n)} · ${esc(x.role)}</b><small>${esc(x.d)}${x.need ? ' Ab Popularität ' + x.need + '.' : ''}</small></div><button class="btn sm" ${pop < x.need ? 'disabled' : ''} onclick="hireMgr('${x.id}')">${Math.round(x.cut * 100)} %</button></div>`).join('')}</div>
-      <p class="hint">Ein Manager verhandelt deine Sponsorenverträge und Showkämpfe und kassiert dafür einen Anteil an Gagen, Prämien und Verkäufen.</p>`;
+  if (m) h += `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(m.role)},30%,30%)">${esc(initials(m.role))}</div><div><b>${esc(m.role)}</b><small>${esc(m.n)}${m.trait ? ' · ' + esc(m.trait) : ''} · ${Math.round(m.cut * 100)} % Provision · seit ${B.mgr.since}</small></div><button class="btn sm" onclick="fireMgr()">Trennen</button></div>
+      <div class="tm-chips"><i>Verträge +${Math.round((m.boost - 1) * 100)} %</i><i>Anfragen +${Math.round((m.reach - 1) * 100)} %</i><i>Gagen +${Math.round((m.show - 1) * 100)} %</i></div>
+      <p class="hint">Provision ${seasonYear()}: ${money(y.comm)} · gesamt ${money(B.comm)}.</p></div>`;
+  else if (typeof mgrMarket === 'function') { const M = mgrMarket(); h += `<div class="pofs">${M.list.map(x => mgrCardHTML(x, pop)).join('')}</div>
+      <p class="hint">${ic('clock', 13)} In ${M.left} Woche${M.left === 1 ? '' : 'n'} melden sich neue Agenturen. Ein Manager verhandelt Sponsorenverträge und Showkämpfe und bekommt dafür einen Anteil an Gagen, Prämien und Verkäufen.</p>`; }
   // Showkämpfe
   h += `<div class="sec">Showkämpfe<span>${B.showN || 0} bestritten</span></div>`;
   h += S.ended ? '<p class="hint">Nach dem Karriereende gibt es keine Showkämpfe mehr.</p>'
     : B.shows.length ? `<div class="list wrapl">${B.shows.map(showHTML).join('')}</div><p class="hint">„Auftreten“ bringt die Gage sofort. „Live spielen“: du spielst den Showkampf am Board – ein Sieg bringt 50 % extra.</p>`
-    : `<p class="hint">Gerade keine Anfragen. Je bekannter du bist${m ? '' : ' und mit Manager'}, desto öfter wirst du für Galas und Events gebucht.</p>`;
-  // Merch
+    : `<div class="card bempty">${ic('mic', 22)}<p>Gerade keine Anfragen. Je bekannter du bist${m ? '' : ' und mit Manager'}, desto öfter wirst du für Galas und Events gebucht.</p></div>`;
+  // Merch – Stufenleiter mit Trikot-Vorschau
   const nx = MERCH[B.merch];
-  h += `<div class="sec">Merch</div><div class="card wrapl">${B.merch ? `<b>${esc(MERCH[B.merch - 1].n)}</b><p class="hint nomt">Etwa ${money(merchWeek(1))} pro Woche – nach Titeln verkaufst du ein Vielfaches. ${seasonYear()}: ${money(y.merch + B.acc.merch)}.</p>` : '<p class="hint nomt">Noch keine Fanartikel.</p>'}
-    ${nx ? `<div class="li"><div class="nmc"><b>${esc(nx.n)}</b><small>${esc(nx.d)}${pop < nx.need ? ' Ab Popularität ' + nx.need + '.' : ''}</small></div><button class="btn sm" ${pop < nx.need ? 'disabled' : ''} onclick="buyMerch()">${money(nx.cost)}</button></div>` : ''}</div>`;
-  // Signature-Darts
-  const sg = B.sig;
-  h += `<div class="sec">Signature-Darts</div><div class="card wrapl">${sg ? `<b>„${esc(sg.name)}“</b><p class="hint nomt">${sg.live ? `Im Handel${sg.partner ? ' mit ' + esc(sg.partner) : ''} · etwa ${money(sigWeek(1))} pro Woche · ${seasonYear()}: ${money(y.sig + B.acc.sig)}` : `In Entwicklung – Marktstart in ${Math.max(1, sg.ready - bwk())} Woche${sg.ready - bwk() === 1 ? '' : 'n'}`}.</p>`
-    : `<div class="li"><div class="nmc"><b>Eigene Darts „${esc(sigName())}“</b><small>${typeof activeSponsor === 'function' && activeSponsor('darts') ? 'Mit deinem Ausrüster günstiger und mit mehr Umsatz.' : 'Ohne Ausrüster entwickelst du sie allein (teurer).'} Ab Popularität 25.</small></div><button class="btn sm" ${pop < 25 ? 'disabled' : ''} onclick="startSig()">${money(sigCost())}</button></div>`}</div>`;
+  h += `<div class="sec">Merch</div><div class="card bladder">
+    <div class="bl-head">${typeof shirtSVG === 'function' ? shirtSVG(shirtSpec(), 'back', { w: 58 }) : ''}<div><b>${B.merch ? esc(MERCH[B.merch - 1].n) : 'Deine Kollektion'}</b><small>${B.merch ? `Etwa ${money(merchWeek(1))} pro Woche` : 'Noch keine Fanartikel – verkauft wird dein Trikot-Design.'}</small></div></div>
+    ${MERCH.map((x, i) => brandStep(i, B.merch, x.n, `${esc(x.d)}${i >= B.merch && pop < x.need ? ' Ab Popularität ' + x.need + '.' : ''}`, `<button class="btn sm ${pop < x.need ? '' : 'primary'}" ${pop < x.need ? 'disabled' : ''} onclick="buyMerch()">${money(x.cost)}</button>`)).join('')}
+    ${B.merch ? `<p class="hint">Nach Titeln verkaufst du ein Vielfaches. ${seasonYear()}: ${money(y.merch + B.acc.merch)}.</p>` : ''}</div>`;
+  // Signature-Darts – basieren auf deinem Dart-Design
+  const sg = B.sig, dsp = typeof dartSpec === 'function' ? dartSpec() : null;
+  h += `<div class="sec">Signature-Darts</div><div class="card bsig wrapl">${dsp ? `<div class="bs-art">${dartArtSVG(dsp, { w: 300 })}</div>` : ''}
+    ${sg ? `<b>„${esc(sg.name)}“</b><p class="hint nomt">${sg.live ? `Im Handel${sg.partner ? ' mit ' + esc(sg.partner) : ''} · etwa ${money(sigWeek(1))} pro Woche · ${seasonYear()}: ${money(y.sig + B.acc.sig)}` : `In Entwicklung – Marktstart in ${Math.max(1, sg.ready - bwk())} Woche${sg.ready - bwk() === 1 ? '' : 'n'}`}.</p>`
+    : `<div class="li"><div class="nmc"><b>Eigene Darts „${esc(sigName())}“</b><small>Fans kaufen genau dein Modell – gestalte es unter „Dein Auftritt“. ${typeof activeSponsor === 'function' && activeSponsor('darts') ? 'Mit deinem Ausrüster günstiger und mit mehr Umsatz.' : 'Ohne Ausrüster entwickelst du sie allein (teurer).'} Ab Popularität 25.</small></div><button class="btn sm ${pop < 25 ? '' : 'primary'}" ${pop < 25 ? 'disabled' : ''} onclick="startSig()">${money(sigCost())}</button></div>`}</div>`;
   // Akademie
   const A = B.acad, an = ACAD[A ? A.lvl : 0];
   h += `<div class="sec">Akademie</div><div class="card wrapl">${A ? `<b>${esc(acadName())}</b><small class="mut"> · ${esc(A.city)} seit ${A.since}</small>
-      <div class="statline" style="margin-top:10px"><div><b>${A.students}</b><span>Schüler</span></div><div><b>${Math.round(A.rep)}</b><span>Ansehen</span></div><div><b>${A.grads.length}</b><span>Absolventen</span></div></div>
+      <div class="statline" style="margin-top:10px;grid-template-columns:repeat(3,1fr)"><div><b>${A.students}</b><span>Schüler</span></div><div><b>${Math.round(A.rep)}</b><span>Ansehen</span></div><div><b>${A.grads.length}</b><span>Absolventen</span></div></div>
       <p class="hint">Pro Woche etwa ${money(A.students * 70 - ACAD[A.lvl - 1].run)} (Kursgebühren minus Betrieb). Jedes Saisonende ${ACAD[A.lvl - 1].grads === 1 ? 'startet ein Absolvent' : 'starten ' + ACAD[A.lvl - 1].grads + ' Absolventen'} auf der Tour – ihre Erfolge steigern das Ansehen.</p>
       ${A.grads.length ? `<div class="list">${A.grads.slice(-5).reverse().map(id => { const p = P(id); return p ? `<div class="li" onclick="showProfile(${id})"><span class="fl">${flagOf(p.country)}</span><div class="nmc"><b>${esc(p.name)}</b><small>Jahrgang ${p.acad} · ${p.age} J. · Ø ${f1(displayAvg(p))}${p.card ? ' · Tour Card' : ''}${p.titles ? ' · ' + p.titles + ' Titel' : ''}${p.retired ? ' · aufgehört' : ''}</small></div></div>` : ''; }).join('')}</div>` : ''}`
     : '<p class="hint nomt">Gründe deine eigene Darts-Schule: dauerhafte Einnahmen, mehr Ansehen und jedes Jahr Talente, die du auf ihrem Weg verfolgst – auch nach deinem Karriereende.</p>'}
-    ${an ? `<div class="li"><div class="nmc"><b>${A ? 'Ausbau: ' : ''}${esc(an.n)}</b><small>Bis ${an.cap} Schüler · Betrieb ${money(an.run)}/Woche${!A ? ' · ab Popularität 30' : ''}</small></div><button class="btn sm" ${!A && pop < 30 ? 'disabled' : ''} onclick="buildAcad()">${money(an.cost)}</button></div>` : ''}</div>`;
+    ${an ? `<div class="li"><div class="nmc"><b>${A ? 'Ausbau: ' : ''}${esc(an.n)}</b><small>Bis ${an.cap} Schüler · Betrieb ${money(an.run)}/Woche${!A ? ' · ab Popularität 30' : ''}</small></div><button class="btn sm ${!A && pop < 30 ? '' : 'primary'}" ${!A && pop < 30 ? 'disabled' : ''} onclick="buildAcad()">${money(an.cost)}</button></div>` : ''}</div>`;
   return h;
 }
 

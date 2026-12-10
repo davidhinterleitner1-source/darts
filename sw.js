@@ -1,9 +1,9 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v64';
+const VERSION = 'dc-v65';
 const AUDIO = 'dc-audio-1';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/core.js', './js/career.js', './js/app.js', './js/ui.js', './js/match.js', './js/home.js', './js/training.js', './js/cricket.js', './js/wcup.js',
-  './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/calls.js', './js/faces.js', './js/mods.js', './js/logos.js', './js/tv.js', './js/paths.js', './js/brand.js', './js/extras.js', './js/attrs.js', './js/world.js', './js/board.js', './js/storage.js', './js/backup.js', './js/about.js',
+  './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/calls.js', './js/faces.js', './js/mods.js', './js/logos.js', './js/tv.js', './js/paths.js', './js/brand.js', './js/gear.js', './js/extras.js', './js/attrs.js', './js/world.js', './js/board.js', './js/storage.js', './js/backup.js', './js/about.js',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './datenschutz.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

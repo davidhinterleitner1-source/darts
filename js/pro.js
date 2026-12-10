@@ -52,6 +52,8 @@ const EQUIP = {
     { id: 'stage', n: 'Bühnen-Outfit mit eigenem Logo', p: 350, d: 'Popularität wächst 15 % schneller.', pop: 1.15 }] },
 };
 function equipOf(cat) {
+  if (cat === 'darts' && typeof dartItem === 'function') return dartItem();
+  if (cat === 'outfit' && typeof shirtItem === 'function') return shirtItem();
   const P = pro(), C = EQUIP[cat];
   let id = (P.equip || {})[cat] || C.items[0].id;
   if (cat === 'darts' && id === 'std' && typeof activeSponsor === 'function' && activeSponsor('darts')) id = 'pro';
@@ -79,11 +81,13 @@ const COACHES = [
   { id: 'expro', n: 'Dean Harlow', role: 'Ex-Profi', fee: 700, mult: 1.6, wk: 0.3, crisis: 0.7, press: 1.3, d: 'War selbst auf der Tour. 60 % mehr Form aus dem Training, kürzere Krisen, hilft vor der Presse.' },
   { id: 'elite', n: 'Pieter Aalderink', role: 'Top-Coach', fee: 2200, mult: 2, wk: 0.5, crisis: 0.5, press: 1.5, d: 'Betreut Weltklasse-Spieler. Doppelte Form aus dem Training, Krisen halb so lang.' },
 ];
-function coachOf() { const P = pro(); return P && P.coach ? COACHES.find(c => c.id === P.coach.id) || null : null; }
+// der Coach wird beim Engagieren gespeichert – der Markt wechselt alle paar Wochen
+function coachOf() { const P = pro(); return P && P.coach ? P.coach.c || COACHES.find(c => c.id === P.coach.id) || null : null; }
 function hireCoach(id) {
-  const c = COACHES.find(x => x.id === id), P = pro();
+  const c = (typeof coachMarket === 'function' ? coachMarket().list : []).concat(COACHES).find(x => x.id === id), P = pro();
+  if (!c) return;
   if (S.money < c.fee * 4) return toast(`Für ${c.n} brauchst du mindestens ${money(c.fee * 4)} auf dem Konto`);
-  P.coach = { id, since: seasonYear(), kw: curKw() };
+  P.coach = { id, since: seasonYear(), kw: curKw(), c: Object.assign({}, c) };
   addNews(`${c.n} (${c.role}) ist dein neuer Coach.`, 'good');
   feedPost({ k: 'me', text: `Neues Kapitel: Ab sofort arbeite ich mit ${c.n} zusammen. Lasst uns angreifen!` });
   save(); closeModal(); renderHub();
@@ -1035,20 +1039,22 @@ function hubPro() {
   // Coach
   h += `<div class="sec">Coach</div>`;
   h += c ? `<div class="card coachcard"><div class="cc-top"><div class="mail-av" style="background:hsl(${hueOf(c.n)},30%,30%)">${esc(initials(c.n))}</div><div><b>${esc(c.n)}</b><small>${c.role} · ${money(c.fee)} pro Woche</small></div><button class="btn sm" onclick="fireCoach()">Trennen</button></div>
+      ${typeof coachEffects === 'function' ? `<div class="tm-chips">${coachEffects(c).map(e => `<i>${esc(e)}</i>`).join('')}</div>` : ''}
       <div class="iv-q">${ic('mic', 16)}<p>„${esc(tip.t)}“</p></div>${tip.a ? `<button class="btn sm" onclick="NAV='train';trainPid=APP.main;${tip.a[1]}">${esc(tip.a[0])}</button>` : ''}</div>`
-    : `<div class="iv-q protip">${ic('mic', 16)}<p>${esc(tip.t)}</p></div><div class="pofs">${COACHES.map(x => `<div class="pof"><div class="of-top"><div class="mail-av" style="background:hsl(${hueOf(x.n)},30%,30%)">${esc(initials(x.n))}</div><div><b>${esc(x.n)}</b><small>${esc(x.role)}</small></div></div><p>${esc(x.d)}</p><button class="btn sm primary" onclick="hireCoach('${x.id}')">${money(x.fee)} / Woche</button></div>`).join('')}</div>`;
+    : (() => { const M = coachMarket(); return `<div class="iv-q protip">${ic('mic', 16)}<p>${esc(tip.t)}</p></div><div class="pofs">${M.list.map(coachCardHTML).join('')}</div>
+      <p class="hint">${ic('clock', 13)} Der Markt wechselt: in ${M.left} Woche${M.left === 1 ? '' : 'n'} stellen sich neue Coaches vor. Engagieren kostet nur die Wochengage – du brauchst aber vier Wochen Rücklage.</p>`; })();
   // Trainingslager
   h += `<div class="sec">Trainingslager</div>`;
   if (P.camp) { const cc = CAMPS.find(x => x.id === P.camp.id); h += `<div class="card"><b>${esc(cc.n)}</b><div class="pc-bar"><i style="width:${P.camp.done / P.camp.need * 100}%"></i></div><p class="hint">${P.camp.done} von ${P.camp.need} Einheiten · noch ${Math.max(0, Math.ceil((P.camp.until - Date.now()) / 86400000))} Tage. Trainiere in der App (Training-Tab) – jede Einheit wird beim nächsten Öffnen der Karriere gezählt, höchstens 4 pro Tag.</p><button class="btn sm" onclick="NAV='train';trainPid=APP.main;go('train')">Zum Training</button></div>`; }
   else h += `<div class="pofs">${CAMPS.map(x => `<div class="pof camp"><div class="of-top"><span class="of-ic">${ic('train', 18)}</span><div><b>${esc(x.n)}</b></div></div><p>${esc(x.d)}</p><button class="btn sm primary" onclick="bookCamp('${x.id}')">${money(x.p)}</button></div>`).join('')}</div>
     <p class="hint">Im Trainingslager zählen echte Trainingseinheiten in der App (Around the Clock, Bob's 27, Checkout-Leiter, Scoring, Doppel). Einheiten, die das Ziel deines Niveaus schaffen, zählen fast doppelt. Höchstens 4 Einheiten pro Tag werden gewertet.</p>`;
   // Ausrüstung
-  h += `<div class="sec">Ausrüstung</div>${Object.entries(EQUIP).map(([cat, C]) => {
+  h += `<div class="sec">Ausrüstung</div>${typeof gearCardsHTML === 'function' ? gearCardsHTML() : ''}${Object.entries(EQUIP).filter(([cat]) => typeof gearCardsHTML !== 'function' || (cat !== 'darts' && cat !== 'outfit')).map(([cat, C]) => {
     const cur = equipOf(cat); P.owned = P.owned || {};
     return `<div class="card eqcard"><span class="kicker">${C.t}</span>${C.items.map(it => {
-      const own = !it.p || P.owned[cat + ':' + it.id] || (cat === 'darts' && it.id === 'pro' && typeof activeSponsor === 'function' && activeSponsor('darts'));
+      const own = !it.p || P.owned[cat + ':' + it.id];
       const on = cur.id === it.id;
-      return `<div class="eq ${on ? 'on' : ''}"><div class="nmc"><b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}${cat === 'darts' && it.id === 'pro' && activeSponsor('darts') ? ' Gestellt von deinem Ausrüster.' : ''}</small>` : ''}</div>
+      return `<div class="eq ${on ? 'on' : ''}"><div class="nmc"><b>${esc(it.n)}</b>${it.d ? `<small>${esc(it.d)}</small>` : ''}</div>
         ${on ? '<span class="tag t-tour">Aktiv</span>' : `<button class="btn sm" onclick="buyEquip('${cat}','${it.id}')">${own ? 'Nutzen' : money(it.p)}</button>`}</div>`;
     }).join('')}</div>`;
   }).join('')}`;
