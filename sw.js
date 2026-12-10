@@ -1,5 +1,5 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v62';
+const VERSION = 'dc-v63';
 const AUDIO = 'dc-audio-1';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/core.js', './js/career.js', './js/app.js', './js/ui.js', './js/match.js', './js/home.js', './js/training.js', './js/cricket.js', './js/wcup.js',
@@ -21,7 +21,9 @@ self.addEventListener('fetch', e => {
   // bei schlechtem Netz (Vereinsheim, Keller) nicht ewig warten: nach 3 s die gespeicherte Fassung nehmen,
   // die frische Datei landet trotzdem im Hintergrund im Speicher und gilt beim nächsten Start
   const same = new URL(e.request.url).origin === location.origin;
-  const net = fetch(e.request).then(r => {
+  // eigene Dateien immer beim Server nachfragen (no-cache = kurz prüfen, ob sich etwas geändert hat) –
+  // sonst liefert der Browser bis zu 10 Minuten lang die alte Fassung aus seinem Zwischenspeicher, auch nach einem Update
+  const net = (same ? fetch(e.request.mode === 'navigate' ? e.request.url : e.request, { cache: 'no-cache' }) : fetch(e.request)).then(r => {   // Seitenaufrufe lassen sich nicht umbauen, deshalb dort nur die Adresse
     if (r.ok && same) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
     return r;
   });
