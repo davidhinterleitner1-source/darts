@@ -17,6 +17,7 @@ const CHANGELOG = [
     'Fotos aus der Mediathek wählen und mit zwei Fingern zuschneiden',
     'Als Mod speichern: dein Kader samt Fotos als Datei zum Weitergeben – oder als Excel-Tabelle zum Bearbeiten am PC',
     'Neue Karriere direkt mit einem Mod starten; zurück zu erfundenen Spielern geht jederzeit',
+    'Checkout-Wege wie bei den Profis, z. B. 75 → T17 D12 statt 25 Bull – bei Dart-für-Dart-Eingabe passend zu den übrigen Darts. Persönliche Wege (★) erst mit genug Würfen und nie übers Bull',
     'Behoben: Bei Nationen wie Spanien oder Dänemark bekamen erfundene Spieler keinen richtigen Namen',
   ] },
   { v: '4.1', t: 'Kader ergänzen', items: [

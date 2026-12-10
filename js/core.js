@@ -124,57 +124,98 @@ function segLabel(s) {
 const SEGS = [];
 for (let n = 1; n <= 20; n++) SEGS.push({ m: 1, n }, { m: 2, n }, { m: 3, n });
 SEGS.push({ m: 1, n: 25 }, { m: 2, n: 25 });
-const DBL_COST = { 20: 0, 16: 0, 8: 1, 18: 2, 12: 2, 10: 2, 4: 3, 6: 3, 14: 3, 2: 4, 1: 8, 25: 12 };
-
-function setupCost(s) {
-  if (s.m === 3) return 10 + (s.n >= 19 ? 0 : s.n >= 16 ? 2 : 5);
-  if (s.m === 2) return s.n === 25 ? 25 : 18;
-  if (s.n === 25) return 8;
-  return 1;
+/* Checkout-Wege wie bei den Profis – nach der gängigen Profi-Checkout-Tabelle:
+   der erste Dart meist aufs Scoring-Triple (T20/T19), lieber D16, D20 oder D8 als krumme Doppel,
+   Bull nur, wo es nicht anders geht oder der klassische Weg ist (z. B. 110: T20 Bull, 170: T20 T20 Bull).
+   Gerade Reste bis 40 gehen direkt aufs Doppel, 50 aufs Bull. */
+const CO_PRO3 = {
+  170: 'T20 T20 Bull', 167: 'T20 T19 Bull', 164: 'T20 T18 Bull', 161: 'T20 T17 Bull', 160: 'T20 T20 D20',
+  158: 'T20 T20 D19', 157: 'T20 T19 D20', 156: 'T20 T20 D18', 155: 'T20 T19 D19', 154: 'T20 T18 D20',
+  153: 'T20 T19 D18', 152: 'T20 T20 D16', 151: 'T20 T17 D20', 150: 'T20 T18 D18', 149: 'T20 T19 D16',
+  148: 'T20 T20 D14', 147: 'T20 T17 D18', 146: 'T20 T18 D16', 145: 'T20 T15 D20', 144: 'T20 T20 D12',
+  143: 'T20 T17 D16', 142: 'T20 T14 D20', 141: 'T20 T19 D12', 140: 'T20 T20 D10', 139: 'T20 T13 D20',
+  138: 'T20 T18 D12', 137: 'T20 T19 D10', 136: 'T20 T20 D8', 135: 'T20 T17 D12', 134: 'T20 T14 D16',
+  133: 'T20 T19 D8', 132: 'T20 T16 D12', 131: 'T19 T14 D16', 130: 'T20 T20 D5', 129: 'T19 T16 D12',
+  128: 'T18 T14 D16', 127: 'T20 T17 D8', 126: 'T19 T19 D6', 125: 'T20 T15 D10', 124: 'T20 T14 D11',
+  123: 'T19 T16 D9', 122: 'T18 T18 D7', 121: 'T20 T11 D14', 120: 'T20 20 D20', 119: 'T19 T12 D13',
+  118: 'T20 18 D20', 117: 'T19 20 D20', 116: 'T19 19 D20', 115: 'T20 15 D20', 114: 'T19 17 D20',
+  113: 'T19 16 D20', 112: 'T20 T12 D8', 111: 'T19 14 D20', 110: 'T20 Bull', 109: 'T20 9 D20',
+  108: 'T20 16 D16', 107: 'T19 Bull', 106: 'T20 T10 D8', 105: 'T20 13 D16', 104: 'T19 15 D16',
+  103: 'T19 10 D18', 102: 'T20 10 D16', 101: 'T20 9 D16', 100: 'T20 D20', 99: 'T19 10 D16',
+  98: 'T20 D19', 97: 'T19 D20', 96: 'T20 D18', 95: 'T19 D19', 94: 'T18 D20', 93: 'T19 D18', 92: 'T20 D16',
+  91: 'T17 D20', 90: 'T20 D15', 89: 'T19 D16', 88: 'T20 D14', 87: 'T17 D18', 86: 'T18 D16', 85: 'T15 D20',
+  84: 'T20 D12', 83: 'T17 D16', 82: 'T14 D20', 81: 'T19 D12', 80: 'T20 D10', 79: 'T19 D11', 78: 'T18 D12',
+  77: 'T19 D10', 76: 'T20 D8', 75: 'T17 D12', 74: 'T14 D16', 73: 'T19 D8', 72: 'T16 D12', 71: 'T13 D16',
+  70: 'T18 D8', 69: 'T19 D6', 68: 'T20 D4', 67: 'T17 D8', 66: 'T10 D18', 65: 'T11 D16', 64: 'T16 D8',
+  63: 'T13 D12', 62: 'T10 D16', 61: 'T15 D8', 60: '20 D20', 59: '19 D20', 58: '18 D20', 57: '17 D20',
+  56: '16 D20', 55: '15 D20', 54: '14 D20', 53: '13 D20', 52: '12 D20', 51: '11 D20', 50: 'Bull',
+  49: '9 D20', 48: '16 D16', 47: '7 D20', 46: '6 D20', 45: '13 D16', 44: '12 D16', 43: '3 D20',
+  42: '10 D16', 41: '9 D16', 39: '7 D16', 37: '5 D16', 35: '3 D16', 33: '1 D16', 31: '15 D8', 29: '13 D8',
+  27: '11 D8', 25: '9 D8', 23: '7 D8', 21: '5 D8', 19: '3 D8', 17: '1 D8', 15: '7 D4', 13: '5 D4',
+  11: '3 D4', 9: '1 D4', 7: '3 D2', 5: '1 D2', 3: '1 D1',
+};
+// Mit nur 2 Darts spielen Profis manche Reste anders: bei 61–70 so, dass ein Single noch 50 fürs Bull lässt
+const CO_PRO2 = {
+  110: 'T20 Bull', 107: 'T19 Bull', 104: 'T18 Bull', 101: 'T17 Bull', 90: 'T18 D18', 70: 'T20 D5', 69: 'T19 D6',
+  68: 'T18 D7', 67: 'T17 D8', 66: 'T16 D9', 65: 'T15 D10', 64: 'T14 D11', 63: 'T13 D12', 62: 'T12 D13', 61: 'T11 D14',
+};
+function coParse(s) {
+  return s.split(' ').map(t => t === 'Bull' ? { m: 2, n: 25 } : t === '25' ? { m: 1, n: 25 }
+    : t[0] === 'T' ? { m: 3, n: +t.slice(1) } : t[0] === 'D' ? { m: 2, n: +t.slice(1) } : { m: 1, n: +t });
 }
-// Tabelle[k][r] = {cost, route:[seg,...]} – beste Route mit max. k Darts. dblCost = Vorliebe je Doppel (kleiner = lieber)
-function makeCO(dblCost) {
+// Tabelle[k][r] = {route:[seg,...]} – Weg mit höchstens k Darts (null = mit k Darts nicht machbar)
+const CO = (() => {
   const T = [null, [], [], []];
-  for (let r = 0; r <= 170; r++) { T[1][r] = null; T[2][r] = null; T[3][r] = null; }
-  SEGS.filter(s => s.m === 2).forEach(d => {
-    const v = segVal(d);
-    const c = 100 + (dblCost[d.n] ?? 4);
-    if (!T[1][v] || c < T[1][v].cost) T[1][v] = { cost: c, route: [d] };
-  });
-  for (let k = 2; k <= 3; k++) {
-    for (let r = 2; r <= 170; r++) {
-      let best = T[k - 1][r];
-      for (const s of SEGS) {
-        const v = segVal(s), rest = r - v;
-        if (rest < 2) continue;
-        const sub = T[k - 1][rest];
-        if (!sub) continue;
-        const c = sub.cost + 100 + setupCost(s);
-        if (!best || c < best.cost) best = { cost: c, route: [s, ...sub.route] };
-      }
-      T[k][r] = best;
-    }
+  for (let r = 0; r <= 170; r++) {
+    const d = r === 50 ? [{ m: 2, n: 25 }] : r >= 2 && r <= 40 && r % 2 === 0 ? [{ m: 2, n: r / 2 }] : null;
+    const r3 = CO_PRO3[r] ? coParse(CO_PRO3[r]) : d, r2 = CO_PRO2[r] ? coParse(CO_PRO2[r]) : r3 && r3.length <= 2 ? r3 : null;
+    T[1][r] = d ? { route: d } : null; T[2][r] = r2 ? { route: r2 } : null; T[3][r] = r3 ? { route: r3 } : null;
   }
   return T;
-}
-const CO = makeCO(DBL_COST);
-// Persönliche Checkout-Tabelle aus der eigenen Doppel-Statistik (dd = {Doppelzahl: [Versuche, Treffer]})
+})();
+// Persönliche Wege aus der eigenen Doppel-Statistik (dd = {Doppelzahl: [Versuche, Treffer]}): nur gleich gebaute
+// Profi-Wege (Triple bzw. Single + Doppel), die auf einem deutlich sichereren eigenen Doppel enden – nie übers Bull.
+// Kleine Stichproben zählen wenig; ohne genug Würfe bleibt es beim Standardweg.
 const CO_CACHE = {};
 function personalCO(dd) {
   if (!dd) return null;
-  const rows = Object.entries(dd).filter(([, v]) => v[0] >= 6);
-  const att = rows.reduce((a, [, v]) => a + v[0], 0);
+  const all = Object.values(dd), att = all.reduce((a, v) => a + v[0], 0), hit = all.reduce((a, v) => a + v[1], 0);
+  const rows = Object.entries(dd).filter(([n, v]) => +n >= 1 && +n <= 20 && v[0] >= 10);
   if (att < 30 || rows.length < 2) return null;
-  const mean = rows.reduce((a, [, v]) => a + v[1], 0) / att;
-  const cost = { ...DBL_COST };
-  rows.forEach(([n, v]) => { cost[n] = clamp((DBL_COST[n] ?? 4) - (v[1] / v[0] - mean) * 30, -4, 14); });
-  const key = Object.keys(cost).sort().map(k => k + ':' + Math.round(cost[k])).join(',');
-  return CO_CACHE[key] || (CO_CACHE[key] = makeCO(cost));
+  const mean = hit / att, q = {};
+  rows.forEach(([n, v]) => { q[n] = (v[1] + 12 * mean) / (v[0] + 12); });
+  const key = rows.map(([n]) => n + ':' + Math.round(q[n] * 50)).sort().join(',') + '|' + Math.round(mean * 50);
+  if (CO_CACHE[key]) return CO_CACHE[key];
+  const rate = n => q[n] ?? mean, same = (a, b) => a.length === b.length && a.every((s, i) => s.m === b[i].m && s.n === b[i].n);
+  const alt = (route, r) => {
+    if (route.length !== 2 || route[0].m === 2 || route[0].n === 25 || route[1].n === 25) return null;
+    let best = null;
+    for (const [n] of rows) {
+      const v = r - 2 * n, x = route[0].m === 3 ? v / 3 : v;
+      if (!Number.isInteger(x) || x < 1 || x > 20 || rate(n) < rate(route[1].n) + 0.06) continue;
+      if (!best || rate(n) > rate(best[1].n)) best = [{ m: route[0].m, n: x }, { m: 2, n: +n }];
+    }
+    return best;
+  };
+  const T = [null, CO[1], [], []];
+  for (const k of [2, 3]) for (let r = 0; r <= 170; r++) {
+    const s = CO[k][r];
+    let route = null;
+    if (s && s.route.length === 3) { const sub = T[2][r - segVal(s.route[0])]; if (sub && sub.mine) route = [s.route[0], ...sub.route]; }
+    else if (s) route = alt(s.route, r);
+    T[k][r] = route && !same(route, s.route) ? { route, mine: true } : s;
+  }
+  return (CO_CACHE[key] = T);
 }
-function checkoutRoute(rem, darts = 3, T = CO) { T = T || CO; return rem >= 2 && rem <= 170 ? (T[darts][rem] ? T[darts][rem].route : null) : null; }
+function checkoutRoute(rem, darts = 3, T = CO) { T = T || CO; return rem >= 2 && rem <= 170 && T[darts] && T[darts][rem] ? T[darts][rem].route : null; }
 function checkoutText(rem, darts = 3, T = CO) { const r = checkoutRoute(rem, darts, T); return r ? r.map(segLabel).join(' ') : ''; }
+function checkoutMine(rem, darts = 3, T = null) { return !!(T && rem >= 2 && rem <= 170 && T[darts] && T[darts][rem] && T[darts][rem].mine); }
 function canFinish(rem) { return !!checkoutRoute(rem, 3); }
 function minDarts(rem) { for (let k = 1; k <= 3; k++) if (checkoutRoute(rem, k)) return k; return 4; }
+// Welche Summen mit k Darts möglich sind (0 = daneben)
+const REACH = [new Set([0])];
+for (let k = 1; k <= 3; k++) { const s = new Set(); for (const a of REACH[k - 1]) for (const v of [0, ...SEGS.map(segVal)]) s.add(a + v); REACH[k] = s; }
+function visitPossible(v, darts = 3) { return !!REACH[darts] && REACH[darts].has(v); }
 
 /* ---------------- KI-Wurfmodell ---------------- */
 const AVG_FUDGE = 1.11; // gleicht Verluste beim Auschecken aus, damit der Match-Average ~ Nennwert ist

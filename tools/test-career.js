@@ -375,6 +375,59 @@ try {
   console.log(`Mods: Datei-Prüfung, Excel-Tabelle, Export (${r.export.n} Spieler), Wechsel A → B und zurück zum Standard (${r.std.n} umbenannt) in Ordnung`);
 } catch (e) { errors.push('Mods: ' + e.message); }
 
+// Checkout-Wege: Profi-Tabelle vollständig und rechnerisch richtig, persönliche Wege nur mit genug Würfen
+try {
+  const r = vm.runInContext(`(() => {
+    const out = { bad: [], miss: [], extra: [], bullAt: [] };
+    // Komplettsuche: mit k Darts auscheckbar?
+    const vals = SEGS.map(s => ({ s, v: segVal(s) })), dbl = vals.filter(x => x.s.m === 2);
+    const can = (r, k) => dbl.some(d => d.v === r) || (k > 1 && vals.some(x => x.v < r && can(r - x.v, k - 1)));
+    const ok = (route, r, k) => route.length >= 1 && route.length <= k && route[route.length - 1].m === 2 && route.reduce((a, s) => a + segVal(s), 0) === r
+      && route.every(s => (s.n >= 1 && s.n <= 20 && s.m >= 1 && s.m <= 3) || (s.n === 25 && (s.m === 1 || s.m === 2)));
+    for (let k = 1; k <= 3; k++) for (let x = 0; x <= 170; x++) {
+      const rt = checkoutRoute(x, k), c = can(x, k);
+      if (c && !rt) out.miss.push(k + ':' + x);
+      if (!c && rt) out.extra.push(k + ':' + x);
+      if (rt && !ok(rt, x, k)) out.bad.push(k + ':' + x + '=' + checkoutText(x, k));
+      if (rt && rt.some(s => s.n === 25)) out.bullAt.push(k + ':' + x);
+    }
+    out.std = { 75: checkoutText(75), 170: checkoutText(170), 167: checkoutText(167), 129: checkoutText(129), 121: checkoutText(121), 100: checkoutText(100),
+      80: checkoutText(80), 69: checkoutText(69), 64: checkoutText(64), 50: checkoutText(50), 40: checkoutText(40), 2: checkoutText(2), 99: checkoutText(99) };
+    out.two = { 70: checkoutText(70, 2), 110: checkoutText(110, 2), 101: checkoutText(101, 2), 75: checkoutText(75, 2), 99: checkoutText(99, 2) };
+    out.one = { 50: checkoutText(50, 1), 32: checkoutText(32, 1), 75: checkoutText(75, 1) };
+    out.min = [minDarts(40), minDarts(50), minDarts(75), minDarts(99), minDarts(159), canFinish(170), canFinish(169)];
+    out.reach = [...Array(181).keys()].filter(v => !visitPossible(v, 3)).join(',');
+    out.reach12 = [visitPossible(60, 1), visitPossible(59, 1), visitPossible(120, 2), visitPossible(119, 2)];
+    // persönliche Wege
+    out.few = personalCO({ 25: [6, 3], 12: [6, 0], 20: [8, 3] });
+    const P = personalCO({ 20: [60, 24], 16: [50, 18], 18: [40, 22], 12: [40, 6], 25: [30, 20] });
+    out.p75 = [checkoutText(75, 3, P), checkoutMine(75, 3, P)];
+    out.p135 = [checkoutText(135, 3, P), checkoutMine(135, 3, P)];
+    out.p40 = [checkoutText(40, 3, P), checkoutMine(40, 3, P)];
+    out.p100 = [checkoutText(100, 3, P), checkoutMine(100, 3, P)];
+    out.pBad = [];
+    for (let k = 1; k <= 3; k++) for (let x = 2; x <= 170; x++) {
+      const a = checkoutRoute(x, k), b = checkoutRoute(x, k, P);
+      if (!!a !== !!b || (b && !ok(b, x, k)) || (b && b.some(s => s.n === 25) && !a.some(s => s.n === 25))) out.pBad.push(k + ':' + x);
+    }
+    return out;
+  })()`, ctx);
+  check(!r.miss.length && !r.extra.length && !r.bad.length, 'Checkout-Tabelle unvollständig/falsch: fehlt ' + r.miss.join(' ') + ' | zu viel ' + r.extra.join(' ') + ' | falsch ' + r.bad.join(' '));
+  check(r.bullAt.join() === '1:50,2:50,2:101,2:104,2:107,2:110,3:50,3:107,3:110,3:161,3:164,3:167,3:170', 'Checkout: Bull an unerwarteten Stellen: ' + r.bullAt.join());
+  const S = r.std;
+  check(S[75] === 'T17 D12' && S[170] === 'T20 T20 Bull' && S[167] === 'T20 T19 Bull' && S[129] === 'T19 T16 D12' && S[121] === 'T20 T11 D14' && S[100] === 'T20 D20'
+    && S[80] === 'T20 D10' && S[69] === 'T19 D6' && S[64] === 'T16 D8' && S[50] === 'Bull' && S[40] === 'D20' && S[2] === 'D1' && S[99] === 'T19 10 D16', 'Checkout: Standardwege falsch: ' + JSON.stringify(S));
+  check(r.two[70] === 'T20 D5' && r.two[110] === 'T20 Bull' && r.two[101] === 'T17 Bull' && r.two[75] === 'T17 D12' && r.two[99] === '', 'Checkout mit 2 Darts falsch: ' + JSON.stringify(r.two));
+  check(r.one[50] === 'Bull' && r.one[32] === 'D16' && r.one[75] === '', 'Checkout mit 1 Dart falsch: ' + JSON.stringify(r.one));
+  check(r.min.join() === '1,1,2,3,4,true,false', 'Checkout: minDarts/canFinish falsch: ' + r.min.join());
+  check(r.reach === '163,166,169,172,173,175,176,178,179' && r.reach12.join() === 'true,false,true,false', 'Checkout: mögliche Aufnahmen falsch: ' + r.reach + ' / ' + r.reach12.join());
+  check(r.few === null, 'Checkout: persönliche Wege schon mit zu wenigen Würfen');
+  check(r.p75[0] === 'T13 D18' && r.p75[1] === true && r.p135[0] === 'T20 T13 D18' && r.p135[1] === true && r.p40.join() === 'D20,false' && r.p100.join() === 'T20 D20,false',
+    'Checkout: persönliche Wege falsch: ' + JSON.stringify([r.p75, r.p135, r.p40, r.p100]));
+  check(!r.pBad.length, 'Checkout: persönliche Wege ungültig bei ' + r.pBad.join(' '));
+  console.log('Checkout-Wege: Profi-Tabelle für 1–3 Darts vollständig, persönliche Wege nur gleich gebaut und ohne Bull');
+} catch (e) { errors.push('Checkout: ' + e.message); }
+
 // ---------- Mods speichern, aktualisieren, löschen (Bilder-Speicher) und Dateien lesen ----------
 const asyncTests = [async () => {
   try {

@@ -221,9 +221,10 @@ function playerDd(p) {
   if (p.id === 0 && S && S.career) return S.career.dd;
   return null;
 }
-function coFor(p, rem) {
+// darts = wie viele Darts in dieser Aufnahme noch übrig sind (Dart-für-Dart-Eingabe)
+function coFor(p, rem, darts = 3) {
   const T = personalCO(playerDd(p));
-  return { text: rem <= 170 ? checkoutText(rem, 3, T) : '', mine: !!T };
+  return { text: rem <= 170 ? checkoutText(rem, darts, T) : '', mine: checkoutMine(rem, darts, T) };
 }
 
 /* ---------------- Rendering ---------------- */
@@ -235,11 +236,11 @@ function renderMatch() {
   const pl = i => {
     const side = M.p[i], st = M.stats[i], on = M.turn === i && !M.done;
     const th = thrower(M, i);
-    let rem = M.rem[i];
-    if (on && AM.dIn.length && isHumanTurn()) { const e = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]); if (!e.bust) rem = M.rem[i] - e.score; }
+    let rem = M.rem[i], left = 3;
+    if (on && AM.dIn.length && isHumanTurn()) { const e = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]); if (!e.bust) { rem = M.rem[i] - e.score; left = Math.max(1, 3 - AM.dIn.length); } }
     const needIn = M.fmt.din && !M.inOk[i];
-    let co = needIn ? { text: 'Erst ein Doppel', mine: false } : coFor(th, rem);
-    if (!co.text && !needIn) co = { text: setupHint(rem), su: true };
+    let co = needIn ? { text: 'Erst ein Doppel', mine: false } : coFor(th, rem, left);
+    if (!co.text && !needIn) co = { text: setupHint(rem, left), su: true };
     const last = [...M.log].reverse().find(x => x.i === i);
     return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}">
       <div class="last ${last && last.bust ? 'bust' : ''} ${last && last.score >= 100 ? 'hi' : ''}">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
@@ -248,7 +249,7 @@ function renderMatch() {
       ${side.team ? `<div class="thrower">Am Wurf: <b>${esc(firstName(th.name))}</b></div>` : ''}
       <div class="ls">${M.fmt.sets ? `<span>Sets<b>${M.sets[i]}</b></span>` : ''}<span>Legs<b>${M.legs[i]}</b></span>${needIn ? '<span class="din">Double-In</span>' : ''}${!M.done && onMatchDart(M, i) ? '<span class="mdart">Matchdarts</span>' : ''}</div>
       <div class="rem">${rem}</div>
-      <div class="co ${co.mine ? 'mine' : ''} ${co.su ? 'su' : ''}">${co.text && !co.su && !needIn ? co.text.split(' ').map(x => `<span class="cop ${/^D|Bull/.test(x) ? 'd' : ''}">${x}</span>`).join('') : co.text}</div>
+      <div class="co ${co.mine ? 'mine' : ''} ${co.su ? 'su' : ''}">${co.text && !co.su && !needIn ? co.text.split(' ').map(x => `<span class="cop ${/^D|Bull/.test(x) ? 'd' : ''}">${x}</span>`).join('') : co.text ? `<span class="cos">${co.text}</span>` : ''}</div>
       <div class="ps"><span>Ø <b>${f1(statAvg(st))}</b></span><span>Darts <b>${M.legDarts[i]}</b></span></div>
     </div>`;
   };
@@ -697,11 +698,19 @@ function finishMatch(rematch) {
 /* ---------------- Komfort im Match ---------------- */
 // Kein Finish möglich: welche Punktzahl lässt ein gutes Doppel stehen?
 const GOOD_LEAVES = [40, 32, 36, 24, 16, 20, 8];
-function setupHint(rem) {
-  if (rem <= 1 || rem > 230 || (rem <= 170 && canFinish(rem))) return '';
-  for (const lim of [60, 100, 140, 180]) for (const L of GOOD_LEAVES) {
+// Kein Finish (mit den übrigen Darts): womit man sich für die nächste Aufnahme einen guten Rest stellt
+function setupHint(rem, left = 3) {
+  if (rem <= 1 || rem > 230) return '';
+  if (rem <= 170 && canFinish(rem)) {
+    // nur noch 1–2 Darts: die ersten Darts des Profi-Wegs werfen
+    const r = left < 3 ? checkoutRoute(rem, 3) : null;
+    if (!r || r.length <= left) return '';
+    const pre = r.slice(0, left);
+    return `Kein Finish · ${pre.map(segLabel).join(' ')} → ${rem - pre.reduce((a, x) => a + segVal(x), 0)}`;
+  }
+  for (const lim of [60, 100, 140, 180].filter(x => x <= 60 * left)) for (const L of GOOD_LEAVES) {
     const s = rem - L;
-    if (s > 0 && s <= lim && !IMPOSSIBLE_VISITS.has(s)) return `Kein Finish · ${s} werfen, ${L} Rest`;
+    if (s > 0 && s <= lim && visitPossible(s, left)) return `Kein Finish · ${s} → ${L}`;
   }
   return '';
 }
