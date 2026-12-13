@@ -103,6 +103,8 @@ function applyBackup(d) {
     if (typeof setAwake === 'function') setAwake(false);
     APP = app;
     PHOTOS = d.photos || {};
+    for (let i = 1; i <= SLOT_COUNT; i++) kvDel(LIVE_SLOT(i));
+    try { localStorage.removeItem(APP_LIVE_KEY); } catch (e) { }
     unloadCareer();
     for (let i = 1; i <= SLOT_COUNT; i++) if (hasSlot(i) && loadSlot(i)) { save(); unloadCareer(); }
     if (typeof applyLook === 'function') applyLook();

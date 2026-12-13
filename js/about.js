@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 76;
+const APP_BUILD = 77;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Flüssiger beim Spielen: Nach jeder Aufnahme wird nur noch das laufende Spiel gesichert statt der ganzen Karriere – ein unterbrochenes Match geht trotzdem nicht verloren. Die Online-Bausteine liegen jetzt im Offline-Speicher: schnellerer Start, Hinweis auf der Online-Seite, wenn kein Internet da ist.',
     'Aufgeräumt: Das Design-Stylesheet ist um überholte und doppelte Regeln erleichtert – die App lädt etwas schneller, sieht aber exakt gleich aus.',
     'Mehr Platz: Karrieren und Fotos liegen jetzt im großen Gerätespeicher statt im kleinen Browser-Speicher (ca. 5 MB). Lange Karrieren in allen drei Speicherplätzen sind damit kein Problem mehr. Bestehende Spielstände ziehen beim ersten Start automatisch um.',
     'Schneller und sicherer: Der Online-Abgleich lädt während eines Spiels nicht mehr ständig hoch, sondern erst danach. Ein Stand von einem anderen Gerät wird nur übernommen, wenn er komplett passt – sonst bleibt alles wie es war. Die Weltrangliste öffnet etwa dreimal so schnell.',

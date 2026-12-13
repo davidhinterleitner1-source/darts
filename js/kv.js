@@ -9,7 +9,7 @@
 
 const KV = { db: null, on: false, cache: new Map(), busy: new Set(), pend: new Map(), failed: false };
 const KV_MARK = 'darts_kv';   // gesetzt, sobald die Daten umgezogen sind
-function kvBig(k) { return /^dartsCareer_(slot\d+|photos)$/.test(k); }
+function kvBig(k) { return /^dartsCareer_(slot\d+|live\d+|photos)$/.test(k); }
 
 function kvGet(k) {
   if (KV.on && kvBig(k)) return KV.cache.has(k) ? KV.cache.get(k) : null;

@@ -1,0 +1,399 @@
+/* ============================================================
+   Online-Selbsttest (ohne Browser, ohne echtes Firebase)
+   Mehrere "Geräte" (je eine eigene App-Instanz) teilen sich eine
+   nachgebaute Firestore-Datenbank, die auch die Sicherheitsregeln
+   prüft. Getestet werden: Konto-Abgleich zwischen zwei Geräten,
+   Freundschaftsanfragen, Fernduell X01 (Sätze/Legs) und Cricket
+   inklusive Korrekturen und Aufgeben.
+
+   Aufruf im Projektordner:  node tools/test-online.js
+   Endet mit Exit-Code 1, wenn ein Fehler auftritt.
+   ============================================================ */
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const FILES = [...html.matchAll(/<script src="(js\/[\w-]+\.js)"/g)].map(m => m[1]);
+
+/* ---------------- nachgebaute Firestore-Datenbank ---------------- */
+const DB = new Map();                 // Pfad → Daten
+const LIS = new Map();                // Pfad → Set von Beobachtern
+const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+const denials = [];
+let autoId = 0;
+
+// Regeln wie in der Firebase-Konsole (Build 73)
+function rule(op, p, uid, before, after) {
+  if (!uid) return false;
+  const [col, id] = p.split('/');
+  const B = () => { if (!before) throw new Error('resource == null'); return before; };
+  try {
+    switch (col) {
+      case 'users': return id === uid;
+      case 'pub': return op === 'get' ? true : id === uid;
+      case 'codes':
+        if (op === 'get') return true;
+        if (op === 'create') return after.uid === uid;
+        if (op === 'delete') return B().uid === uid;
+        return false;
+      case 'reqs':
+        if (op === 'get') return B().from === uid || B().to === uid;
+        if (op === 'create') return after.from === uid;
+        if (op === 'update') return B().to === uid;
+        if (op === 'delete') return B().from === uid || B().to === uid;
+        return false;
+      case 'duels':
+        if (op === 'get') return B().st === 'wait' || B().a === uid || B().b === uid || B().inv === uid;
+        if (op === 'create') return after.a === uid;
+        if (op === 'update') return B().a === uid || B().b === uid || (B().st === 'wait' && after.b === uid);
+        if (op === 'delete') return B().a === uid;
+        return false;
+    }
+  } catch (e) { return false; }
+  return false;
+}
+// Abfragen: Firestore erlaubt sie nur, wenn die Bedingungen die Regel garantieren
+function ruleList(col, uid, wh) {
+  if (!uid) return false;
+  const eq = (f, v) => wh.some(w => w.f === f && w.op === '==' && w.v === v);
+  if (col === 'pub' || col === 'codes') return true;
+  if (col === 'reqs') return eq('from', uid) || eq('to', uid);
+  if (col === 'duels') return eq('st', 'wait') || eq('a', uid) || eq('b', uid) || eq('inv', uid);
+  return false;
+}
+const deny = (dev, what) => { denials.push(`${dev.name}: ${what}`); const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; };
+const notify = p => { for (const fn of [...(LIS.get(p) || [])]) setTimeout(fn, 2); };
+function setPath(o, k, v) { const ks = k.split('.'); let t = o; while (ks.length > 1) { const x = ks.shift(); t[x] = t[x] || {}; t = t[x]; } t[ks[0]] = v; }
+
+function makeD(dev) {
+  const uid = () => dev.uid;
+  const docSnap = p => { const d = DB.get(p); return { id: p.split('/').pop(), ref: { path: p, id: p.split('/').pop() }, exists: () => d !== undefined, data: () => clone(d) }; };
+  const check = (op, p, before, after) => { if (!rule(op, p, uid(), before, after)) throw deny(dev, `${op} ${p}`); };
+  const write = (p, data) => { if (data === undefined) DB.delete(p); else DB.set(p, clone(data)); notify(p); };
+  const opSet = (p, data) => { const b = DB.get(p); check(b === undefined ? 'create' : 'update', p, b, data); return () => write(p, data); };
+  const opUpdate = (p, patch) => {
+    const b = DB.get(p); if (b === undefined) { const e = new Error('No document to update'); e.code = 'not-found'; throw e; }
+    const a = clone(b); for (const [k, v] of Object.entries(patch)) setPath(a, k, clone(v));
+    check('update', p, b, a); return () => write(p, a);
+  };
+  const opDel = p => { const b = DB.get(p); if (b !== undefined) check('delete', p, b, null); return () => write(p, undefined); };
+  const D = {
+    getFirestore: () => ({}),
+    collection: (db, c) => ({ type: 'col', path: c, id: c }),
+    doc: (a, ...segs) => {
+      if (a && a.type === 'col' && !segs.length) { const id = 'id' + (++autoId); return { path: a.path + '/' + id, id }; }
+      const p = (a && a.type === 'col' ? [a.path, ...segs] : segs).join('/'); return { path: p, id: p.split('/').pop() };
+    },
+    getDoc: async r => { const b = DB.get(r.path); check('get', r.path, b, null); return docSnap(r.path); },
+    setDoc: async (r, d) => opSet(r.path, d)(),
+    updateDoc: async (r, u) => opUpdate(r.path, u)(),
+    deleteDoc: async r => opDel(r.path)(),
+    addDoc: async (c, d) => { const id = 'id' + (++autoId), p = c.path + '/' + id; opSet(p, d)(); return { id, path: p }; },
+    where: (f, op, v) => ({ f, op, v }),
+    query: (c, ...wh) => ({ type: 'query', col: c.path, wh }),
+    getDocs: async q => {
+      const col = q.type === 'query' ? q.col : q.path, wh = q.wh || [];
+      if (!ruleList(col, uid(), wh)) throw deny(dev, `list ${col} ${JSON.stringify(wh)}`);
+      const docs = [...DB.keys()].filter(p => p.startsWith(col + '/') && p.split('/').length === col.split('/').length + 1)
+        .filter(p => wh.every(w => w.op === '==' ? DB.get(p)[w.f] === w.v : true)).map(docSnap);
+      return { docs, empty: !docs.length, size: docs.length, forEach: f => docs.forEach(f) };
+    },
+    runTransaction: async (db, fn) => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const seen = new Map(), ops = [];
+        const tx = {
+          get: async r => { const b = DB.get(r.path); check('get', r.path, b, null); seen.set(r.path, JSON.stringify(b)); return docSnap(r.path); },
+          set: (r, d) => { ops.push(opSet(r.path, d)); return tx; },
+          update: (r, u) => { ops.push(opUpdate(r.path, u)); return tx; },
+          delete: r => { ops.push(opDel(r.path)); return tx; },
+        };
+        const res = await fn(tx);
+        if ([...seen].every(([p, j]) => JSON.stringify(DB.get(p)) === j)) { ops.forEach(o => o()); return res; }
+      }
+      throw new Error('Transaktion: zu viele Konflikte');
+    },
+    writeBatch: () => { const ops = []; const b = { set: (r, d) => { ops.push(['s', r, d]); return b; }, update: (r, u) => { ops.push(['u', r, u]); return b; }, delete: r => { ops.push(['d', r]); return b; },
+      commit: async () => { const fns = ops.map(([k, r, d]) => k === 's' ? opSet(r.path, d) : k === 'u' ? opUpdate(r.path, d) : opDel(r.path)); fns.forEach(f => f()); } }; return b; },
+    onSnapshot: (r, cb, err) => {
+      let on = true;
+      const fire = () => {
+        if (!on) return;
+        if (!rule('get', r.path, uid(), DB.get(r.path), null)) { on = false; LIS.get(r.path).delete(fire); if (err) err(deny(dev, 'listen ' + r.path)); else denials.push(`${dev.name}: listen ${r.path} (ohne Fehlerbehandlung)`); return; }
+        try { cb(docSnap(r.path)); } catch (e) { dev.errors.push('Listener: ' + e.stack.split('\n').slice(0, 3).join(' | ')); }
+      };
+      if (!LIS.has(r.path)) LIS.set(r.path, new Set());
+      LIS.get(r.path).add(fire); setTimeout(fire, 2);
+      return () => { on = false; LIS.get(r.path).delete(fire); };
+    },
+  };
+  return D;
+}
+
+/* ---------------- ein Gerät = eine App-Instanz ---------------- */
+function domStub() {
+  const cache = new Map();
+  const mk = () => {
+    const own = {};
+    const p = new Proxy(function () { }, {
+      get(t, k) {
+        if (k in own) return own[k];
+        if (k === Symbol.toPrimitive) return () => '';
+        if (k === Symbol.iterator) return function* () { };
+        if (k === 'then') return undefined;
+        if (k === 'length' || k === 'scrollTop' || k === 'offsetWidth' || k === 'offsetHeight' || k === 'clientWidth' || k === 'scrollHeight') return 0;
+        if (k === 'value' || k === 'innerHTML' || k === 'textContent' || k === 'innerText') return '';
+        if (k === 'querySelectorAll' || k === 'getElementsByTagName') return () => [];
+        if (k === 'getBoundingClientRect') return () => ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0 });
+        if (k === 'contains' || k === 'matches') return () => false;
+        if (k === 'closest') return () => null;
+        if (['parentElement', 'parentNode', 'offsetParent', 'nextElementSibling', 'previousElementSibling', 'firstElementChild', 'lastElementChild', 'firstChild', 'lastChild', 'nextSibling', 'previousSibling'].includes(k)) return null;
+        return p;
+      },
+      set(t, k, v) { own[k] = v; return true; },
+      apply() { return p; },
+      construct() { return p; },
+    });
+    return p;
+  };
+  // nur Elemente mit Kennung (#…) gibt es – Klassen-Suchen liefern nichts, wie auf einer leeren Seite
+  const q = sel => { if (!/^#[\w-]+$/.test(sel)) return null; if (!cache.has(sel)) cache.set(sel, mk()); return cache.get(sel); };
+  const document = mk();
+  Object.assign(document, {
+    querySelector: s => q(s), getElementById: id => q('#' + id), querySelectorAll: () => [], createElement: () => mk(),
+    addEventListener() { }, removeEventListener() { }, body: mk(), head: mk(), documentElement: mk(), visibilityState: 'visible', hidden: false,
+  });
+  return { document, q, mk };
+}
+
+function makeDevice(name, uid, email) {
+  const store = {};
+  const localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; },
+    key: i => Object.keys(store)[i] ?? null, get length() { return Object.keys(store).length; }, clear() { for (const k in store) delete store[k]; } };
+  const { document, q, mk } = domStub();
+  const dev = { name, uid, email, errors: [], toasts: [], store, q };
+  const ctx = {
+    console: { log() { }, warn() { }, error() { }, info() { } }, localStorage, sessionStorage: localStorage, document, Math, Date, JSON, Promise,
+    setTimeout, clearTimeout, setInterval: () => 0, clearInterval() { }, requestAnimationFrame: f => setTimeout(f, 0), cancelAnimationFrame() { },
+    navigator: { onLine: true, userAgent: 'node-test', vibrate() { }, storage: undefined, serviceWorker: undefined, mediaDevices: undefined, share: undefined, clipboard: { writeText: async () => { } } },
+    location: { href: 'http://test/', origin: 'http://test', protocol: 'http:', host: 'test', pathname: '/', reload() { }, search: '' },
+    history: { replaceState() { }, pushState() { } }, performance: { now: () => Date.now(), getEntriesByType: () => [] },
+    CompressionStream, DecompressionStream, Response, Blob, TextEncoder, TextDecoder, btoa, atob, crypto, URL, structuredClone,
+    Image: function () { return mk(); }, Audio: function () { return mk(); }, FileReader: function () { return mk(); },
+    confirm: () => true, alert() { }, prompt: () => null, matchMedia: () => ({ matches: false, addEventListener() { }, addListener() { } }),
+    addEventListener() { }, removeEventListener() { }, getComputedStyle: () => mk(), scrollTo() { }, scrollY: 0, innerWidth: 390, innerHeight: 844,
+    MutationObserver: function () { return { observe() { }, disconnect() { } }; }, ResizeObserver: function () { return { observe() { }, disconnect() { } }; },
+    IntersectionObserver: function () { return { observe() { }, disconnect() { }, unobserve() { } }; },
+  };
+  ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  const src = FILES.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
+  vm.runInContext(src, ctx, { filename: name });
+  dev.ctx = ctx;
+  dev.run = code => vm.runInContext(code, ctx);
+  ctx.__D = makeD(dev);
+  ctx.__dev = dev;
+  dev.run(`
+    toast = m => __dev.toasts.push(String(m));
+    snapshotNow = async () => null; backupMaybe = () => Promise.resolve(null);
+    speak = () => {}; if (typeof sfx === 'function') sfx = () => {}; if (typeof callScore === 'function') callScore = () => {};
+    FB.mods = { D: __D, U: { signOut: async () => {} }, A: {} }; FB.db = {}; FB.user = { uid: ${JSON.stringify(uid)}, email: ${JSON.stringify(email)}, providerData: [] }; FB.ready = Promise.resolve(FB);
+    SYNCM.uid = ${JSON.stringify(uid)}; SYNCM.email = ${JSON.stringify(email)}; SYNCM.device = ${JSON.stringify(name)}; delete SYNCM.noAcct; saveSyncMeta();
+    loadPhotos(); loadApp();
+  `);
+  return dev;
+}
+
+/* ---------------- Hilfen ---------------- */
+const fails = [];
+const check = (ok, msg) => { if (!ok) fails.push(msg); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 4000, what = 'Bedingung') { const t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (e) { } await sleep(20); } throw new Error('Zeitüberschreitung: ' + what); }
+const step = async (name, fn) => { const n0 = fails.length; try { await Promise.race([fn(), sleep(15000).then(() => { throw new Error('Schritt hängt (15 s)'); })]); console.log((fails.length > n0 ? '  ✗ ' : '  ✓ ') + name); } catch (e) { fails.push(name + ': ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); console.log('  ✗ ' + name); } };
+
+(async () => {
+  console.log('Online-Selbsttest');
+  const A = makeDevice('Gerät A', 'uA', 'a@test.invalid');
+  const A2 = makeDevice('Gerät A (iPad)', 'uA', 'a@test.invalid');
+  const B = makeDevice('Gerät B', 'uB', 'b@test.invalid');
+  A.run(`addProfile({ name: 'Anna Alt', nick: '', country: 'AUT' }); APP.settings.tourDone = 1; saveApp();
+    newCareer({ name: 'Anna Alt', nick: '', country: 'AUT', home: 'Wien', walkon: '', estAvg: 60, diff: 'standard', startCard: true, birth: '2000-05-17', arm: 'R', age: 26, mode: 'card' }, 1); S.money = 4242; save(); unloadCareer();`);
+  B.run(`addProfile({ name: 'Ben Berg', nick: '', country: 'GER' }); APP.settings.tourDone = 1; saveApp();`);
+
+  /* ---- Konto-Abgleich ---- */
+  await step('Abgleich: Gerät A lädt hoch', async () => {
+    await A.run('acctSyncNow(true)');
+    check(DB.has('users/uA/sync/hdr'), 'Kein Online-Stand nach dem Hochladen');
+  });
+  await step('Abgleich: zweites Gerät übernimmt den Stand', async () => {
+    await A2.run('acctSyncNow(true)');
+    const r = A2.run(`({ n: APP.profiles.length, name: APP.profiles[0] && APP.profiles[0].name, slot: hasSlot(1), money: loadSlot(1) && S.money })`);
+    check(r.n === 1 && r.name === 'Anna Alt', 'Profil nicht übernommen ' + JSON.stringify(r));
+    check(r.slot && r.money === 4242, 'Karriere nicht übernommen ' + JSON.stringify(r));
+    A2.run('unloadCareer()');
+  });
+  await step('Abgleich: Änderung am zweiten Gerät kommt auf Gerät A an', async () => {
+    await sleep(20);
+    A2.run(`loadSlot(1); S.money = 9999; save(); unloadCareer();`);
+    await A2.run('acctSyncNow(true)');
+    await A.run('acctSyncNow(true)');
+    const m = A.run('loadSlot(1) && S.money'); A.run('unloadCareer()');
+    check(m === 9999, 'Gerät A hat den neueren Stand nicht geladen (Geld ' + m + ')');
+  });
+  await step('Abgleich: Fremdes Konto kann den Stand nicht lesen', async () => {
+    let denied = false;
+    try { await B.run(`FB.mods.D.getDoc(FB.mods.D.doc(FB.db, 'users', 'uA', 'sync', 'hdr'))`); } catch (e) { denied = e.code === 'permission-denied'; }
+    check(denied, 'Gerät B durfte den Stand von A lesen');
+    denials.length = 0;
+  });
+
+  /* ---- Freunde ---- */
+  let codeA;
+  await step('Freunde: Spielerkarten und Codes', async () => {
+    await A.run('socPublish(true)'); await B.run('socPublish(true)');
+    codeA = A.run('SYNCM.fcode');
+    check(/^[A-Z0-9]{6}$/.test(codeA || ''), 'Kein Freundescode für A');
+    check(DB.get('pub/uA') && DB.get('pub/uA').name === 'Anna Alt', 'Spielerkarte A fehlt');
+    check(DB.get('codes/' + codeA) && DB.get('codes/' + codeA).uid === 'uA', 'Code A zeigt nicht auf A');
+  });
+  await step('Freunde: belegter Code wird übersprungen', async () => {
+    // B soll denselben Code würfeln wie A → Regel verweigert, nächster Versuch
+    const codeB = B.run('SYNCM.fcode');
+    B.run(`delete SYNCM.fcode; let __n = 0; const __orig = socCode; socCode = () => (__n++ === 0 ? ${JSON.stringify(codeA)} : __orig());`);
+    await B.run(`FB.mods.D.deleteDoc(socRef('codes', ${JSON.stringify(codeB)})).then(() => FB.mods.D.setDoc(socRef('pub', 'uB'), Object.assign(socMyCard(), { code: null })))`);
+    const c = await B.run('socEnsureCode()');
+    check(c && c !== codeA, 'Belegter Code wurde nicht übersprungen: ' + c);
+    check(DB.get('codes/' + codeA).uid === 'uA', 'Code von A wurde überschrieben');
+    await B.run('socPublish(true)');
+    denials.length = 0;   // die eine Ablehnung war gewollt
+  });
+  await step('Freunde: Anfrage senden, annehmen, beide befreundet', async () => {
+    B.q('#fr_code').value = codeA.toLowerCase();
+    await B.run('socReqRefresh().then(() => socAddFriend())');
+    check(B.run('SOC.outReq.length') === 1, 'Anfrage nicht als gesendet vermerkt');
+    check(!B.run('socIsFriend("uA")'), 'B ist ohne Annahme schon befreundet');
+    await A.run('socReqRefresh()');
+    const inc = A.run('SOC.inReq.map(r => [r.id, r.fromName])');
+    check(inc.length === 1 && inc[0][1] === 'Ben Berg', 'A sieht die Anfrage nicht ' + JSON.stringify(inc));
+    await A.run(`socReqAnswer(${JSON.stringify(inc[0] && inc[0][0])}, true)`);
+    check(A.run('socIsFriend("uB")'), 'A hat B nach Annahme nicht als Freund');
+    await B.run('socReqRefresh()');
+    check(B.run('socIsFriend("uA")'), 'B hat A nach Annahme nicht als Freund');
+    check(![...DB.keys()].some(k => k.startsWith('reqs/')), 'Erledigte Anfrage liegt noch in der Datenbank');
+    await A.run('socLoadFriends(true)');
+    check(A.run('SOC.friends.uB && SOC.friends.uB.name') === 'Ben Berg', 'Bestenliste: Karte von B nicht geladen');
+  });
+  await step('Freunde: Freundschaft beenden wirkt auf beiden Seiten', async () => {
+    await A.run('socRemoveFriend("uB")');
+    await B.run('socReqRefresh()');
+    check(!A.run('socIsFriend("uB")') && !B.run('socIsFriend("uA")'), 'Freundschaft nicht beidseitig beendet');
+  });
+  await step('Freunde: Anfrage ablehnen', async () => {
+    B.q('#fr_code').value = codeA;
+    await B.run('socReqRefresh().then(() => socAddFriend())');
+    await A.run('socReqRefresh()');
+    await A.run(`socReqAnswer(SOC.inReq[0].id, false)`);
+    await B.run('socReqRefresh()');
+    check(!A.run('socIsFriend("uB")') && !B.run('socIsFriend("uA")'), 'Nach Ablehnung befreundet');
+    check(B.toasts.some(t => /abgelehnt/.test(t)), 'B bekommt keine Ablehnungs-Meldung');
+    // wieder befreunden für die Duelle
+    await B.run('socAddFriend()'); await A.run('socReqRefresh().then(() => socReqAnswer(SOC.inReq[0].id, true))'); await B.run('socReqRefresh()');
+    check(A.run('socIsFriend("uB")') && B.run('socIsFriend("uA")'), 'Erneute Freundschaft klappt nicht');
+  });
+
+  /* ---- Fernduell X01 ---- */
+  const same = () => {
+    const a = A.run('AM && [AM.M.rem.join("/"), AM.M.legs.join(""), (AM.M.sets || []).join(""), AM.M.turn, AM.M.done ? 1 : 0].join("|")');
+    const b = B.run('AM && [AM.M.rem.join("/"), AM.M.legs.join(""), (AM.M.sets || []).join(""), AM.M.turn, AM.M.done ? 1 : 0].join("|")');
+    return [a, b];
+  };
+  const myTurn = d => d.run('!!AM && !AM.M.done && AM.M.turn === AM.ctx.remote.me && isHumanTurn()');
+  let duelId;
+  await step('Fernduell X01: Einladung, Beitritt, gleicher Start', async () => {
+    A.run(`DUEL_OPT = { game: 'x01', start: 501, mode: 'sets', to: 2, din: false, variant: 'std', inv: 'uB' };`);
+    await A.run('duelCreate()');
+    duelId = [...DB.keys()].find(k => k.startsWith('duels/')).split('/')[1];
+    await B.run('duelRefresh(true)');
+    check(B.run('SOC.inv.length') === 1, 'B sieht die Einladung nicht');
+    await B.run(`duelJoin(${JSON.stringify(duelId)})`);
+    await until(() => A.run('!!AM') && B.run('!!AM'), 4000, 'beide Matches gestartet');
+    const [a, b] = same();
+    check(a === b, `Startstand unterschiedlich: ${a} / ${b}`);
+    check(A.run('AM.ctx.remote.me') === 0 && B.run('AM.ctx.remote.me') === 1, 'Spielerreihenfolge falsch');
+  });
+  await step('Fernduell X01: Aufnahmen kommen an, Korrektur auf beiden Seiten', async () => {
+    const first = myTurn(A) ? A : B, second = first === A ? B : A;
+    first.run('submitUser(100)');
+    await until(() => same()[0] === same()[1] && myTurn(second), 4000, 'Aufnahme beim Gegner');
+    first.run('undo()');
+    await until(() => same()[0] === same()[1] && myTurn(first), 4000, 'Korrektur beim Gegner');
+    check(same()[0].startsWith('501/501'), 'Korrektur nicht zurückgenommen: ' + same()[0]);
+    first.run('submitUser(140)');
+    await until(() => myTurn(second), 4000, 'Gegner ist dran');
+    second.run('submitUser(60)');
+    await until(() => myTurn(first), 4000, 'wieder am Zug');
+    first.run('undo()');
+    check(first.toasts.some(t => /schon geworfen/.test(t)), 'Korrektur nach Gegnerwurf nicht verhindert');
+    const [a, b] = same();
+    check(a === b, `Stand nach Korrekturen unterschiedlich: ${a} / ${b}`);
+  });
+  await step('Fernduell X01: bis zum Ende über 2 Sätze, Ergebnis auf beiden Geräten', async () => {
+    let n = 0;
+    while (!A.run('AM.M.done') && n++ < 400) {
+      const d = myTurn(A) ? A : myTurn(B) ? B : null;
+      if (!d) { await sleep(15); continue; }
+      const winner = d === B;   // B gewinnt alle Legs
+      d.run(winner ? `(() => { const r = AM.M.rem[AM.M.turn]; if (canFinish(r)) commit({ score: r, finished: true, dartsUsed: 3, dblAtt: 1 }); else submitUser(Math.min(180, r - 40)); })()` : 'submitUser(26)');
+      await until(() => same()[0] === same()[1], 4000, 'gleicher Stand nach Aufnahme ' + n);
+    }
+    await until(() => A.run('AM.M.done') && B.run('AM.M.done'), 4000, 'Match auf beiden Geräten beendet');
+    await until(() => DB.get('duels/' + duelId).st === 'done', 4000, 'Duell als beendet markiert');
+    const d = DB.get('duels/' + duelId);
+    check(d.win === 1 && JSON.stringify(d.res) === '[0,2]', 'Ergebnis in der Datenbank falsch ' + JSON.stringify([d.win, d.res]));
+    A.run('closeModal(); finishMatch()'); B.run('closeModal(); finishMatch()');
+    const ra = A.run('APP.duels[0]'), rb = B.run('APP.duels[0]');
+    check(ra && !ra.w && ra.sc === '0–2' && rb && rb.w && rb.sc === '2–0', 'Duell-Bilanz falsch ' + JSON.stringify([ra, rb]));
+    check(A.run('!APP.activeMatch && !AM') && B.run('!APP.activeMatch && !AM'), 'Match nach Abschluss noch aktiv');
+  });
+
+  /* ---- Fernduell Cricket mit Aufgeben ---- */
+  await step('Fernduell Cricket: Würfe, Korrektur, Aufgeben', async () => {
+    B.run(`DUEL_OPT = { game: 'cricket', start: 501, mode: 'legs', to: 2, din: false, variant: 'std', inv: 'uA' };`);
+    await B.run('duelCreate()');
+    const id = [...DB.keys()].filter(k => k.startsWith('duels/')).map(k => k.split('/')[1]).find(k => k !== duelId);
+    await A.run(`duelJoin(${JSON.stringify(id)})`);
+    await until(() => A.run('!!CG') && B.run('!!CG'), 4000, 'beide Cricket-Spiele gestartet');
+    const st = d => d.run('JSON.stringify([CG.turn, CG.marks, CG.pts])');
+    const turnCr = d => d.run('!!CG && !CG.done && CG.turn === CG.remote.me && !crBusy');
+    const t = d => d.run(`(() => { CG.cur = []; crMult = 3; crTap(20); crMult = 3; crTap(20); crMult = 1; crTap(19); })()`);
+    const first = turnCr(A) ? A : B, second = first === A ? B : A;
+    t(first);
+    await until(() => st(A) === st(B) && turnCr(second), 4000, 'Cricket-Aufnahme beim Gegner');
+    first.run('crBack()');
+    await until(() => st(A) === st(B) && turnCr(first), 4000, 'Cricket-Korrektur beim Gegner');
+    check(first.run('CG.marks[CG.remote.me][20]') === 0, 'Cricket-Korrektur nicht zurückgenommen');
+    t(first);
+    await until(() => turnCr(second), 4000, 'Gegner dran');
+    t(second);
+    await until(() => st(A) === st(B) && turnCr(first), 4000, 'gleicher Cricket-Stand');
+    // A gibt auf
+    A.run(`rmQuit('cr')`);
+    await until(() => B.run('CG && CG.done'), 4000, 'Aufgabe kommt bei B an');
+    check(B.run('CG.winner') === B.run('CG.remote.me'), 'Nach Aufgabe hat nicht B gewonnen');
+    B.run('closeModal(); crFinish()');
+    const rb = B.run('APP.duels[0]');
+    check(rb && rb.w && rb.quit === 'gegner', 'Aufgabe nicht in der Bilanz von B ' + JSON.stringify(rb));
+  });
+
+  /* ---- Konto löschen räumt Online-Daten auf ---- */
+  await step('Konto löschen: Karte, Code, Anfragen und eigene Duelle weg', async () => {
+    await A.run('socDeleteAll()');
+    const left = [...DB.keys()].filter(k => /^(pub\/uA|codes\/)/.test(k) && (k === 'pub/uA' || DB.get(k).uid === 'uA'));
+    check(!left.length, 'Reste von A: ' + left.join(', '));
+    check(![...DB.entries()].some(([k, v]) => k.startsWith('duels/') && v.a === 'uA'), 'Duelle von A nicht gelöscht');
+  });
+
+  for (const d of [A, A2, B]) for (const e of d.errors) fails.push(d.name + ': ' + e);
+  for (const x of denials) fails.push('Von den Firestore-Regeln abgelehnt: ' + x);
+  if (fails.length) { console.log('\nFEHLER:\n- ' + fails.join('\n- ')); process.exit(1); }
+  console.log('Alles in Ordnung.');
+  process.exit(0);
+})().catch(e => { console.log('Abbruch: ' + e.stack); process.exit(1); });

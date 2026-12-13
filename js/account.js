@@ -24,7 +24,11 @@ function fbLoad() {
   if (FB.ready) return FB.ready;
   FB.ready = (async () => {
     const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
-    const [A, U, D] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+    // bei wackeligem Netz nicht ewig hängen – nach 20 s aufgeben, beim nächsten Abgleich neu versuchen
+    let tm;
+    const late = new Promise((_, rej) => { tm = setTimeout(() => rej(new SyncErr('net', 'Keine Verbindung – wird später automatisch abgeglichen')), 20000); });
+    late.catch(() => { });
+    const [A, U, D] = await Promise.race([Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]), late]).finally(() => clearTimeout(tm));
     FB.mods = { A, U, D };
     FB.app = A.initializeApp(FB_CFG);
     try { FB.auth = U.initializeAuth(FB.app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence], popupRedirectResolver: U.browserPopupRedirectResolver }); }

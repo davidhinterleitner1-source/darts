@@ -127,7 +127,7 @@ function crEnter() {
   if (CG.done) return setTimeout(() => { if (CG && CG.done && $('#modal').classList.contains('hidden')) crEnd(); }, 300); // beendet, aber nie bestätigt
   crMaybeBot(500);
 }
-function crPersist() { APP.activeCricket = CG; saveApp(); }
+function crPersist() { APP.activeCricket = CG; saveAppLive(); }
 function crStartVisit() { CG.cur = []; CG.visitStart = crSnapshot(); CG.legWon = false; CG.curMarks = 0; }
 
 /* ---------------- Rendering ---------------- */

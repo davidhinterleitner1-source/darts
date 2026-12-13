@@ -292,7 +292,7 @@ function pgEnter() {
   if (PG.done) return setTimeout(() => { if (PG && PG.done && $('#modal').classList.contains('hidden')) pgEnd(); }, 300); // beendet, aber nie bestätigt
   pgMaybeBot(500);
 }
-function pgPersist() { APP.activeParty = PG; saveApp(); }
+function pgPersist() { APP.activeParty = PG; saveAppLive(); }
 
 /* ---------------- Anzeige ---------------- */
 function pgPreview() {

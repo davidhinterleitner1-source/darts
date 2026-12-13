@@ -28,10 +28,28 @@ function loadApp() {
   }
   APP = Object.assign(defaultApp(), APP);
   APP.settings = Object.assign(defaultApp().settings, APP.settings);
+  try { const L = JSON.parse(localStorage.getItem(APP_LIVE_KEY) || 'null'); if (L) for (const f of LIVE_FIELDS) if (L[f]) APP[f] = L[f]; } catch (e) { }
   // früher zählten Legs unter 9 Darts (101/301) als Neun-Darter und bestes Leg – das bereinigen
   for (const s of Object.values(APP.stats || {})) { const C = s && s.x01; if (C && C.bestLeg && C.bestLeg < 9) { C.bestLeg = 0; C.nine = 0; } }
 }
-function saveApp() { try { localStorage.setItem(APP_KEY, JSON.stringify(APP)); } catch (e) { console.warn(e); } }
+// laufende Spiele liegen in einem eigenen kleinen Eintrag – nach jeder Aufnahme wird nur der geschrieben
+const APP_LIVE_KEY = 'dartsApp_live';
+const LIVE_FIELDS = ['activeMatch', 'activeCricket', 'activeParty'];
+function liveTrim(g) { return g && Array.isArray(g.undo) && g.undo.length > 5 ? Object.assign({}, g, { undo: g.undo.slice(-5) }) : g; }
+function saveApp() {
+  const keep = {};
+  for (const f of LIVE_FIELDS) { keep[f] = APP[f]; APP[f] = null; }
+  try { localStorage.setItem(APP_KEY, JSON.stringify(APP)); } catch (e) { console.warn(e); }
+  finally { Object.assign(APP, keep); }
+  saveAppLive();
+}
+function saveAppLive() {
+  try {
+    if (!LIVE_FIELDS.some(f => APP[f])) return localStorage.removeItem(APP_LIVE_KEY);
+    const o = {}; for (const f of LIVE_FIELDS) o[f] = liveTrim(APP[f]);
+    localStorage.setItem(APP_LIVE_KEY, JSON.stringify(o));
+  } catch (e) { console.warn(e); }
+}
 function setting(k) { return APP ? APP.settings[k] : true; }
 
 /* ---------------- Profile ---------------- */

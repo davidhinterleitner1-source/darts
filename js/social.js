@@ -209,7 +209,8 @@ function renderOnline(tab) {
     return;
   }
   const nReq = SOC.inReq.length;
-  const seg = `<div class="seg onl-seg"><button class="${ONL_TAB === 'friends' ? 'on' : ''}" onclick="renderOnline('friends')">Freunde${nReq ? ` <i class="onl-badge">${nReq}</i>` : ''}</button><button class="${ONL_TAB === 'duel' ? 'on' : ''}" onclick="renderOnline('duel')">Fernduell${SOC.inv.length ? ` <i class="onl-badge">${SOC.inv.length}</i>` : ''}</button></div>`;
+  const off = navigator.onLine ? '' : `<div class="sg-tip flat onl-off">${ic('info', 18)}<p>Du bist offline. Freunde, Bestenliste und Fernduell brauchen Internet – dein Spiel läuft trotzdem normal weiter.</p></div>`;
+  const seg = off + `<div class="seg onl-seg"><button class="${ONL_TAB === 'friends' ? 'on' : ''}" onclick="renderOnline('friends')">Freunde${nReq ? ` <i class="onl-badge">${nReq}</i>` : ''}</button><button class="${ONL_TAB === 'duel' ? 'on' : ''}" onclick="renderOnline('duel')">Fernduell${SOC.inv.length ? ` <i class="onl-badge">${SOC.inv.length}</i>` : ''}</button></div>`;
   let body = '';
   if (ONL_TAB === 'friends') {
     const inR = SOC.inReq.map(r => `<div class="li onl-row req"><span class="onl-dic live">${ic('users', 18)}</span><div class="nmc"><b>${esc(r.fromName || 'Spieler')}</b><small>möchte mit dir befreundet sein</small></div>
@@ -256,8 +257,8 @@ function duelFmtText(d) {
   return `${d.start} · ${d.fmt ? fmtText(d.fmt) : 'First to ' + (d.legs || 1)}`;
 }
 async function duelRefresh(force) {
-  if (!socReady()) return;
-  if (!force && Date.now() - SOC.invAt < 60000) return;
+  if (!socReady()) return false;
+  if (!force && Date.now() - SOC.invAt < 60000) return false;
   SOC.invAt = Date.now();
   const D = socD(), uid = FB.user.uid, col = socCol('duels'), old = Date.now() - 3 * 86400000;
   const [inv, a, b] = await Promise.all([
@@ -271,10 +272,12 @@ async function duelRefresh(force) {
   // fertige Duelle, die hier noch nicht gezählt sind (z. B. Gegner hat aufgegeben, während die App zu war)
   for (const d of all) if (d.st === 'done' && d.v === 2 && !rmLocal(d.id)) duelRecordDoc(d);
   if (force === undefined) await socReqRefresh().catch(() => { });
+  return true;
 }
 function duelInviteBarHTML() {
   if (!acctOn()) return '';
-  duelRefresh().then(() => {
+  duelRefresh().then(fetched => {
+    if (!fetched) return;   // nur nach einem echten Abruf neu zeichnen – sonst könnte sich das Neuzeichnen endlos selbst anstoßen
     const want = !!(SOC.inv.length || SOC.inReq.length);
     if (NAV === 'play' && document.querySelector('.career-cont') && want !== !!document.querySelector('.onl-bar')) renderPlay();
   }).catch(() => { });

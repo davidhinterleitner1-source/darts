@@ -208,8 +208,10 @@ function enterMatch() {
 }
 function persist() {
   if (!AM) return;
-  if (isCareerCtx(AM.ctx)) { S.activeMatch = AM; save(); }
-  else { APP.activeMatch = AM; saveApp(); }
+  if (isCareerCtx(AM.ctx)) {
+    const first = S.activeMatch !== AM; S.activeMatch = AM;
+    first ? save() : saveLive();     // ganze Karriere nur beim Matchstart, danach nur das Match
+  } else { APP.activeMatch = AM; saveAppLive(); }
 }
 function clearActive(ctx) {
   if (isCareerCtx(ctx)) { S.activeMatch = null; save(); }

@@ -8,6 +8,7 @@ const SLOT_COUNT = 3;
 const SLOT_KEY = n => 'dartsCareer_slot' + n;
 const META_KEY = 'dartsCareer_meta';
 const PHOTO_KEY = 'dartsCareer_photos';
+const LIVE_SLOT = n => 'dartsCareer_live' + n;   // laufendes Karriere-Match (klein, nach jeder Aufnahme)
 let S = null;       // geladener Spielstand
 let SLOT = null;    // Nummer des geladenen Speicherplatzes
 let PHOTOS = {};    // Fotos: 'p<pid>' = Profile, 'c<slot>_<id>' = Karriere-Spieler
@@ -311,8 +312,11 @@ function hasSlot(n) { try { return !!kvGet(SLOT_KEY(n)); } catch (e) { return fa
 function anySlot() { for (let i = 1; i <= SLOT_COUNT; i++) if (hasSlot(i)) return true; return false; }
 function save() {
   if (!S || !SLOT) return;
+  const am = S.activeMatch; S.activeMatch = null;   // das laufende Match steht im eigenen Eintrag
   try { kvSet(SLOT_KEY(SLOT), JSON.stringify(S)); }
-  catch (e) { if (typeof storeSlot !== 'function' || !storeSlot(SLOT_KEY(SLOT), S)) { console.warn('Speichern fehlgeschlagen', e); return; } }
+  catch (e) { if (typeof storeSlot !== 'function' || !storeSlot(SLOT_KEY(SLOT), S)) { S.activeMatch = am; console.warn('Speichern fehlgeschlagen', e); return; } }
+  finally { S.activeMatch = am; }
+  saveLive();
   const m = readMeta();
   const u = U();
   m[SLOT] = { name: u.name, nick: u.nick, country: u.country, season: S.season, year: seasonYear(), rank: oom(u) > 0 ? rankOf(0) : null,
@@ -321,11 +325,18 @@ function save() {
   m.last = SLOT;
   writeMeta(m);
 }
+// nur das laufende Karriere-Match sichern (statt der ganzen Karriere)
+function saveLive() {
+  if (!S || !SLOT) return;
+  try { if (S.activeMatch) kvSet(LIVE_SLOT(SLOT), JSON.stringify(liveTrim(S.activeMatch))); else if (kvGet(LIVE_SLOT(SLOT))) kvDel(LIVE_SLOT(SLOT)); }
+  catch (e) { console.warn('Match-Zwischenstand', e); }
+}
 function loadSlot(n) {
   try {
     const t = kvGet(SLOT_KEY(n));
     if (!t) return false;
     S = JSON.parse(t); SLOT = n;
+    try { const L = kvGet(LIVE_SLOT(n)); if (L) S.activeMatch = JSON.parse(L); } catch (e) { }
     upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); upgradeV6();
     if (typeof attrsFromRoster === 'function') attrsFromRoster();
     if (typeof modSync === 'function') modSync(); // Fotos des Mods dieser Karriere
@@ -334,7 +345,7 @@ function loadSlot(n) {
 }
 function unloadCareer() { S = null; SLOT = null; }
 function deleteSlot(n) {
-  kvDel(SLOT_KEY(n));
+  kvDel(SLOT_KEY(n)); kvDel(LIVE_SLOT(n));
   const m = readMeta(); delete m[n]; if (m.last === n) delete m.last; writeMeta(m);
   for (const k of Object.keys(PHOTOS)) if (k.startsWith('c' + n + '_')) delete PHOTOS[k];
   savePhotos();
