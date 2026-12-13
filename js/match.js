@@ -203,6 +203,7 @@ function enterMatch() {
   renderMatch();
   // App wurde während der Siegeranzeige geschlossen: Ergebnis wieder zeigen statt festzuhängen
   if (AM.M.done) return setTimeout(() => { if (AM && AM.M.done && $('#modal').classList.contains('hidden')) matchEnd(); }, 300);
+  if (AM.ctx.remote && typeof rmAttach === 'function') rmAttach(AM.ctx.remote.id);
   maybeAI(500);
 }
 function persist() {
@@ -229,7 +230,7 @@ function coFor(p, rem, darts = 3) {
 }
 
 /* ---------------- Rendering ---------------- */
-function isHumanTurn() { const M = AM && AM.M; return M && !M.done && !busy && !thrower(M).bot; }
+function isHumanTurn() { const M = AM && AM.M; return M && !M.done && !busy && !thrower(M).bot && !thrower(M).remote; }
 function renderMatch() {
   if (!AM) return;
   const { M, ctx } = AM;
@@ -271,8 +272,10 @@ function renderMatch() {
   if (isHumanTurn()) input = setting('dartInput') ? dartPadHTML() : visitPadHTML();
   else {
     const cur = thrower(M);
-    input = `<div class="input"><div class="ai-throw" id="aiz"><div class="ai-k"><span class="kicker">${M.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${M.done ? 'Match beendet' : esc(cur.name)}</b></div>
-      <div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div></div></div>`;
+    const rmt = cur.remote && !M.done;
+    input = `<div class="input"><div class="ai-throw ${rmt ? 'rm-wait' : ''}" id="aiz"><div class="ai-k"><span class="kicker">${M.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${M.done ? 'Match beendet' : esc(cur.name)}</b></div>
+      ${rmt ? `<div class="rm-w"><i class="du-spin sm"></i><span>wirft an seinem Board …</span></div>${typeof rmCanUndo === 'function' && rmCanUndo('x01') ? `<button class="btn sm ghost" onclick="undo()">${ic('undo', 16)} Letzte Aufnahme korrigieren</button>` : ''}`
+        : `<div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div>`}</div></div>`;
   }
   show(`<div class="match ${big ? 'bigview' : ''}"${typeof venueStyle === 'function' ? venueStyle() : ''}>
     <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${typeof venueTag === 'function' ? venueTag() : ''}${esc(sub)} · ${legInfo}</span></div>
@@ -443,6 +446,7 @@ function commit(v) {
   inp = ''; AM.dIn = [];
   const pre = typeof tvPre === 'function' ? tvPre(AM.M, i) : null;
   const ev = applyVisit(AM.M, i, v);
+  if (AM.ctx.remote && !AM.rmApplying && typeof rmSend === 'function') rmSend(AM, i, v);   // Fernduell: Aufnahme an den Gegner
   if (AM.replay) { const r = AM.replay; AM.replay = null; if (!ev.leg) replayLater(r); }
   sfx('dart');
   callScore(ev, i);
@@ -451,6 +455,7 @@ function commit(v) {
 }
 function undo() {
   if (busy || !AM || AM.M.done || !AM.undo.length) return; // nach dem Matchgewinn nichts mehr zurückdrehen
+  if (AM.ctx.remote && !AM.rmUndoOk) { if (!rmCanUndo('x01')) return toast('Dein Gegner hat schon geworfen'); return rmUndo('x01'); }
   if (typeof hcBlockUndo === 'function' && hcBlockUndo()) return;
   AM.M = JSON.parse(AM.undo.pop());
   inp = ''; AM.dIn = []; AM.replay = null;
@@ -567,6 +572,11 @@ function x01Voice(text) {
 /* ---------------- Pause / Aufgeben ---------------- */
 function pauseMenu() {
   if (!AM) return;
+  if (AM.ctx.remote) return gameMenu(`Fernduell · ${esc(AM.ctx.remote.fmt)}`, scoreText(AM.M), esc(AM.M.p.map(p => firstName(p.name)).join(' – ')), [
+    { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
+    { ic: 'clock', t: 'Pausieren', s: 'Das Duell bleibt offen – über Spielen fortsetzen', act: 'pauseMatch()' },
+    { ic: 'exit', t: 'Aufgeben', s: 'dein Gegner gewinnt', act: "rmQuit('x01')", cls: 'danger' }],
+    'Eine falsche Aufnahme korrigierst du mit dem Zurück-Pfeil, solange dein Gegner noch nicht geworfen hat.');
   const career = isCareerCtx(AM.ctx);
   gameMenu(`Match-Menü · ${esc(AM.ctx.title)}`, scoreText(AM.M), `${esc(AM.M.p.map(p => firstName(p.name)).join(' – '))} · ${fmtText(AM.M.fmt)}`, [
     { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
@@ -578,6 +588,7 @@ function pauseMatch() {
   document.removeEventListener('keydown', onKey);
   busy = false;
   const career = isCareerCtx(AM.ctx);
+  if (AM.ctx.remote && typeof rmDetach === 'function') rmDetach();
   persist();
   AM = null;
   go(career ? 'career' : 'play');
@@ -638,7 +649,8 @@ function matchEnd() {
     ['Bestes Leg', s => s.bestLeg ? s.bestLeg + ' D' : '–', s => s.bestLeg ? -s.bestLeg : -999],
   ];
   if (M.stats.some(s => s.sc && s.sc[0])) rows.push(['Triple-Quote', s => s.sc && s.sc[0] ? pct(s.sc[1], s.sc[0]) : '–', s => s.sc && s.sc[0] ? s.sc[1] / s.sc[0] : -1]);
-  const won = career ? M.winner === 0 : !W.bot;
+  const won = career ? M.winner === 0 : AM.ctx.remote ? M.winner === AM.ctx.remote.me : !W.bot;
+  if (AM.ctx.remote && typeof rmDone === 'function') rmDone('x01');
   modal(`${resultHTML({ kicker: esc(AM.ctx.title), title: career ? (M.winner === 0 ? 'Gewonnen' : 'Verloren') : esc(W.name) + ' gewinnt', score: scoreText(M), won,
       sides: M.p.map(p => ({ badge: sideBadge(p, n === 2 ? 52 : 30, n === 2 ? 'ring' + (p.bot ? ' red' : '') : ''), name: esc(sideLabel(p)), full: esc(p.name) })), winner: M.winner, rows, stats: M.stats })}
     ${legListHTML(M)}
@@ -656,6 +668,7 @@ function finishMatch(rematch) {
   clearActive(A.ctx);
   if (!isCareerCtx(A.ctx)) {
     recordLocalMatch(A.M);
+    if (A.ctx.remote && typeof rmFinish === 'function') { rmFinish('x01', A); return renderOnline('duel'); }
     if (A.ctx.cup && typeof cupMatchDone === 'function') return cupMatchDone(A.ctx.cup, A.M);
     if (A.ctx.spar && typeof sparDone === 'function') return sparDone(A.ctx.spar, A.M);
     if (A.ctx.friendly != null && typeof friendlyDone === 'function') return friendlyDone(A.ctx.friendly, A.M);
@@ -740,7 +753,8 @@ function quickScores(p) {
 function logTap(k) {
   if (!AM || busy || AM.M.done) return;
   const M = AM.M, x = M.log[k];
-  if (!x || M.p[x.i].bot) return;
+  if (!x || M.p[x.i].bot || M.p[x.i].remote) return;
+  if (AM.ctx.remote) return toast('Im Fernduell korrigierst du nur die letzte eigene Aufnahme (Zurück-Pfeil)');
   let at = -1;
   for (let j = AM.undo.length - 1; j >= 0; j--) {
     const st = JSON.parse(AM.undo[j]);

@@ -4176,3 +4176,19 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 @media (max-height: 700px) { .du-rem { font-size: 50px; } .duel .du-board { padding-top: 8px; } .du-pl { padding: 8px 4px; } .du-pl .av { display: none; } }
 .onl-add .btn { padding-left: 16px; padding-right: 16px; }
 .onl-add input::placeholder { text-transform: none; letter-spacing: 0; }
+/* Fernduell über die normale Match-Ansicht */
+
+.rm-w { display: flex; align-items: center; gap: 8px; color: var(--mut); font-size: 13px; }
+.rm-w .du-spin { display: inline-block; }
+.rm-wait .btn { display: inline-flex; align-items: center; gap: 6px; }
+.du-to { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
+.du-to b { font-family: var(--disp); font-size: 34px; min-width: 40px; text-align: center; }
+.du-to .btn { width: 52px; font-size: 22px; padding: 0; }
+.onl-addb { margin: 12px 0 4px; }
+.onl-addb input { width: 100%; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .1em; font-size: 16px; }
+.onl-addb input::placeholder { text-transform: none; letter-spacing: 0; }
+.onl-out { margin-top: 10px; }
+.onl-row .btn.sm { flex: none; }
+.onl-row.req { flex-wrap: wrap; }
+.onl-reqb { display: flex; gap: 8px; width: 100%; padding-left: 46px; }
+.onl-reqb .btn { flex: 1; }

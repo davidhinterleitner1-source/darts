@@ -123,6 +123,7 @@ function beginCricket(players, opts) {
 function resumeCricket() { CG = APP.activeCricket; if (!CG) return go('play'); crEnter(); }
 function crEnter() {
   crBusy = false; crMult = 1; crPersist(); renderCricket();
+  if (CG.remote && typeof rmAttach === 'function') rmAttach(CG.remote.id);
   if (CG.done) return setTimeout(() => { if (CG && CG.done && $('#modal').classList.contains('hidden')) crEnd(); }, 300); // beendet, aber nie bestätigt
   crMaybeBot(500);
 }
@@ -156,7 +157,7 @@ function renderCricket() {
   const cp = G.players[G.turn];
   const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return `<span class="${d ? '' : 'e'}">${d ? crDartLabel(d) : ''}</span>`; }).join('');
   let input;
-  if (!G.done && !cp.bot && !crBusy) {
+  if (!G.done && !cp.bot && !cp.remote && !crBusy) {
     const nb = x => `<button class="crk" onclick="crTap(${x})">${x === 25 ? 'Bull' : x}</button>`;
     input = `<div class="input">
       <div class="crvisit"><div class="who-turn">${avatar(cp, 30)}<b>${esc(firstName(cp.name))}</b></div><div class="crslots">${slots}</div></div>
@@ -166,7 +167,8 @@ function renderCricket() {
     </div>`;
   } else {
     input = `<div class="input"><div class="crvisit"><div class="who-turn">${avatar(cp, 30)}<b>${esc(firstName(cp.name))}</b></div><div class="crslots">${slots}</div></div>
-      <div class="ai-throw cr-wait"><div class="ai-k"><span class="kicker">${G.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${G.done ? 'Spiel beendet' : esc(cp.name)}</b></div></div></div>`;
+      <div class="ai-throw cr-wait ${cp.remote && !G.done ? 'rm-wait' : ''}"><div class="ai-k"><span class="kicker">${G.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${G.done ? 'Spiel beendet' : esc(cp.name)}</b></div>
+      ${cp.remote && !G.done ? `<div class="rm-w"><i class="du-spin sm"></i><span>wirft an seinem Board …</span></div>${typeof rmCanUndo === 'function' && rmCanUndo('cr') ? `<button class="btn sm ghost" onclick="crBack()">${ic('undo', 16)} Letzte Aufnahme korrigieren</button>` : ''}` : ''}</div></div>`;
   }
   show(`<div class="match cricket">
     <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div>${voiceBtn()}</div>
@@ -182,7 +184,7 @@ function crDartLabel(d) {
 
 /* ---------------- Eingabe ---------------- */
 function crTap(x) {
-  if (crBusy || CG.done || CG.players[CG.turn].bot || CG.cur.length >= 3 || CG.legWon) return;
+  if (crBusy || CG.done || CG.players[CG.turn].bot || CG.players[CG.turn].remote || CG.cur.length >= 3 || CG.legWon) return;
   let m = crMult;
   if (x === 25 && m === 3) m = 2;
   CG.cur.push(x ? { n: x, m } : { n: 0, m: 0 });
@@ -196,13 +198,15 @@ function crBack() {
   if (crBusy) return;
   if (CG.cur.length) { CG.cur.pop(); crRebuild(); return renderCricket(); }
   if (!CG.undo.length) return;
-  CG = Object.assign(JSON.parse(CG.undo.pop()), { undo: CG.undo });
+  if (CG.remote && !CG.rmUndoOk) { if (!rmCanUndo('cr')) return toast('Dein Gegner hat schon geworfen'); return rmUndo('cr'); }
+  CG = Object.assign(JSON.parse(CG.undo.pop()), { undo: CG.undo, remote: CG.remote, rq: CG.rq, rv: CG.rv, rmApplying: false });
   crRebuild(); crPersist(); renderCricket();
   toast('Letzte Aufnahme zurückgenommen');
 }
 function crCommit() {
   const G = CG, i = G.turn;
   if (G.done) return;
+  if (G.remote && !G.rmApplying && i === G.remote.me && typeof rmSend === 'function') rmSend(G, i, G.cur.slice());   // Fernduell: Aufnahme an den Gegner
   // Undo-Punkt: Zustand vor dieser Aufnahme
   const before = JSON.parse(JSON.stringify({ ...G, undo: [] }));
   Object.assign(before, JSON.parse(G.visitStart)); before.cur = [];
@@ -269,7 +273,7 @@ function crBotVisit() {
 
 /* ---------------- Spracheingabe ---------------- */
 function cricketVoice(text) {
-  if (!CG || CG.done || crBusy || CG.players[CG.turn].bot) return false;
+  if (!CG || CG.done || crBusy || CG.players[CG.turn].bot || CG.players[CG.turn].remote) return false;
   const cmd = voiceCmd(text);
   if (cmd === 'undo') { crBack(); return true; }
   if (cmd === 'check') { crCommit(); return true; }
@@ -285,12 +289,16 @@ function cricketVoice(text) {
 
 /* ---------------- Menü & Ende ---------------- */
 function crMenu() {
+  if (CG.remote) return gameMenu('Fernduell', `Cricket · ${CR_VARIANTS[CG.opts.variant]}`, esc(CG.players.map(p => firstName(p.name)).join(' – ')), [
+    { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
+    { ic: 'clock', t: 'Pausieren', s: 'Das Duell bleibt offen – über Spielen fortsetzen', act: 'crPause()' },
+    { ic: 'exit', t: 'Aufgeben', s: 'dein Gegner gewinnt', act: "rmQuit('cr')", cls: 'danger' }]);
   gameMenu('Spiel-Menü', `Cricket · ${CR_VARIANTS[CG.opts.variant]}`, esc(CG.players.map(p => firstName(p.name)).join(' – ')), [
     { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
     { ic: 'clock', t: 'Pausieren', s: 'Stand bleibt gespeichert – später weiterspielen', act: 'crPause()' },
     { ic: 'close', t: 'Spiel abbrechen', s: 'wird nicht gewertet', act: 'crAbort()', cls: 'danger' }]);
 }
-function crPause() { crPersist(); CG = null; go('play'); }
+function crPause() { if (CG.remote && typeof rmDetach === 'function') rmDetach(); crPersist(); CG = null; go('play'); }
 function crAbort() {
   if (!confirm('Spiel abbrechen? Es wird nicht gewertet.')) return;
   CG = null; APP.activeCricket = null; saveApp(); go('play');
@@ -305,7 +313,8 @@ function crEnd() {
     ['9-Marker', s => s.s9, s => s.s9],
   ];
   if (n > 2) rows.unshift(['Legs', (s, i) => G.legs[i], (s, i) => G.legs[i]]);
-  modal(`${resultHTML({ kicker: `Cricket · ${CR_VARIANTS[G.opts.variant]}`, title: `${esc(W.name)} gewinnt`, score: G.legs.join('–'), won: !W.bot,
+  if (G.remote && typeof rmDone === 'function') rmDone('cr');
+  modal(`${resultHTML({ kicker: `Cricket · ${CR_VARIANTS[G.opts.variant]}`, title: `${esc(W.name)} gewinnt`, score: G.legs.join('–'), won: G.remote ? G.winner === G.remote.me : !W.bot,
       sides: G.players.map(p => ({ badge: avatar(p, n === 2 ? 52 : 30, n === 2 ? 'ring' + (p.bot ? ' red' : '') : ''), name: esc(firstName(p.name)), full: esc(p.name) })), winner: G.winner, rows, stats: G.stats })}
     <button class="btn primary block" style="margin-top:16px" onclick="closeModal();crFinish()">Weiter</button>`);
   $('#modal').dataset.lock = '1'; // nur über „Weiter“ – sonst würde das Spiel nie gewertet
@@ -314,6 +323,7 @@ function crFinish() {
   const G = CG; CG = null;
   APP.activeCricket = null;
   recordCricket(G);
+  if (G.remote && typeof rmFinish === 'function') { rmFinish('cr', G); return renderOnline('duel'); }
   go('play');
 }
 function recordCricket(G) {

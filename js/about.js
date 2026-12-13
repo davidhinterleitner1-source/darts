@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 72;
+const APP_BUILD = 73;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Fernduell wie ein normales Match: X01 mit Sätzen, Legs und Double-In oder Cricket – gleiche Anzeige, Statistik und Caller, Revanche mit einem Tipp. Freunde jetzt mit Freundschaftsanfrage zum Annehmen oder Ablehnen.',
     'Online: Freunde per Code, Bestenliste (Average, Form, 180er, Finish, Karriere, Duelle) und Fernduell – jeder an seinem eigenen Board, Stand live auf beiden Handys mit Caller. Karriere: eigene Saisonziele (sicher, ehrgeizig, verrückt) und Gerüchte im Ticker, die sich bewahrheiten oder auch nicht.',
     'Konto: Anmeldung gleich beim Start, Spielstände werden komplett automatisch im Hintergrund gespeichert und geladen – ohne Nachfragen.',
     'Konto: mit E-Mail oder Google anmelden – Spielstände gleichen sich automatisch zwischen iPhone, PC und Website ab (Profil → Daten). Passwort vergessen und Konto löschen inklusive.',
