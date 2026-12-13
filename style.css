@@ -184,7 +184,7 @@ h2 { font-size: 26px; margin-bottom: 6px; }
 .form-dots { display: flex; gap: 4px; flex-wrap: wrap; }
 .form-dots i { width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; }
 .form-dots i.w { background: var(--green); color: #fff; }
-.form-dots i.l { background: var(--surf3); color: var(--mut); }
+.form-dots i.l { background: #d9443c; color: #fff; }
 .form-dots em { font-style: normal; }
 .chart { width: 100%; height: 150px; display: block; }
 .legend { display: flex; gap: 14px; justify-content: center; font-size: 11px; color: var(--mut); }
@@ -1781,7 +1781,7 @@ body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-i
 .pb-form > span:first-child { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--mut); }
 .pb-form .form-dots i { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; }
 .pb-form .form-dots i.w { background: linear-gradient(180deg, #34d884, #1d9a59); box-shadow: 0 0 10px rgba(39,192,114,.35); }
-.pb-form .form-dots i.l { background: rgba(255,255,255,.08); color: #b9bdc7; }
+.pb-form .form-dots i.l { background: linear-gradient(180deg, #f2645c, #c42e26); color: #fff; box-shadow: 0 0 10px rgba(229,72,77,.3); }
 .pb-form em { font-size: 12px; color: var(--mut); }
 .pb-tit { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800; color: #1a1406; background: var(--gold-grad); padding: 4px 9px; border-radius: 999px; }
 
@@ -1935,7 +1935,7 @@ html[data-theme="light"] .pb-stats { background: rgba(0,0,0,.04); border-color: 
 html[data-theme="light"] .pb-stats div + div { border-color: rgba(0,0,0,.06); }
 html[data-theme="light"] .pb-rank b { background: linear-gradient(180deg, #d42c23, #8f150f); -webkit-background-clip: text; background-clip: text; }
 html[data-theme="light"] .pb-av, html[data-theme="light"] .vs-card .av { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
-html[data-theme="light"] .pb-form .form-dots i.l { background: rgba(0,0,0,.08); color: var(--mut); }
+html[data-theme="light"] .pb-form .form-dots i.l { background: linear-gradient(180deg, #f2645c, #c42e26); color: #fff; }
 html[data-theme="light"] .hero { background: radial-gradient(110% 80% at 100% 0%, color-mix(in srgb, var(--tc) 22%, transparent), transparent 60%), linear-gradient(165deg, color-mix(in srgb, var(--tc) 8%, #fff), #fff 70%); box-shadow: 0 12px 30px rgba(20,20,30,.10); }
 html[data-theme="light"] .hero .evname { text-shadow: none; }
 html[data-theme="light"] .hero .facts3, html[data-theme="light"] .hero .travel { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.06); }
