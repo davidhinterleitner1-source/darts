@@ -27,12 +27,13 @@ function show(html) {
   fitTitles(app);
   if (typeof a11yLabels === 'function') a11yLabels(app);
 }
-// lange Titel oben (z. B. lange Turniernamen) lieber etwas kleiner schreiben als mit „…“ abschneiden
+// lange Titel oben (z. B. lange Turniernamen) und Knöpfe wie „Zum nächsten Turnier“ lieber etwas kleiner schreiben als abschneiden
 function fitTitles(root) {
-  root.querySelectorAll('.mhead .t b, .pagehead .t b').forEach(b => {
+  root.querySelectorAll('.mhead .t b, .pagehead .t b, .hero-go .btn').forEach(b => {
     if (b.scrollWidth <= b.clientWidth) return;
     let s = parseFloat(getComputedStyle(b).fontSize);
     while (b.scrollWidth > b.clientWidth && s > 14) { s -= 1; b.style.fontSize = s + 'px'; }
+    if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth) { b.style.fontSize = '18px'; b.style.whiteSpace = 'normal'; b.style.lineHeight = '1.05'; }
   });
 }
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); if (typeof a11yLabels === 'function') a11yLabels(m); }
@@ -710,7 +711,7 @@ function nextEventCard() {
   else if (el === 'qual') action = `<p class="meta">Nicht gesetzt – du musst durch die Qualifikation (1 Match).</p>
       <div class="row"><button class="btn primary lg" onclick="enterEvent()">Qualifikation</button><button class="btn" style="flex:.6" onclick="skipCurrent()">Auslassen</button></div>`;
   else action = `<p class="meta">${notEligibleText(ev)}</p>
-      <div class="row"><button class="btn" onclick="skipCurrent()">Simulieren</button><button class="btn primary" onclick="simUntilMine()">Zum nächsten Turnier</button></div>`;
+      <div class="row hero-go"><button class="btn" onclick="skipCurrent()">Simulieren</button><button class="btn primary" onclick="simUntilMine()">Zum nächsten Turnier</button></div>`;
   const prize = ev.type === 'pl' ? ['5 Pkt.', 'Abendsieg'] : e.prize[0] ? [shortMoney(e.prize[0]), isW ? 'Siegprämie (Team)' : 'Siegprämie'] : ['Tour Card', 'für den Sieger'];
   const tp = el !== 'no' ? travelPlan(ev) : null;
   const travel = tp ? `<div class="travel">${ic('plane', 18)}<span>${tp.note ? esc(tp.note) : tp.total ? `Anreise ab ${esc(homeCity())}: <b>${money(tp.total)}</b><small>${tp.items.map(x => esc(x[0].replace(/ \(.*\)/, ''))).join(' · ')}</small>` : 'Keine Reisekosten'}</span></div>` : '';

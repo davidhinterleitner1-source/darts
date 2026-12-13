@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 80;
+const APP_BUILD = 81;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    '„Zum nächsten Turnier“ auf der Karriere-Startseite steht wieder in einer Zeile statt auf drei.',
     'Form-Anzeige: Niederlagen (N) sind jetzt rot, Siege (S) bleiben grün.',
     'Das Match passt jetzt immer auf eine Seite – kein Scrollen mehr bis zu „No Score“. Auf kleineren iPhones und mit Notch/Home-Leiste wird die Anzeige automatisch etwas kompakter (gilt für X01, Cricket, 3–4 Spieler und die Großanzeige).',
     'iPhone-App startet schneller: alle Programmteile stecken jetzt in einer Datei. Kleine Knöpfe (Segmente, Chips, „Alle Meldungen“, Namen in der Hall of Fame, Umschalter im Match) sind leichter zu treffen, ohne anders auszusehen. In der Schriftgröße „Sehr groß“ wird der Statistik-Knopf im Profil nicht mehr abgeschnitten, und der Datenschutz-Link beim Anmelden funktioniert auch in der App.',

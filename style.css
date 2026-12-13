@@ -4056,3 +4056,5 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 .match.cricket.fit6 .crk.miss { font-size: 13px; }
 .match.cricket.fit7 .crrow { height: 30px; }
 .match.fit7.bigview .sb .pl, .match.fit7.bigview .sb .pl.on { padding-top: 6px; padding-bottom: 6px; }
+.hero .row.hero-go .btn { flex: .7; min-width: 0; padding-inline: 10px; white-space: nowrap; }
+.hero .row.hero-go .btn.primary { flex: 1.3; }   /* „Zum nächsten Turnier“ in einer Zeile */
