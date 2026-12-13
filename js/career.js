@@ -994,6 +994,7 @@ function finishTour(T, silent) {
   if (typeof careerPathAfterTour === 'function') careerPathAfterTour(T, ev, silent);
   if (!silent && typeof brandWeek === 'function') brandWeek(T, ev, all.has(0));
   if (!silent && typeof lifeWeekTick === 'function') lifeWeekTick();
+  if (!silent && typeof rumWeekTick === 'function') rumWeekTick();
   if (!silent) {
     S.rankHist = S.rankHist || [];
     const last = S.rankHist[S.rankHist.length - 1];
@@ -1055,9 +1056,11 @@ function goalBy(g) {
   if (!g || !g.by) return null;
   if (g.by === 'sp') { const m = activeSponsor('main'); return m ? m.name : null; }
   if (g.by === 'mgr') { const m = typeof mgrOf === 'function' ? mgrOf() : null; return m ? m.n : null; }
+  if (g.by === 'me') return 'Eigenes Ziel';
   return g.by;
 }
 function goalStatus(g) {
+  if (g.by === 'me' && typeof mygStatus === 'function') { const r = mygStatus(g); if (r) return r; }
   const u = U(), hs = S.history.filter(h => h.season === S.season);
   const maj = hs.filter(h => EV[h.type] && EV[h.type].major);
   const reached = list => maj.some(h => list.includes(h.res));
@@ -1081,7 +1084,7 @@ function goalsCheck() {
     const st = goalStatus(g); if (st.end || !st.done) continue;
     g.hit = true;
     const by = goalBy(g);
-    addNews(`Saisonziel erreicht: ${g.t}${by ? ' – ' + by + ' ist zufrieden' : ''}. Prämie ${money(g.reward)} zum Saisonende.`, 'good');
+    addNews(`Saisonziel erreicht: ${g.t}${by && g.by !== 'me' ? ' – ' + by + ' ist zufrieden' : ''}. Prämie ${money(g.reward)} zum Saisonende.`, 'good');
   }
 }
 // Saisonende: Prämien, Folgen bei verfehlten Zielen, Brief vom Sponsor
@@ -1089,7 +1092,7 @@ function goalsSeasonEnd(summary) {
   const list = summary.goals || []; if (!list.length) return;
   const sp = activeSponsor('main');
   for (const g of list) {
-    if (g.done) { book(`Saisonziel: ${g.t}`, g.reward); if (sp && g.sp) S.sponsorMood = (S.sponsorMood || 0) + 1; }
+    if (g.done) { book(`Saisonziel: ${g.t}`, g.reward); if (g.pop && typeof popAdd === 'function') popAdd(g.pop); if (sp && g.sp) S.sponsorMood = (S.sponsorMood || 0) + 1; }
     else if (sp && g.sp) { S.sponsorMood = (S.sponsorMood || 0) - 2; if (typeof popAdd === 'function') popAdd(-0.8); }
   }
   const mine = sp ? list.filter(g => g.sp) : [];
@@ -1126,6 +1129,7 @@ function fieldNormalize(L) {
 }
 function endSeason(silent = false) {
   if (typeof farewellSeasonEnd === 'function') farewellSeasonEnd();
+  if (typeof rumSeasonEnd === 'function') rumSeasonEnd(silent);
   if (typeof recSeasonEnd === 'function') recSeasonEnd(silent);
   const u = U();
   const review = !silent && typeof buildReview === 'function' ? buildReview() : null;
@@ -1187,7 +1191,7 @@ function endSeason(silent = false) {
     // Weltklasse wird nicht endlos besser: Zuwachs flacht oberhalb von Ø 88 ab, ab Ø 103 ist Schluss
     if (d > 0 && p.avg > 88) d *= clamp((103 - p.avg) / 15, 0, 1);
     p.avg = +clamp(p.avg + d, 50, 106).toFixed(1);
-    const retireChance = p.age >= 38 ? (p.age - 37) * 0.06 * (p.avg >= 88 ? 0.3 : 1) : (!p.card && p.age > 30 && p.avg < 70 ? 0.12 : 0);
+    const retireChance = p.forceRetire ? 1 : p.age >= 38 ? (p.age - 37) * 0.06 * (p.avg >= 88 ? 0.3 : 1) : (!p.card && p.age > 30 && p.avg < 70 ? 0.12 : 0);
     if (R.chance(retireChance)) {
       p.retired = true; p.card = false; p.fat = 0;
       if (typeof hofInduct === 'function') hofInduct(p, silent);

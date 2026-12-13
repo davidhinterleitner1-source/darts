@@ -111,6 +111,7 @@ async function acctPush(oldParts = 0) {
   SYNCM.remoteAt = hdr.savedAt; SYNCM.remoteDevice = hdr.device;
   SYNCM.lastSyncAt = SYNCM.pushAt = Date.now(); SYNCM.conflict = null; SYNCM.syncHash = hash;
   markExported(); saveSyncMeta();
+  if (typeof socPublish === 'function') socPublish();
   return hdr;
 }
 async function acctPull(rem) {
@@ -289,6 +290,7 @@ async function acctDelete() {
   try {
     await acctNeedUser();
     const { D, U } = FB.mods;
+    if (typeof socDeleteAll === 'function') await socDeleteAll();
     const h = await D.getDoc(fbRef('hdr')), n = h.exists() ? (h.data().parts || 0) : 0;
     const b = D.writeBatch(FB.db);
     b.delete(fbRef('hdr')); for (let i = 1; i <= Math.max(n, 1); i++) b.delete(fbRef('p' + i));

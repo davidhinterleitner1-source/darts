@@ -598,6 +598,7 @@ function hubHome() {
     + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + proWarn
     + seasonStripHTML()
     + (paperNew ? paperCard : '')
+    + (typeof mygCardHTML === 'function' ? mygCardHTML() : '')
     + homeGoalsHTML()
     + (typeof feedHomeHTML === 'function' ? feedHomeHTML() : '')
     + (paperNew ? '' : paperCard);

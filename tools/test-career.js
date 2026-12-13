@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'feel', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods'];
+const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'feel', 'seasonplus', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -67,6 +67,10 @@ const playSeason = `(() => {
     if (!coachOf() && S.money > 20000) hireCoach(coachMarket().list[1].id);
     try { gearCardsHTML(); openDartDesigner(); openShirtDesigner(); GD = null; for (const v of ['dart', 'shirt']) { GEAR_VIEW = v; hubGear(); } } catch (e) { errs.push('Ausrüstung: ' + e.stack.slice(0, 300)); }
     try { hubLife(); hubTimeline(); proTilesHTML(); for (const k of Object.keys(PRO_PAGES)) PRO_PAGES[k](); hubRecords(); careerRecords(); bestsellerHTML(); topGearHTML(); const t = ranking()[3]; if (t && !t.user) { gearProfileHTML(t); } if (S.money > 30000 && life().car === 'bus') lifeBuy('car', 'small'); if (S.money > 400000 && life().home === 'room') lifeBuy('home', 'house'); } catch (e) { errs.push('Lebensstil: ' + e.stack.slice(0, 300)); }
+    try { if (mygNeedPick()) { mygCardHTML(); const o = mygOptions(); if (o.some(x => !x.reward || !x.t || /NaN|undefined/.test(x.t))) errs.push('Eigene Ziele: ungültige Auswahl ' + JSON.stringify(o)); MYG_SEL = [0, 4, 9].filter(k => k < o.length); mygSave(); __mygN = (typeof __mygN === 'number' ? __mygN : 0) + S.goals.list.filter(g => g.by === 'me').length; }
+      for (const g of S.goals.list) { const st = goalStatus(g); if (!st || /NaN|undefined/.test(String(st.prog))) errs.push('Ziel-Status: ' + g.id + ' ' + JSON.stringify(st)); }
+      for (const r of S.rumors || []) if (!r.text || /undefined|NaN/.test(r.text)) errs.push('Gerücht: ' + JSON.stringify(r));
+    } catch (e) { errs.push('Ziele/Gerüchte: ' + e.stack.slice(0, 300)); }
     if (B.merch < 3 && S.money > MERCH[B.merch].cost * 3 && popOf() >= MERCH[B.merch].need) buyMerch();
     if (!B.sig && popOf() >= 25 && S.money > 60000) startSig();
     if ((!B.acad || B.acad.lvl < 3) && S.money > ACAD[B.acad ? B.acad.lvl : 0].cost * 2 && popOf() >= 30) buildAcad();
@@ -96,6 +100,12 @@ const playSeason = `(() => {
 for (let s = 0; s < SEASONS; s++) {
   try { console.log(run(playSeason)); } catch (e) { errors.push('Saison ' + (s + 1) + ': ' + e.stack.slice(0, 400)); break; }
 }
+try {
+  const r = run(`({ rum: (S.rumors || []).length, rumNews: S.news.filter(n => n.type === 'rumor').length, solved: (S.rumors || []).filter(r => r.done).length, mine: S.goals.list.filter(g => g.by === 'me').length, set: typeof __mygN === 'number' ? __mygN : 0, led: (S.ledger || []).filter(l => /Saisonziel/.test(l.what)).length })`);
+  check(r.rum > 0 && r.rumNews > 0, 'Gerüchte: keine erzeugt ' + JSON.stringify(r));
+  check(r.mine > 0 || r.set > 0, 'Eigene Saisonziele: nicht gesetzt ' + JSON.stringify(r));
+  console.log(`Eigene Ziele & Gerüchte: ${r.set} eigene Ziele gesetzt, ${r.rum} Gerüchte diese Saison (${r.solved} aufgelöst), ${r.led} Zielprämien gebucht`);
+} catch (e) { errors.push('Ziele/Gerüchte-Auswertung: ' + e.stack.slice(0, 300)); }
 
 // ---------- Team & Ausrüstung: wechselnder Markt, alte Spielstände, Designer ----------
 try {

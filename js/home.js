@@ -87,12 +87,14 @@ function renderPlay() {
   else h += `<button class="career-cont career-new" onclick="renderCareerMenu()">
       <div class="cc-rank">${ic('trophy', 34)}</div>
       <div class="cc-text"><span class="kicker">Karriere-Modus</span><b>Werde Weltmeister</b><small>Q-School, Tour Card, Majors, WM – deine Laufbahn mit Rangliste, Sponsoren, Rivalen und Presse.</small></div>${ic('play', 22)}</button>`;
+  if (typeof duelInviteBarHTML === 'function') h += duelInviteBarHTML();
   if (typeof installHintHTML === 'function') h += installHintHTML();
   if (typeof backupReminderHTML === 'function') h += backupReminderHTML();
   const avg = profileAvg(APP.main);
   h += `<button class="feature" onclick="quickBot()">
       <div class="f-text"><span class="kicker">Schnellstart</span><b>501 gegen Bot</b><small>Bot-Stärke nach deinem Average${avg ? ' (Ø ' + f1(avg) + ')' : ''}</small></div>
       <div class="f-icon">${ic('bot', 34)}</div></button>
+    ${typeof onlineTileHTML === 'function' ? onlineTileHTML() : ''}
     <div class="modes">
       <button onclick="openSetup(false,'x01')"><b>X01</b><small>301 · 501 · 701<br>2–4 Spieler</small>${ic('users', 22)}</button>
       <button onclick="openSetup(false,'cricket')"><b>Cricket</b><small>15–20 & Bull<br>3 Varianten</small>${ic('grid', 22)}</button>
