@@ -383,6 +383,27 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     check(rb && rb.w && rb.quit === 'gegner', 'Aufgabe nicht in der Bilanz von B ' + JSON.stringify(rb));
   });
 
+  /* ---- Google-Konto: Passwort für die iPhone-App festlegen ---- */
+  await step('Konto: Google-Login nur auf der Website, Passwort für die App festlegen', async () => {
+    check(B.run(`acctFormHTML(false).includes('acctGoogle()')`), 'Website zeigt keinen Google-Knopf');
+    B.run(`window.Capacitor = { isNativePlatform: () => true }`);
+    check(!B.run(`acctFormHTML(false).includes('acctGoogle()')`), 'iPhone-App zeigt den Google-Knopf');
+    check(B.run(`acctFormHTML(false).includes('Passwort festlegen')`), 'iPhone-App erklärt nicht, wie Google-Nutzer sich anmelden');
+    B.run(`delete window.Capacitor`);
+    B.run(`window.__linked = null; FB.user.providerData = [{ providerId: 'google.com' }]; SYNCM.provider = 'google.com';
+      FB.mods.U.EmailAuthProvider = { credential: (e, p) => ({ e, p }) };
+      FB.mods.U.linkWithCredential = async (u, c) => { window.__linked = c; u.providerData.push({ providerId: 'password' }); }`);
+    check(B.run(`acctBoxHTML().includes('acctPwAsk()')`), 'Google-Konto bietet kein Passwort an');
+    B.run(`acctPwAsk(); document.getElementById('ac_pw').value = 'geheim1'; document.getElementById('ac_pw2').value = 'geheim2'`);
+    await B.run('acctPwSet()');
+    check(!B.run('window.__linked'), 'Ungleiche Passwörter wurden trotzdem gespeichert');
+    B.run(`document.getElementById('ac_pw2').value = 'geheim1'`);
+    await B.run('acctPwSet()');
+    const c = B.run('window.__linked');
+    check(c && c.p === 'geheim1' && c.e === B.run('FB.user.email'), 'Passwort nicht mit der Konto-E-Mail verknüpft ' + JSON.stringify(c));
+    check(!B.run(`acctBoxHTML().includes('acctPwAsk()')`), 'Knopf bleibt nach dem Festlegen sichtbar');
+  });
+
   /* ---- Konto löschen räumt Online-Daten auf ---- */
   await step('Konto löschen: Karte, Code, Anfragen und eigene Duelle weg', async () => {
     await A.run('socDeleteAll()');

@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 81;
+const APP_BUILD = 82;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'iPhone-App: Anmeldung nur noch mit E-Mail und Passwort (die Google-Anmeldung funktioniert in Apps nicht zuverlässig). Mit Google registriert? Auf der Website unter Profil → Daten „Passwort festlegen“, dann klappt die Anmeldung in der App mit derselben E-Mail – die Spielstände bleiben dieselben.',
     '„Zum nächsten Turnier“ auf der Karriere-Startseite steht wieder in einer Zeile statt auf drei.',
     'Form-Anzeige: Niederlagen (N) sind jetzt rot, Siege (S) bleiben grün.',
     'Das Match passt jetzt immer auf eine Seite – kein Scrollen mehr bis zu „No Score“. Auf kleineren iPhones und mit Notch/Home-Leiste wird die Anzeige automatisch etwas kompakter (gilt für X01, Cricket, 3–4 Spieler und die Großanzeige).',

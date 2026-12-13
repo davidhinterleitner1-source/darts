@@ -49,7 +49,7 @@ function acctUserChanged(u) {
   refreshSyncBox();
 }
 function acctForget() {
-  for (const k of ['uid', 'email', 'provider', 'remoteAt', 'remoteDevice', 'lastSyncAt', 'pushAt', 'conflict', 'syncHash']) delete SYNCM[k];
+  for (const k of ['uid', 'email', 'provider', 'pwSet', 'remoteAt', 'remoteDevice', 'lastSyncAt', 'pushAt', 'conflict', 'syncHash']) delete SYNCM[k];
   saveSyncMeta();
 }
 
@@ -195,14 +195,20 @@ async function acctResolve(how) {
 /* ---------------- Anmelden, Registrieren, Abmelden ---------------- */
 let ACCT_MODE = 'in', ACCT_GATE = false;
 const G_LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.7-4.9H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.4a7.2 7.2 0 0 1 0-4.7V6.6H1.3a12 12 0 0 0 0 10.9l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>';
+// Google-Anmeldung nur auf der Website: In der iPhone-App sperrt Google Anmeldungen im eingebetteten
+// Browser, und Apple verlangt dort zusätzlich „Mit Apple anmelden“. Wer mit Google registriert ist,
+// legt auf der Website ein Passwort fest (acctPwAsk) und meldet sich in der App mit E-Mail an.
+const acctGoogleOK = () => !(typeof isNative === 'function' && isNative());
+function acctHasPw() { return FB.user ? FB.user.providerData.some(p => p.providerId === 'password') : SYNCM.provider !== 'google.com' || !!SYNCM.pwSet; }
 function acctFormHTML(reg) {
   return `<div class="seg acct-seg"><button class="${reg ? '' : 'on'}" onclick="acctLogin('in')">Anmelden</button><button class="${reg ? 'on' : ''}" onclick="acctLogin('up')">Neues Konto</button></div>
-    <button class="btn block acct-g" onclick="acctGoogle()">${G_LOGO} Mit Google ${reg ? 'registrieren' : 'anmelden'}</button>
-    <div class="acct-or"><span>oder mit E-Mail</span></div>
+    ${acctGoogleOK() ? `<button class="btn block acct-g" onclick="acctGoogle()">${G_LOGO} Mit Google ${reg ? 'registrieren' : 'anmelden'}</button>
+    <div class="acct-or"><span>oder mit E-Mail</span></div>` : ''}
     <label>E-Mail</label><input id="ac_mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(SYNCM.email || '')}">
     <label>Passwort${reg ? ' (mind. 6 Zeichen)' : ''}</label><input id="ac_pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}">
     ${reg ? '<label>Passwort wiederholen</label><input id="ac_pw2" type="password" autocomplete="new-password">' : ''}
     <div id="ac_msg" class="hint redt"></div>
+    ${!acctGoogleOK() && !reg ? '<p class="hint">Mit Google registriert? Lege auf der Website unter <b>Profil → Daten → Passwort festlegen</b> ein Passwort fest – dann meldest du dich hier mit deiner E-Mail an.</p>' : ''}
     <button class="btn primary block" id="ac_go" onclick="acctEmail()">${reg ? 'Konto erstellen' : 'Anmelden'}</button>
     ${reg ? '' : '<button class="btn ghost block" onclick="acctForgot()">Passwort vergessen?</button>'}`;
 }
@@ -304,9 +310,32 @@ async function acctDelete() {
   } catch (e) { acctMsg(e instanceof SyncErr ? e.message : fbErr(e)); if (btn) { btn.disabled = false; btn.textContent = 'Endgültig löschen'; } }
 }
 
+/* ---------------- Passwort zum Google-Konto hinzufügen ---------------- */
+function acctPwAsk() {
+  modal(`<div class="acct-m"><span class="acct-ic">${ic('lock', 24)}</span><h2>Passwort festlegen</h2>
+    <p class="hint nomt">Damit kannst du dich in der iPhone-App mit <b>${esc(SYNCM.email || 'deiner E-Mail')}</b> und diesem Passwort anmelden. Die Google-Anmeldung auf der Website bleibt.</p>
+    <label>Passwort (mind. 6 Zeichen)</label><input id="ac_pw" type="password" autocomplete="new-password">
+    <label>Passwort wiederholen</label><input id="ac_pw2" type="password" autocomplete="new-password">
+    <div id="ac_msg" class="hint redt"></div>
+    <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="ac_pwgo" onclick="acctPwSet()">Speichern</button></div></div>`);
+}
+async function acctPwSet() {
+  const pw = ($('#ac_pw') || {}).value || '', pw2 = ($('#ac_pw2') || {}).value || '';
+  if (pw.length < 6) return acctMsg('Das Passwort braucht mindestens 6 Zeichen.');
+  if (pw !== pw2) return acctMsg('Die Passwörter sind nicht gleich.');
+  const btn = $('#ac_pwgo'); if (btn) { btn.disabled = true; btn.textContent = 'Speichere …'; }
+  try {
+    await acctNeedUser();
+    const { U } = FB.mods;
+    await U.linkWithCredential(FB.user, U.EmailAuthProvider.credential(FB.user.email, pw));
+    SYNCM.pwSet = 1; saveSyncMeta();
+    closeModal(); toast('Passwort gespeichert – in der App jetzt mit E-Mail anmelden'); if (typeof refreshSyncBox === 'function') refreshSyncBox();
+  } catch (e) { acctMsg(e && e.code === 'auth/provider-already-linked' ? 'Für dieses Konto gibt es schon ein Passwort.' : fbErr(e)); if (btn) { btn.disabled = false; btn.textContent = 'Speichern'; } }
+}
+
 /* ---------------- Anzeige in Profil → Daten ---------------- */
 function acctBoxHTML() {
-  if (!acctOn()) return `<div class="sg-pad"><div class="sg-tip flat">${sgIc('cloud', 'c-blue')}<p>Melde dich an, und deine Spielstände sind auf iPhone, PC und Website automatisch gleich – mit E-Mail oder Google, ohne Token oder Extra-Passwort.</p></div>
+  if (!acctOn()) return `<div class="sg-pad"><div class="sg-tip flat">${sgIc('cloud', 'c-blue')}<p>Melde dich an, und deine Spielstände sind auf iPhone, PC und Website automatisch gleich – ${acctGoogleOK() ? 'mit E-Mail oder Google' : 'mit E-Mail und Passwort'}.</p></div>
     <button class="btn primary block" onclick="acctLogin('in')">Anmelden</button><button class="btn block" onclick="acctLogin('up')">Konto erstellen</button>
     </div>`;
   return `${sgStat('Konto', esc(SYNCM.email || 'angemeldet') + (SYNCM.provider === 'google.com' ? ' · Google' : ''))}
@@ -314,6 +343,6 @@ function acctBoxHTML() {
     ${sgStat('Zuletzt gespeichert', agoText(SYNCM.lastSyncAt))}
     ${sgStat('Dieses Gerät', esc(SYNCM.device || deviceGuess()))}
     <p class="sg-foot">Deine Daten werden automatisch gespeichert – beim Öffnen, nach jeder Änderung und beim Schließen der App. Ältere Stände findest du oben unter „Automatische Sicherungen“.</p>
-    <div class="sg-pad"><button class="btn block" onclick="acctLogout()">Abmelden</button>
+    <div class="sg-pad">${acctHasPw() ? '' : '<button class="btn block" onclick="acctPwAsk()">Passwort festlegen (für die iPhone-App)</button>'}<button class="btn block" onclick="acctLogout()">Abmelden</button>
     <button class="btn ghost block sm redt" onclick="acctDeleteAsk()">Konto löschen</button></div>`;
 }
