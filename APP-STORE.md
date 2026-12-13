@@ -91,7 +91,7 @@ Im Browser funktioniert alles. In der App-Hülle (WKWebView) sind diese Punkte n
 - [x] **Sicherungsdatei laden**, danach Neustart: Ist alles wieder da?
 - [x] **Ton:** Caller-Ansagen, Walk-on-Songs und eigene Ansagen (Stummschalter am iPhone beachten).
 - [x] **Profilfoto** aus der Galerie und mit der Kamera (13.12.2026 am iPhone geprüft).
-- [ ] **Walk-on-Song** endet mit dem Einlauf (ab Build 89 – nochmal prüfen).
+- [x] **Walk-on-Song** endet mit dem Einlauf (Build 89, am iPhone bestätigt).
 - [x] **Bildschirm bleibt an** während eines Matches.
 - [x] **Hell und dunkel:** Uhrzeit und Akku oben gut lesbar.
 - [x] **Daten bleiben erhalten**, wenn die App geschlossen und neu gestartet wird.
