@@ -911,17 +911,19 @@ function hubRankings() {
   const cuts = { oom: { 16: 'Top 16', 32: 'Top 32', 64: 'Tour-Card-Grenze' }, pc: { 64: esc(evName('finals', 'Series Finals')) }, et: { 32: esc(evName('ec', 'Euro Championship')) }, ws: { 24: esc(evName('wsf', 'Global Series Finals')) },
     ct: { 2: 'Tour Card', 24: 'WM-Startplatz' }, dt: { 2: 'Tour Card', 4: 'WM-Startplatz' } }[sub] || {};
   const myIdx = list.findIndex(p => p.user);
-  const lim = RANK_SHOW[sub] || 100;
+  const lim = RANK_SHOW[sub] || 50;
+  let part = false;   // ausgeblendete Plätze erst bei Suche ins Dokument (spart auf dem iPhone viel Zeit)
   const top = numFn(list[0] || {}) || 1;
   const podium = list.length >= 3 && numFn(list[2]) > 0;
   let rows = '';
   list.forEach((p, i) => {
     if (podium && i < 3) return;
     const hidden = i >= lim && !p.user;
+    if (hidden && !RANK_ALL[sub]) { part = true; return; }
     rows += rankRow(p, i + 1, valFn, sub === 'oom', numFn(p) / top, hidden);
-    if (cuts[i + 1] && i + 1 < list.length) rows += `<div class="rk-cut ${i >= lim ? 'xh' : ''}"><span>${cuts[i + 1]}</span></div>`;
+    if (cuts[i + 1] && i + 1 < list.length && (i < lim || RANK_ALL[sub])) rows += `<div class="rk-cut ${i >= lim ? 'xh' : ''}"><span>${cuts[i + 1]}</span></div>`;
   });
-  if (list.length > lim) rows += `<div class="li rank-more"><button class="btn sm" onclick="RANK_SHOW['${sub}']=${lim + 100};renderHub()">Weitere 100</button><button class="btn sm" onclick="RANK_SHOW['${sub}']=${list.length};renderHub()">Alle ${list.length}</button></div>`;
+  if (list.length > lim) rows += `<div class="li rank-more"><button class="btn sm" onclick="RANK_SHOW['${sub}']=${lim + 50};renderHub()">Weitere 50</button><button class="btn sm" onclick="RANK_SHOW['${sub}']=${list.length};renderHub()">Alle ${list.length}</button></div>`;
   if (myIdx < 0 && sub !== 'oom') rows = `<div class="li mut small">Du bist in dieser Wertung nicht geführt.</div>` + rows;
   if (!list.length) rows = `<div class="li mut small">Noch keine Ergebnisse – die Wertung startet mit dem ersten Turnier der Serie.</div>`;
   const pod = podium ? `<div class="podium">${[1, 0, 2].map(k => { const p = list[k]; return `<button class="pod p${k + 1} ${p.user ? 'me' : ''}" onclick="showProfile(${p.id})">
@@ -937,11 +939,17 @@ function hubRankings() {
   }
   return `${seg}${me}${pod}
     <div class="rk-tools" ${list.length ? '' : 'style="display:none"'}><input class="rk-search" type="search" placeholder="Spieler suchen …" oninput="rankSearch(this.value)"></div>
-    <div class="list table rklist">${rows}</div><details class="rk-info"><summary>So funktioniert die Wertung</summary><p>${note}</p></details>`;
+    <div class="list table rklist" ${part ? 'data-part="1"' : ''}>${rows}</div><details class="rk-info"><summary>So funktioniert die Wertung</summary><p>${note}</p></details>`;
 }
 const RANK_SHOW = {}; // wie viele Plätze je Rangliste sichtbar sind
+const RANK_ALL = {};  // alle Plätze im Dokument (sobald gesucht wird)
 function rankSearch(q) {
-  const L = document.querySelector('.rklist'); if (!L) return;
+  let L = document.querySelector('.rklist'); if (!L) return;
+  if (q.trim() && L.dataset.part) {
+    RANK_ALL[SUBTAB.rank] = 1; renderHub();
+    const inp = document.querySelector('.rk-search'); if (inp) { inp.value = q; inp.focus(); }
+    L = document.querySelector('.rklist'); if (!L) return;
+  }
   q = q.trim().toLowerCase();
   L.classList.toggle('searching', !!q);
   const pod = document.querySelector('.podium'); if (pod) pod.style.display = q ? 'none' : '';

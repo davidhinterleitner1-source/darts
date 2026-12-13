@@ -34,8 +34,14 @@ function markChanged() {
   if (autoSync()) {
     clearTimeout(SYNC.timer);
     const wait = SYNCM.uid ? 15000 : Math.max(45000, 5 * 60000 - (Date.now() - (SYNCM.pushAt || 0)));
-    SYNC.timer = setTimeout(() => syncNow(false), wait);
+    SYNC.timer = setTimeout(syncWhenIdle, wait);
   }
+}
+// während eines Spiels nicht hochladen (jede Aufnahme speichert) – erst wenn das Spiel vorbei ist
+function syncWhenIdle() {
+  clearTimeout(SYNC.timer);
+  if (gameOnScreen() && document.visibilityState === 'visible') { SYNC.timer = setTimeout(syncWhenIdle, 20000); return; }
+  syncNow(false);
 }
 (function wrapSaves() {
   for (const fn of ['saveApp', 'save', 'savePhotos', 'writeMeta']) {
@@ -67,20 +73,37 @@ function sumText(s) {
 }
 function applyBackup(d) {
   if (!d || d._type !== 'darts-app') throw new Error('Keine Darts-Sicherung');
+  // alles oder nichts: alte Einträge merken, bei vollem Speicher zurückschreiben
+  const keys = [APP_KEY, PHOTO_KEY, META_KEY];
+  for (let i = 1; i <= SLOT_COUNT; i++) keys.push(SLOT_KEY(i));
+  const old = {};
+  for (const k of keys) old[k] = localStorage.getItem(k);
+  const put = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };
   SYNC.applying = true;
   try {
-    // laufende Spiele im Speicher verwerfen – der neue Stand gilt
+    // Karrieren zuerst (größter Brocken), damit der Platz der alten Stände frei wird
+    for (let i = 1; i <= SLOT_COUNT; i++) localStorage.removeItem(SLOT_KEY(i));
+    const slots = d.slots || (d.career ? { 1: d.career } : {});
+    let ok = true;
+    for (const [i, sv] of Object.entries(slots)) {
+      if (put(SLOT_KEY(i), sv)) continue;
+      if (typeof compactState === 'function') compactState(sv, true);   // wie beim normalen Speichern verkleinern
+      if (!put(SLOT_KEY(i), sv)) { ok = false; break; }
+    }
+    const app = Object.assign(defaultApp(), d.app);
+    app.settings = Object.assign(defaultApp().settings, app.settings);
+    ok = ok && put(META_KEY, d.meta || {}) && put(APP_KEY, app) && put(PHOTO_KEY, d.photos || {});
+    if (!ok) {
+      for (const k of keys) { localStorage.removeItem(k); }
+      for (const k of keys) if (old[k] != null) put(k, old[k]);
+      throw new SyncErr('full', 'Speicher voll – der neue Stand passt nicht auf dieses Gerät. Dein bisheriger Stand ist unverändert.');
+    }
+    // erst jetzt den Speicher im Arbeitsspeicher umstellen; laufende Spiele verwerfen – der neue Stand gilt
     AM = null; CG = null; PG = null; TR = null;
     if (typeof setAwake === 'function') setAwake(false);
-    APP = Object.assign(defaultApp(), d.app);
-    APP.settings = Object.assign(defaultApp().settings, APP.settings);
-    saveApp();
-    PHOTOS = d.photos || {}; savePhotos();
+    APP = app;
+    PHOTOS = d.photos || {};
     unloadCareer();
-    for (let i = 1; i <= SLOT_COUNT; i++) localStorage.removeItem(SLOT_KEY(i));
-    if (d.slots) for (const [i, sv] of Object.entries(d.slots)) localStorage.setItem(SLOT_KEY(i), JSON.stringify(sv));
-    else if (d.career) localStorage.setItem(SLOT_KEY(1), JSON.stringify(d.career));
-    writeMeta(d.meta || {});
     for (let i = 1; i <= SLOT_COUNT; i++) if (hasSlot(i) && loadSlot(i)) { save(); unloadCareer(); }
     if (typeof applyLook === 'function') applyLook();
   } finally { SYNC.applying = false; }
@@ -187,7 +210,7 @@ async function restoreSnap(id) {
     await snapshotNow('Vor Wiederherstellung');
     applyBackup(d);
     closeModal(); toast('Sicherung wiederhergestellt'); go('play');
-  } catch (e) { toast('Sicherung konnte nicht gelesen werden'); }
+  } catch (e) { toast(e instanceof SyncErr ? esc(e.message) : 'Sicherung konnte nicht gelesen werden'); }
 }
 async function showSnapshots() {
   let all = [];
@@ -246,7 +269,7 @@ function importBackupFile(file) {
     }
     if (!confirm(`Alle aktuellen Daten durch diese Sicherung ersetzen?\n\n${sumText(backupSummary(d))}${d.at ? '\nStand: ' + fmtDT(d.at) : ''}\n\nDer jetzige Stand wird vorher automatisch gesichert.`)) return;
     await snapshotNow('Vor Import');
-    try { applyBackup(d); toast('Sicherung geladen'); go('play'); } catch (e) { toast('Sicherung konnte nicht geladen werden'); }
+    try { applyBackup(d); toast('Sicherung geladen'); go('play'); } catch (e) { toast(e instanceof SyncErr ? esc(e.message) : 'Sicherung konnte nicht geladen werden'); }
   });
 }
 // Erinnerung, wenn lange nichts außerhalb des Geräts gesichert wurde
@@ -534,7 +557,7 @@ function backupInit() {
     if (document.visibilityState === 'hidden') {
       backupMaybe();
       if (autoSync() && (SYNCM.changedAt || 0) > (SYNCM.lastSyncAt || 0)) syncNow(false);
-    } else if (autoSync() && Date.now() - SYNC.lastCheck > 2 * 60000) syncNow(false);
+    } else if (autoSync() && Date.now() - SYNC.lastCheck > 2 * 60000) syncWhenIdle();
   });
   // mit Konto: jede Minute kurz nachsehen, ob ein anderes Gerät etwas Neues hat (1 kleiner Lesezugriff)
   setInterval(() => { if (SYNCM.uid && document.visibilityState === 'visible' && !SYNC.busy && !gameOnScreen()) syncNow(false); }, 60000);
