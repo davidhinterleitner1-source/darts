@@ -14,6 +14,7 @@ function applyLook() {
   const root = document.documentElement;
   root.dataset.theme = light ? 'light' : 'dark';
   root.style.setProperty('--zoom', (FONT_SIZES[st.fontSize] || FONT_SIZES.normal)[1]);
+  root.dataset.fs = FONT_SIZES[st.fontSize] ? st.fontSize : 'normal';   // für Layout-Anpassungen bei großer Schrift
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = light ? '#f4f2ee' : '#07080c';
   if (typeof nativeStatusBar === 'function') nativeStatusBar(light);
@@ -146,7 +147,7 @@ function callerSetup() {
   const ix = typeof studioIndex === 'function' ? studioIndex('en') : false;
   if (ix === null) setTimeout(() => { const h = $('#modal h2'); if (h && h.textContent === 'Caller' && !$('#modal').classList.contains('hidden')) callerSetup(); }, 500);
   modal(`<h2>Caller</h2>
-    <div class="caller-card">${ic('mic', 22)}<div><b>Harry</b><small>Aufgenommene Ansagen · KI-Stimme · Englisch wie im TV</small></div></div>
+    <div class="caller-card">${ic('mic', 22)}<div><b>Harry</b><small>Aufgenommene Ansagen · KI-Stimme von elevenlabs.io · Englisch wie im TV</small></div></div>
     <p class="hint">${ix && ix.keys ? `${ix.keys.length} Ansagen: alle Scores, Restpunkte, Game on, Game shot und mehr.` : ix === null ? 'Ansagen werden geladen …' : 'Die Ansagen konnten nicht geladen werden – prüfe die Internetverbindung.'}</p>
     <div class="sg-list">${sgSwitch('mic', 'c-red', 'Caller-Ansagen', 'Scores werden angesagt', APP.settings.caller, 'APP.settings.caller=this.checked;saveApp()')}</div>
     <button class="btn block" style="margin-top:12px" onclick="testCaller()">${ic('play', 16)} Probe hören</button>

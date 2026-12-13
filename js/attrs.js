@@ -150,6 +150,7 @@ const FLAME = '<svg class="flame" viewBox="0 0 24 24" width="13" height="13" ari
 function ovrPill(p) {
   if (!p || typeof playerAttrs !== 'function') return '';
   const a = playerAttrs(p);
+  if (!a || !Number.isFinite(a.ovr)) return '';
   return `<i class="ovr ${attrCls(a.ovr)}" title="Gesamtwert">${a.ovr}</i>${hotForm(p) ? FLAME : ''}`;
 }
 

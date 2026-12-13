@@ -12,7 +12,7 @@ let cupView = null;  // 'table' | 'games' für die Liga
 function cupOpen() { if (APP.cup) return renderCup(); cupNewSetup(); }
 function cupPlayRowHTML() {
   const C = APP.cup;
-  if (!C) return `<button class="rowbtn" onclick="cupOpen()">${ic('trophy', 18)}<span>Turnier mit Freunden</span><small>K.-o. oder Liga · 4–16 Spieler</small></button>`;
+  if (!C) return `<button class="rowbtn" onclick="cupOpen()">${ic('trophy', 18)}<span>Turnier mit Freunden</span><small>K.-o. oder Liga, 4–16</small></button>`;
   const nx = cupOpenMatches(C)[0];
   const txt = C.done ? `Sieger: ${cupName(C, C.champ)}` : nx ? `Als Nächstes: ${cupName(C, nx.a)} – ${cupName(C, nx.b)}` : '';
   return `<button class="rowbtn on" onclick="cupOpen()">${ic('trophy', 18)}<span>${esc(C.name)}</span><small>${esc(txt)}</small></button>`;

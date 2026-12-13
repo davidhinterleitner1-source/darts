@@ -29,11 +29,11 @@ function show(html) {
 }
 // lange Titel oben (z. B. lange Turniernamen) und Knöpfe wie „Zum nächsten Turnier“ lieber etwas kleiner schreiben als abschneiden
 function fitTitles(root) {
-  root.querySelectorAll('.mhead .t b, .pagehead .t b, .hero-go .btn').forEach(b => {
+  root.querySelectorAll('.mhead .t b, .pagehead .t b, .hero-go .btn, .fh-foot .btn, .feedcard .row .btn').forEach(b => {
     if (b.scrollWidth <= b.clientWidth) return;
-    let s = parseFloat(getComputedStyle(b).fontSize);
+    let s = parseFloat(getComputedStyle(b).fontSize); const s0 = s;
     while (b.scrollWidth > b.clientWidth && s > 14) { s -= 1; b.style.fontSize = s + 'px'; }
-    if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth) { b.style.fontSize = '18px'; b.style.whiteSpace = 'normal'; b.style.lineHeight = '1.05'; }
+    if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth) { b.style.fontSize = Math.min(18, s0) + 'px'; b.style.whiteSpace = 'normal'; b.style.lineHeight = '1.05'; }
   });
 }
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); if (typeof a11yLabels === 'function') a11yLabels(m); }
@@ -509,7 +509,7 @@ function renderHub() {
     <div class="chead-row">
       <button class="iconbtn" onclick="careerMenu()" title="Menü">${ic('menu')}</button>
       <div class="chead-who" onclick="editPlayer(0)">${avatar(u, 36)}
-        <div><b>${esc(u.name)}</b><span>${oom(u) > 0 ? '#' + rk + ' der Welt' : 'Noch ohne Weltrang'}${mv ? ` <i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</i>` : ''} · ${ev ? 'KW ' + ev.kw : 'Saisonende'} ${seasonYear()}</span></div></div>
+        <div><b>${esc(u.name)}</b><span>${oom(u) > 0 ? '#' + rk + ' der Welt' : 'Ohne Weltrang'}${mv ? ` <i class="${mv > 0 ? 'upc' : 'dnc'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</i>` : ''} · ${ev ? 'KW ' + ev.kw : 'Saisonende ' + seasonYear()}</span></div></div>
       <div class="chead-btns">${typeof feedBtn === 'function' ? feedBtn() : ''}${inboxBtn()}</div>
     </div></header>`;
   let body = '';
@@ -854,7 +854,7 @@ function calRowHTML(ev, i) {
   else { const w = ev.kw - curKw; right = `<span class="ce-in">${w <= 0 ? 'diese Wo.' : w === 1 ? 'nächste Wo.' : 'in ' + w + ' Wo.'}</span>`; }
   return `<div class="cal-ev t-${tierCls(ev.type)} ${ev.done ? 'done' : ''} ${cur ? 'now' : ''} ${calBig(ev) ? 'big' : ''}">
     <div class="ce-date"><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span></div>${emblem(ev.type, 34, ev)}
-    <div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''} · ${esc(tierName(ev.type))}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}</small></div>${right}</div>`;
+    <div class="nmc"><b>${esc(ev.name)}</b><small>KW ${ev.kw}${ev.city ? ' · ' + esc(ev.city) : ''}${ev.name.toLowerCase().includes(tierName(ev.type).toLowerCase()) ? '' : ' · ' + esc(tierName(ev.type))}${(ev.days || 1) > 1 ? ' · ' + ev.days + ' Tage' : ''}</small></div>${right}</div>`;
 }
 function hubCalendar() {
   const L = S.calendar, cur = Math.min(S.evIdx, L.length);
@@ -961,7 +961,7 @@ function rankRow(p, r, valFn, showMove, share = 0, hidden = false) {
   const sa = seasonAvg(p);
   return `<div class="li click rkrow ${p.user ? 'me' : ''} ${hidden ? 'xh' : ''}" data-n="${esc(p.name.toLowerCase())}" onclick="showProfile(${p.id})">
     <div class="rk">${r}</div>${avatar(p, 34)}
-    <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> <span class="nmt">${esc(p.name)}</span>${typeof ovrPill === 'function' ? ovrPill(p) : ''}</b><small>${mv ? `<em class="mv ${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</em>` : ''}${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${sa ? 'Ø ' + f1(p.user ? sa : sa * diffFactor()) : 'noch ohne Match'}</small></div>
+    <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> <span class="nmt">${esc(p.name)}</span></b><small>${typeof ovrPill === 'function' ? ovrPill(p) : ''}${mv ? `<em class="mv ${mv > 0 ? 'up' : 'dn'}">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</em>` : ''}${p.card ? '' : 'ohne Tour Card · '}${p.titles ? p.titles + ' Titel · ' : ''}${sa ? 'Ø ' + f1(p.user ? sa : sa * diffFactor()) : 'noch ohne Match'}</small></div>
     <div class="val">${valFn(p)}<i class="vbar"><i style="width:${Math.max(2, Math.round(share * 100))}%"></i></i></div></div>`;
 }
 // Bestenliste: je Kategorie ein Spitzenreiter groß, dahinter die Verfolger
@@ -1043,7 +1043,7 @@ function plTableHTML(compact) {
   const lead = rows[0] && rows[1] ? rows[0].pts - rows[1].pts : 0;
   const body = rows.map((r, i) => { const p = P(r.id);
     return `<div class="li click rkrow plrow ${p.user ? 'me' : ''} ${i < 4 ? 'po' : ''}" onclick="showProfile(${r.id})"><div class="rk">${i + 1}</div>${avatar(p, compact ? 28 : 34)}
-      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> <span class="nmt">${esc(p.name)}</span>${typeof ovrPill === 'function' ? ovrPill(p) : ''}</b><small>${r.wins} ${r.wins === 1 ? 'Sieg' : 'Siege'} · Legs ${r.legs > 0 ? '+' : ''}${r.legs}</small></div>
+      <div class="nmc"><b><span class="fl">${flagOf(p.country)}</span> <span class="nmt">${esc(p.name)}</span></b><small>${typeof ovrPill === 'function' ? ovrPill(p) : ''}${r.wins} ${r.wins === 1 ? 'Sieg' : 'Siege'} · Legs ${r.legs > 0 ? '+' : ''}${r.legs}</small></div>
       <div class="val">${r.pts}<i class="vbar"><i style="width:${Math.max(3, Math.round(r.pts / mx * 100))}%"></i></i></div></div>`
       + (i === 3 && rows.length > 4 ? '<div class="rk-cut"><span>Play-offs</span></div>' : ''); }).join('');
   if (compact) return `<div class="list table rklist pltab compact">${body}</div>`;

@@ -4058,3 +4058,31 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 .match.fit7.bigview .sb .pl, .match.fit7.bigview .sb .pl.on { padding-top: 6px; padding-bottom: 6px; }
 .hero .row.hero-go .btn { flex: .7; min-width: 0; padding-inline: 10px; white-space: nowrap; }
 .hero .row.hero-go .btn.primary { flex: 1.3; }   /* „Zum nächsten Turnier“ in einer Zeile */
+/* Ranglisten: Gesamtwert und Form-Flamme in der zweiten Zeile, damit der Name die ganze Breite hat */
+.nmc small > .ovr:first-child { margin: 0 6px 0 0; height: 15px; font-size: 10px; vertical-align: 0; }
+.nmc small > .flame { margin: 0 5px 0 -2px; vertical-align: -2px; }
+.more-tiles small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }   /* Unterzeile darf auf zwei Zeilen */
+.tg-list .nmc small { white-space: normal; line-height: 1.35; }   /* Dart-Daten der Top 10 vollständig */
+.rkrow .nmc small, .cal-ev .nmc small { white-space: normal; line-height: 1.35; }   /* Unterzeile lieber zweizeilig als mit … gekürzt */
+.ku-stamp { right: 14px; }   /* gedrehter Stempel ragte 2 px über den Bildschirmrand */
+
+/* ---------- Große Schrift („Groß“/„Sehr groß“): lieber umbrechen als Namen abschneiden ---------- */
+html[data-fs="large"] .rkrow .nmc b, html[data-fs="xl"] .rkrow .nmc b,
+html[data-fs="large"] .talrow .nmc b, html[data-fs="xl"] .talrow .nmc b { white-space: normal; align-items: flex-start; }
+html[data-fs="large"] .nmt, html[data-fs="xl"] .nmt { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.2; }
+html[data-fs="large"] .li .nmc > b, html[data-fs="xl"] .li .nmc > b { white-space: normal; overflow-wrap: anywhere; }
+html[data-fs="xl"] .rkrow > .av, html[data-fs="xl"] .talrow > .av { display: none; }
+html[data-fs="large"] .rk-sub, html[data-fs="xl"] .rk-sub { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-fs="xl"] .rk-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-fs="xl"] .more-tiles { grid-template-columns: repeat(2, 1fr); }
+html[data-fs="large"] .more-tiles { grid-template-columns: repeat(2, 1fr); }
+html[data-fs="large"] .nmc > b, html[data-fs="xl"] .nmc > b, html[data-fs="large"] .nmc > small, html[data-fs="xl"] .nmc > small,
+html[data-fs="large"] .rowbtn small, html[data-fs="xl"] .rowbtn small,
+html[data-fs="large"] .cc-text small, html[data-fs="xl"] .cc-text small,
+html[data-fs="large"] .bh-txt small, html[data-fs="xl"] .bh-txt small,
+html[data-fs="large"] .set-tiles small, html[data-fs="xl"] .set-tiles small,
+html[data-fs="large"] .trc span, html[data-fs="xl"] .trc span { white-space: normal; overflow-wrap: anywhere; }
+html[data-fs="large"] .rowbtn small, html[data-fs="xl"] .rowbtn small { text-align: right; line-height: 1.3; }
+html[data-fs="large"] .fh-foot .btn, html[data-fs="xl"] .fh-foot .btn, html[data-fs="large"] .feedcard .row .btn, html[data-fs="xl"] .feedcard .row .btn { white-space: nowrap; min-width: 0; padding-inline: 10px; }
+html[data-fs="large"] .cn-hl b, html[data-fs="xl"] .cn-hl b, html[data-fs="large"] .gear-card b, html[data-fs="xl"] .gear-card b,
+html[data-fs="xl"] .pb-k { white-space: normal; overflow-wrap: anywhere; }
