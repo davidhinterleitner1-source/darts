@@ -10,6 +10,7 @@ let lastTourResult = null;
 
 let SCREEN_KEY = '';
 function show(html) {
+  const mh = document.getElementById('mhint'); if (mh) mh.remove();   // Eingabe-Hinweis gehört nur zum Match
   const isMatch = html.indexOf('class="match') >= 0;
   const title = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || html.match(/class="t">(?:<span class="kicker">[\s\S]*?<\/span>)?<b>([\s\S]*?)<\/b>/) || [])[1] || html.slice(0, 40);
   const key = (typeof NAV !== 'undefined' ? NAV : '') + '|' + (NAV === 'career' && typeof TAB !== 'undefined' && html.indexOf('class="chead') >= 0 ? TAB : '') + '|' + title;
@@ -532,6 +533,7 @@ function renderHub() {
   // Kalender: beim Öffnen direkt zur aktuellen Woche
   if (TAB === 'cal' && window.scrollY === 0) { const k = document.querySelector('.kwhead.now'); if (k) window.scrollTo(0, Math.max(0, k.getBoundingClientRect().top + window.scrollY - 76)); }
   flushAchievements();
+  if (typeof onbCareerSeen === 'function') onbCareerSeen(TAB);
   if (typeof tourMaybe === 'function') tourMaybe();
   if (S.farewell && S.farewell.due && !S.ended && !S.activeTour && TAB === 'home' && !renderHub._fw && typeof farewellEnd === 'function') { renderHub._fw = 1; setTimeout(farewellEnd, 400); }
   if (S.ivPending && $('#modal').classList.contains('hidden')) setTimeout(showInterview, 300);
@@ -594,7 +596,7 @@ function hubHome() {
   const paperCard = typeof paperCardHTML === 'function' ? paperCardHTML() : '';
   // nur Warnungen (Formkrise, Trainingslager) – die Form selbst steht unter Profi
   const proWarn = typeof proStripHTML === 'function' && !S.ended ? proStripHTML().replace(/<button class="prostrip"[\s\S]*?<\/button>/, '') : '';
-  let h = playerBannerHTML() + mail + nextEventCard()
+  let h = playerBannerHTML() + mail + (typeof onbCareerHTML === 'function' ? onbCareerHTML() : '') + nextEventCard()
     + (typeof pathHomeHTML === 'function' ? pathHomeHTML() : '')
     + (typeof brandHomeHTML === 'function' ? brandHomeHTML() : '') + proWarn
     + seasonStripHTML()

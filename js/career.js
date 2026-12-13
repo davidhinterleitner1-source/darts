@@ -422,7 +422,7 @@ function newCareer(o, slot) {
   SLOT = slot;
   for (const k of Object.keys(PHOTOS)) if (k.startsWith('c' + slot + '_')) delete PHOTOS[k];
   S = {
-    v: 6, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null, mod: (o.roster && o.roster.mod) || null,
+    v: 6, onb: {}, season: 0, baseYear: new Date().getFullYear(), created: Date.now(), realNames: !!o.roster, eventNames: (o.roster && o.roster.events) || null, mod: (o.roster && o.roster.mod) || null,
     user: { name: o.name, nick: o.nick, country: o.country, home: o.home, walkon: o.walkon, walkonStart: o.walkonStart || 0, birth: o.birth, arm: o.arm, estAvg: o.estAvg, startCard: o.startCard },
     settings: { diff: o.diff },
     players: [], calendar: [], evIdx: 0, news: [], qsPts: {}, pl: null, rankPrev: null,

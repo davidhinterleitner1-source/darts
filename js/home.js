@@ -58,6 +58,7 @@ function finishOnboarding() {
   const name = $('#o_name').value.trim();
   if (!name) return toast('Bitte gib deinen Namen ein');
   const p = addProfile({ name, nick: $('#o_nick').value.trim(), country: $('#o_country').value });
+  APP.settings.onb = 1; saveApp();   // neuer Nutzer: „Erste Schritte“ zeigen
   if (obPhoto) { PHOTOS[p.photoKey] = obPhoto; savePhotos(); }
   go('play');
   if (typeof showTutorial === 'function') setTimeout(() => showTutorial(0), 350);
@@ -80,6 +81,7 @@ function renderPlay() {
     const G = APP.activeParty;
     h += `<div class="resume-bar" onclick="resumeParty()"><div><span class="kicker">Pausiert · ${PARTY[G.game].name}</span><b>${esc(G.players.map(p => firstName(p.name)).join(' – '))}${G.game === 'killer' ? '' : G.game === 'rauswurf' ? ' · Runde ' + G.round : ' · Runde ' + Math.min(G.round, G.total) + '/' + G.total}</b></div>${ic('play', 20)}</div>`;
   }
+  if (typeof onbAppHTML === 'function') h += onbAppHTML();
   const meta = readMeta(), li = meta.last && meta[meta.last] && hasSlot(meta.last) ? meta[meta.last] : null;
   if (li) h += `<button class="career-cont" onclick="openSlot(${meta.last})">
       <div class="cc-rank"><span>Welt</span><b class="${li.rank ? (String(li.rank).length > 2 ? 'l' + Math.min(4, String(li.rank).length) : '') : 'nr'}">${li.rank || 'NR'}</b></div>

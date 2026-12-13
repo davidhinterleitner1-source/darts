@@ -404,6 +404,24 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     check(!B.run(`acctBoxHTML().includes('acctPwAsk()')`), 'Knopf bleibt nach dem Festlegen sichtbar');
   });
 
+  /* ---- Erste Schritte für neue Spieler (läuft lokal, nutzt hier nur ein vollständiges Gerät) ---- */
+  await step('Erste Schritte: Karten erscheinen nur bei Neuanfang und haken sich selbst ab', async () => {
+    check(!B.run(`onbAppHTML()`), 'Bestehender Nutzer bekommt die Erste-Schritte-Karte');
+    B.run(`APP.settings.onb = 1; APP.settings.onbOff = 0; APP.history = []; APP.records[APP.main] = {}; B_STATS = APP.stats[APP.main]; APP.stats[APP.main] = {}`);
+    const h = B.run(`onbAppHTML()`);
+    check(h.includes('Erstes Match spielen') && h.includes('quickBot()'), 'Spielen-Karte fehlt oder führt nicht zum Match');
+    B.run(`APP.history.unshift({ kind: 'x01', players: [] })`);
+    check(/onb-s done[^"]*">[\s\S]*?Erstes Match/.test(B.run(`onbAppHTML()`)), 'Gespieltes Match wird nicht abgehakt');
+    B.run(`newCareer({ name: 'Neu Ling', country: 'GER', estAvg: 45 }, 3)`);
+    const c = B.run(`onbCareerHTML()`);
+    check(c.includes('Erstes Turnier spielen') && (c.includes('simUntilMine()') || c.includes('enterEvent()')), 'Karriere-Karte fehlt oder führt nicht zum Turnier');
+    B.run(`onbCareerSeen('pro'); onbCareerSeen('rank'); onbCareerSeen('mail')`);
+    check(B.run(`S.onb.pro && S.onb.rank && S.onb.mail`), 'Besuchte Reiter werden nicht abgehakt');
+    B.run(`U().sw = 1`);
+    check(!B.run(`onbCareerHTML()`) && B.run(`S.onb.off`), 'Karte verschwindet nicht, wenn alles erledigt ist');
+    B.run(`deleteSlot(3); APP.stats[APP.main] = B_STATS`);
+  });
+
   /* ---- Konto löschen räumt Online-Daten auf ---- */
   await step('Konto löschen: Karte, Code, Anfragen und eigene Duelle weg', async () => {
     await A.run('socDeleteAll()');

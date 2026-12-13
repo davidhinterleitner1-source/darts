@@ -289,6 +289,7 @@ function renderMatch() {
     ${input}
   </div>`);
   fitScreen('x01');
+  if (typeof matchHintMaybe === 'function') matchHintMaybe();
 }
 
 /* ---------------- Alles auf eine Seite ----------------
