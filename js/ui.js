@@ -11,6 +11,7 @@ let lastTourResult = null;
 let SCREEN_KEY = '';
 function show(html) {
   const mh = document.getElementById('mhint'); if (mh) mh.remove();   // Eingabe-Hinweis gehört nur zum Match
+  if (typeof walkonAudio !== 'undefined' && walkonAudio && html.indexOf('class="walkon') < 0) stopWalkon();   // Walk-on endet mit dem Einlauf
   const isMatch = html.indexOf('class="match') >= 0;
   const title = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || html.match(/class="t">(?:<span class="kicker">[\s\S]*?<\/span>)?<b>([\s\S]*?)<\/b>/) || [])[1] || html.slice(0, 40);
   const key = (typeof NAV !== 'undefined' ? NAV : '') + '|' + (NAV === 'career' && typeof TAB !== 'undefined' && html.indexOf('class="chead') >= 0 ? TAB : '') + '|' + title;

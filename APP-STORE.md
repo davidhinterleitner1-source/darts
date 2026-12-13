@@ -86,14 +86,15 @@ Die App hat einen eigenen Speicher, getrennt von der Web-App auf dem Home-Bildsc
 
 Im Browser funktioniert alles. In der App-Hülle (WKWebView) sind diese Punkte nicht garantiert, deshalb vor einer Veröffentlichung einmal prüfen:
 
-- [ ] **Spracheingabe** im Match: Kommt die Abfrage für Mikrofon und Spracherkennung, und werden Scores erkannt? Falls der Mikrofon-Knopf fehlt oder nichts erkannt wird, das Plugin `@capacitor-community/speech-recognition` einbauen.
-- [ ] **Sicherungsdatei erstellen** (*Profil → Daten*): Öffnet sich das Teilen-Menü? Falls nicht, `@capacitor/share` und `@capacitor/filesystem` nutzen.
-- [ ] **Sicherungsdatei laden**, danach Neustart: Ist alles wieder da?
-- [ ] **Ton:** Caller-Ansagen, Walk-on-Songs und eigene Ansagen (Stummschalter am iPhone beachten).
-- [ ] **Eigene Ansage aufnehmen**, Profilfoto aus der Galerie und mit der Kamera.
-- [ ] **Bildschirm bleibt an** während eines Matches.
-- [ ] **Hell und dunkel:** Uhrzeit und Akku oben gut lesbar.
-- [ ] **Daten bleiben erhalten**, wenn die App geschlossen und neu gestartet wird.
+- [x] **Spracheingabe** im Match: Kommt die Abfrage für Mikrofon und Spracherkennung, und werden Scores erkannt? Falls der Mikrofon-Knopf fehlt oder nichts erkannt wird, das Plugin `@capacitor-community/speech-recognition` einbauen.
+- [x] **Sicherungsdatei erstellen** (*Profil → Daten*): Öffnet sich das Teilen-Menü? Falls nicht, `@capacitor/share` und `@capacitor/filesystem` nutzen.
+- [x] **Sicherungsdatei laden**, danach Neustart: Ist alles wieder da?
+- [x] **Ton:** Caller-Ansagen, Walk-on-Songs und eigene Ansagen (Stummschalter am iPhone beachten).
+- [x] **Profilfoto** aus der Galerie und mit der Kamera (13.12.2026 am iPhone geprüft).
+- [ ] **Walk-on-Song** endet mit dem Einlauf (ab Build 89 – nochmal prüfen).
+- [x] **Bildschirm bleibt an** während eines Matches.
+- [x] **Hell und dunkel:** Uhrzeit und Akku oben gut lesbar.
+- [x] **Daten bleiben erhalten**, wenn die App geschlossen und neu gestartet wird.
 
   Hinweis: iOS darf den Speicher von Web-Ansichten bei sehr knappem Platz leeren. Die App sichert deshalb automatisch und erinnert an die Sicherungsdatei. Für später wäre `@capacitor/preferences` oder das Speichern in Dateien noch robuster.
 

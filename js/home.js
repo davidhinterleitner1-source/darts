@@ -347,7 +347,8 @@ function matchSettingsHTML() {
       sgSwitch('sound', 'c-gold', 'Soundeffekte', 'Geräusche bei Treffern und Siegen', st.sounds, set('sounds'))])
     + sgGroup('Eingabe', [
       sgSwitch('target', 'c-green', 'Darts aufs Doppel erfassen', 'Aufnahme-Eingabe: Nachfrage für eine echte Checkout-Quote', st.dblTrack, set('dblTrack')),
-      sgSwitch('grid', 'c-blue', 'Einzeldart-Eingabe als Standard', 'jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik', st.dartInput, set('dartInput'))])
+      sgSwitch('grid', 'c-blue', 'Einzeldart-Eingabe als Standard', 'jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik', st.dartInput, set('dartInput')),
+      sgSeg('mic', 'c-red', 'Sprache der Spracheingabe', [['de', 'Deutsch'], ['en', 'English']], st.voiceLang === 'en' ? 'en' : 'de', v => `APP.settings.voiceLang='${v}';saveApp();if(VOICE.on){voiceStop();voiceStart()}go('profile')`)])
     + sgGroup('Anzeige im Match', [
       sgSwitch('expand', 'c-purple', 'Großanzeige', 'Restpunkte riesig – gut lesbar vom Oche', st.bigView, set('bigView')),
       sgSwitch('sun', 'c-gold', 'Bildschirm wach halten', 'während Matches und Training', st.wake, set('wake'))])

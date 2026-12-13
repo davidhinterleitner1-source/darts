@@ -193,25 +193,30 @@ function preloadWalkons() {
   (APP.profiles || []).forEach(p => loadWalkon('walkon_p' + p.pid));
   for (let i = 1; i <= 3; i++) loadWalkon('walkon_c' + i);
 }
-let walkonAudio = null;
+let walkonAudio = null, walkonTimer = null;
+const WALKON_MAX = 40000;   // länger läuft kein Walk-on – danach wird ausgeblendet
 function playWalkon(key, start = 0) {
   stopWalkon(true);
   const url = AUDIO_URLS[key];
   if (!url) return false;
   const a = new Audio(url);
   a.currentTime = +start || 0;
-  a.volume = 0;
+  try { a.volume = 0; } catch (e) { }
   a.play().catch(() => { });
   let v = 0;
-  const iv = setInterval(() => { v = Math.min(1, v + 0.08); a.volume = v; if (v >= 1) clearInterval(iv); }, 80);
+  const iv = setInterval(() => { v = Math.min(1, v + 0.08); try { a.volume = v; } catch (e) { } if (v >= 1) clearInterval(iv); }, 80);
   walkonAudio = a;
+  walkonTimer = setTimeout(() => { if (walkonAudio === a) stopWalkon(); }, WALKON_MAX);
   return true;
 }
 function stopWalkon(now) {
+  clearTimeout(walkonTimer); walkonTimer = null;
   const a = walkonAudio; walkonAudio = null;
   if (!a) return;
   if (now) { a.pause(); return; }
-  const iv = setInterval(() => { a.volume = Math.max(0, a.volume - 0.07); if (a.volume <= 0.01) { clearInterval(iv); a.pause(); } }, 80);
+  // iPhone ignoriert die Lautstärke aus dem Code – deshalb nach fester Zeit sicher anhalten
+  let k = 0; const v0 = a.volume || 1;
+  const iv = setInterval(() => { k++; try { a.volume = Math.max(0, v0 * (1 - k / 14)); } catch (e) { } if (k >= 14) { clearInterval(iv); a.pause(); } }, 80);
 }
 
 
@@ -246,7 +251,7 @@ function voiceStart() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast('Spracheingabe wird von diesem Browser nicht unterstützt');
   const rec = new SR();
-  rec.lang = 'de-DE'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 3;
+  rec.lang = setting('voiceLang') === 'en' ? 'en-GB' : 'de-DE'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 3;
   rec.onresult = e => {
     for (let k = e.resultIndex; k < e.results.length; k++) {
       if (!e.results[k].isFinal) continue;
@@ -258,7 +263,7 @@ function voiceStart() {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { VOICE.on = false; toast('Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben'); document.querySelectorAll('.micbtn').forEach(b => b.classList.remove('on')); }
   };
   rec.onend = () => { if (VOICE.on) setTimeout(() => { try { rec.start(); } catch (e) { } }, 250); };
-  try { rec.start(); VOICE.rec = rec; VOICE.on = true; toast('Spracheingabe an – sag z. B. „hundertvierzig“'); }
+  try { rec.start(); VOICE.rec = rec; VOICE.on = true; toast(setting('voiceLang') === 'en' ? 'Spracheingabe an – sag z. B. „one forty“' : 'Spracheingabe an – sag z. B. „hundertvierzig“'); }
   catch (e) { toast('Spracheingabe konnte nicht gestartet werden'); }
 }
 function voiceStop() { VOICE.on = false; try { VOICE.rec && VOICE.rec.stop(); } catch (e) { } VOICE.rec = null; }
@@ -287,9 +292,9 @@ function voiceDispatch(alts) {
 // Befehle
 function voiceCmd(t) {
   t = t.toLowerCase();
-  if (/zurück|rückgängig|undo|korrigier|falsch/.test(t)) return 'undo';
+  if (/zurück|rückgängig|undo|korrigier|falsch|\bback\b|wrong|mistake|correct(ion)?\b/.test(t)) return 'undo';
   if (/^(check|checkout|gecheckt|aus|game ?shot|ausgecheckt|fertig)\b/.test(t) || /\bcheck(out)?\b/.test(t)) return 'check';
-  if (/no ?score|kein(e)? ?(score|punkte)|nichts|^null$|^bust|überworfen/.test(t)) return 'zero';
+  if (/no ?score|kein(e)? ?(score|punkte)|nichts|^null$|^bust|überworfen|^nothing$|^zero$|^nought$/.test(t)) return 'zero';
   return null;
 }
 // Deutsche Zahlwörter → Zahl (0–180), auch „140“, „einhundertachtzig“, „hundert vierzig“
@@ -302,7 +307,9 @@ function below100(t) {
   if (u > 0) { const a = DE_U[t.slice(0, u)], b = DE_Z[t.slice(u + 3)]; if (a != null && b != null) return a + b; }
   return null;
 }
-function deNum(text) {
+// Zahl aus Gesprochenem – erst Deutsch, dann Englisch („one forty“, „ton eighty“, „twenty six“)
+function deNum(text) { const n = deNumDE(text); return n != null ? n : enNum(text); }
+function deNumDE(text) {
   const raw = String(text).toLowerCase();
   const dig = raw.match(/\d+/);
   if (dig) return +dig[0];
@@ -320,6 +327,24 @@ function deNum(text) {
   const r = below100(t);
   return r == null ? null : n + r;
 }
+const EN_N = { zero: 0, nil: 0, nought: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+  fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+function enNum(text) {
+  const w = String(text).toLowerCase().replace(/-/g, ' ').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x && !/^(and|points?|score|darts?|please|a)$/.test(x));
+  if (!w.length) return null;
+  let n = 0, i = 0;
+  if (w[0] === 'ton') { n = 100; i = 1; }
+  else if (w[0] === 'hundred') { n = 100; i = 1; }
+  else if (w[0] === 'one' && w[1] === 'hundred') { n = 100; i = 2; }
+  else if (w[0] === 'one' && w.length > 1 && EN_N[w[1]] >= 10) { n = 100; i = 1; }   // „one forty“ = 140
+  let r = 0, any = false;
+  for (; i < w.length; i++) {
+    const v = EN_N[w[i]]; if (v == null) return null;
+    if (any && (r < 20 || r % 10 !== 0 || v >= 10)) return null;
+    r += v; any = true;
+  }
+  return !any && !n ? null : n + r;
+}
 // Einzelne Darts aus Sprache: „Triple zwanzig, Single fünf, Doppel sechzehn“, „Bull“, „daneben“
 function parseDarts(text, cricket) {
   const toks = String(text).toLowerCase().replace(/[,.;]/g, ' ').split(/\s+/).filter(Boolean);
@@ -329,7 +354,7 @@ function parseDarts(text, cricket) {
     if (/^(triple|treble|tripel|dreifach|t)$/.test(w)) { m = 3; continue; }
     if (/^(doppel|double|doppelt|d)$/.test(w)) { m = 2; continue; }
     if (/^(single|einfach|s)$/.test(w)) { m = 1; continue; }
-    if (/^(daneben|vorbei|miss|null|nichts|kein)$/.test(w)) { out.push({ m: 0, n: 0 }); m = null; continue; }
+    if (/^(daneben|vorbei|miss|missed|outside|null|nichts|kein)$/.test(w)) { out.push({ m: 0, n: 0 }); m = null; continue; }
     if (/^(bull|bullseye|bulls)$/.test(w)) { out.push(m === 1 ? { m: 1, n: 25 } : { m: 2, n: 25 }); m = null; continue; }
     const tm = w.match(/^([tds])(\d+)$/);
     if (tm) { out.push({ m: { t: 3, d: 2, s: 1 }[tm[1]], n: +tm[2] }); m = null; continue; }
