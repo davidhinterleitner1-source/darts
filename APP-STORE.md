@@ -109,7 +109,7 @@ Im Browser funktioniert alles. In der App-Hülle (WKWebView) sind diese Punkte n
 ## Veröffentlichen – Checkliste
 
 ### Vorher klären
-- [ ] **Kontakt in der Datenschutzerklärung:** Für eine Veröffentlichung in der EU gehören dein Name und eine Kontaktadresse (E-Mail) in `datenschutz.html`. Je nach Land kann zusätzlich ein Impressum nötig sein.
+- [x] **Kontakt in der Datenschutzerklärung:** (erledigt mit Build 83, dazu impressum.html) Für eine Veröffentlichung in der EU gehören dein Name und eine Kontaktadresse (E-Mail) in `datenschutz.html`. Je nach Land kann zusätzlich ein Impressum nötig sein.
 - [ ] **Caller-Ansagen:** Sie sind mit ElevenLabs erzeugt. Kommerziell verwenden darfst du sie nur, wenn sie mit einem bezahlten ElevenLabs-Tarif erstellt wurden. Sonst mit einem bezahlten Tarif neu erzeugen (siehe README, „Studio-Caller erzeugen“).
 - [ ] **Name „Darts Career“:** kurz auf Markenrechte prüfen (z. B. Markensuche bei EUIPO bzw. dem nationalen Patentamt). Der Name muss außerdem im App Store noch frei sein.
 - [ ] **Nur fiktive Spieler:** Echte Namen und Fotos (private Kaderdatei) gehören nie ins Paket. `npm run build` prüft das.

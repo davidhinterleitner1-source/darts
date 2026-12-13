@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 82;
+const APP_BUILD = 83;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Impressum ergänzt (Profil → Über die App), die Datenschutzerklärung nennt jetzt den Verantwortlichen und deine Rechte.',
     'iPhone-App: Anmeldung nur noch mit E-Mail und Passwort (die Google-Anmeldung funktioniert in Apps nicht zuverlässig). Mit Google registriert? Auf der Website unter Profil → Daten „Passwort festlegen“, dann klappt die Anmeldung in der App mit derselben E-Mail – die Spielstände bleiben dieselben.',
     '„Zum nächsten Turnier“ auf der Karriere-Startseite steht wieder in einer Zeile statt auf drei.',
     'Form-Anzeige: Niederlagen (N) sind jetzt rot, Siege (S) bleiben grün.',
@@ -100,6 +101,7 @@ if (isNative()) { nativeStatusBar(document.documentElement.dataset.theme === 'li
 // In der iPhone-App liegt sie nicht im Paket, dort öffnet Safari die Webfassung.
 const PRIVACY_WEB = 'https://davidhinterleitner1-source.github.io/darts/datenschutz.html';
 const privacyURL = () => isNative() || location.protocol === 'file:' ? PRIVACY_WEB : 'datenschutz.html';
+const imprintURL = () => privacyURL().replace('datenschutz.html', 'impressum.html');
 const abEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------------- Fehlerprotokoll ---------------- */
@@ -187,7 +189,7 @@ function showAbout() {
       <li>Alle mitgelieferten Spieler-, Turnier-, Sponsoren- und Firmennamen sind frei erfunden. Ähnlichkeiten mit echten Personen, Veranstaltungen oder Marken sind nicht beabsichtigt.</li>
       <li>Die App steht in keiner Verbindung zu Darts-Verbänden oder Turnierveranstaltern.</li>
       <li>Caller-Stimme „Harry“: Ansagen erzeugt mit ElevenLabs. Schrift und Flaggen stammen vom System deines Geräts.</li>
-    </ul></div>
+    </ul><a class="ab-more" href="${imprintURL()}" target="_blank" rel="noopener">Impressum <i class="ab-arr">${ic('back', 14)}</i></a></div>
     ${sgGroup('', [sgLink('trash', 'c-red', 'Alle Daten löschen', 'Neu anfangen – alles auf diesem Gerät entfernen', 'askWipeAll()')])}
     <button class="btn block" onclick="closeModal()">Schließen</button></div>`);
 }

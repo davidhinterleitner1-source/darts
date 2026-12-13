@@ -733,6 +733,11 @@ const asyncTests = [async () => {
   } catch (e) { errors.push('Mods speichern: ' + (e.stack || e.message)); }
 }];
 
+// ---------- Impressum/Datenschutz: keine Platzhalter veröffentlichen ----------
+for (const f of ['impressum.html', 'datenschutz.html']) {
+  const t = fs.readFileSync(path.join(ROOT, f), 'utf8'), left = t.match(/\{\{[A-Z_]+\}\}/g);
+  check(!left, f + ': Platzhalter noch nicht ausgefüllt: ' + (left ? [...new Set(left)].join(', ') : ''));
+}
 // ---------- Version & Offline-Liste: Build-Nummer passt zum Cache, jede Datei aus index.html ist offline verfügbar ----------
 try {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), about = fs.readFileSync(path.join(ROOT, 'js', 'about.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
