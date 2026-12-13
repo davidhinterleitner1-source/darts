@@ -12,8 +12,8 @@ let S = null;       // geladener Spielstand
 let SLOT = null;    // Nummer des geladenen Speicherplatzes
 let PHOTOS = {};    // Fotos: 'p<pid>' = Profile, 'c<slot>_<id>' = Karriere-Spieler
 
-function loadPhotos() { try { PHOTOS = JSON.parse(localStorage.getItem(PHOTO_KEY) || '{}'); } catch (e) { PHOTOS = {}; } }
-function savePhotos() { try { localStorage.setItem(PHOTO_KEY, JSON.stringify(PHOTOS)); return true; } catch (e) { return false; } }
+function loadPhotos() { try { PHOTOS = JSON.parse(kvGet(PHOTO_KEY) || '{}'); } catch (e) { PHOTOS = {}; } }
+function savePhotos() { try { kvSet(PHOTO_KEY, JSON.stringify(PHOTOS)); return true; } catch (e) { return false; } }
 const ck = id => 'c' + SLOT + '_' + id;
 
 /* ---------------- Turnier-Typen ----------------
@@ -307,11 +307,11 @@ function displayAvg(p) { return p.user ? userRating() : p.avg * diffFactor(); }
 function readMeta() { try { return JSON.parse(localStorage.getItem(META_KEY) || '{}'); } catch (e) { return {}; } }
 function writeMeta(m) { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) { } }
 function slotInfo(n) { return readMeta()[n] || null; }
-function hasSlot(n) { try { return !!localStorage.getItem(SLOT_KEY(n)); } catch (e) { return false; } }
+function hasSlot(n) { try { return !!kvGet(SLOT_KEY(n)); } catch (e) { return false; } }
 function anySlot() { for (let i = 1; i <= SLOT_COUNT; i++) if (hasSlot(i)) return true; return false; }
 function save() {
   if (!S || !SLOT) return;
-  try { localStorage.setItem(SLOT_KEY(SLOT), JSON.stringify(S)); }
+  try { kvSet(SLOT_KEY(SLOT), JSON.stringify(S)); }
   catch (e) { if (typeof storeSlot !== 'function' || !storeSlot(SLOT_KEY(SLOT), S)) { console.warn('Speichern fehlgeschlagen', e); return; } }
   const m = readMeta();
   const u = U();
@@ -323,7 +323,7 @@ function save() {
 }
 function loadSlot(n) {
   try {
-    const t = localStorage.getItem(SLOT_KEY(n));
+    const t = kvGet(SLOT_KEY(n));
     if (!t) return false;
     S = JSON.parse(t); SLOT = n;
     upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); upgradeV6();
@@ -334,7 +334,7 @@ function loadSlot(n) {
 }
 function unloadCareer() { S = null; SLOT = null; }
 function deleteSlot(n) {
-  localStorage.removeItem(SLOT_KEY(n));
+  kvDel(SLOT_KEY(n));
   const m = readMeta(); delete m[n]; if (m.last === n) delete m.last; writeMeta(m);
   for (const k of Object.keys(PHOTOS)) if (k.startsWith('c' + n + '_')) delete PHOTOS[k];
   savePhotos();
@@ -346,7 +346,7 @@ function migrateOldSave() {
     const old = localStorage.getItem('dartsCareer_v1');
     if (!old) return;
     if (!hasSlot(1)) {
-      localStorage.setItem(SLOT_KEY(1), old);
+      kvSet(SLOT_KEY(1), old);
       for (const k of Object.keys(PHOTOS)) if (/^\d+$/.test(k)) { PHOTOS['c1_' + k] = PHOTOS[k]; delete PHOTOS[k]; }
       savePhotos();
       SLOT = 1; S = JSON.parse(old); upgradeSave(); upgradeV3(); upgradeV4(); upgradeV5(); upgradeV6(); save(); unloadCareer();

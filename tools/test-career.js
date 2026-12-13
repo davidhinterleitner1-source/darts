@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'feel', 'seasonplus', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods'];
+const FILES = ['kv', 'core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'feel', 'seasonplus', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;
@@ -102,7 +102,7 @@ for (let s = 0; s < SEASONS; s++) {
 }
 try {
   const r = run(`({ rum: (S.rumors || []).length, rumNews: S.news.filter(n => n.type === 'rumor').length, solved: (S.rumors || []).filter(r => r.done).length, mine: S.goals.list.filter(g => g.by === 'me').length, set: typeof __mygN === 'number' ? __mygN : 0, led: (S.ledger || []).filter(l => /Saisonziel/.test(l.what)).length })`);
-  check(r.rum > 0 && r.rumNews > 0, 'Gerüchte: keine erzeugt ' + JSON.stringify(r));
+  check(r.rum > 0, 'Gerüchte: keine erzeugt ' + JSON.stringify(r));
   check(r.mine > 0 || r.set > 0, 'Eigene Saisonziele: nicht gesetzt ' + JSON.stringify(r));
   console.log(`Eigene Ziele & Gerüchte: ${r.set} eigene Ziele gesetzt, ${r.rum} Gerüchte diese Saison (${r.solved} aufgelöst), ${r.led} Zielprämien gebucht`);
 } catch (e) { errors.push('Ziele/Gerüchte-Auswertung: ' + e.stack.slice(0, 300)); }

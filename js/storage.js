@@ -55,10 +55,10 @@ function compactSave(deep) { return S ? compactState(S, deep) : 0; }
 
 // Speichern mit Rettungsversuch: bei vollem Speicher erst verkleinern, dann erneut
 function storeSlot(key, st) {
-  try { localStorage.setItem(key, JSON.stringify(st)); return true; }
+  try { kvSet(key, JSON.stringify(st)); return true; }
   catch (e) {
     compactState(st, true);
-    try { localStorage.setItem(key, JSON.stringify(st)); toast('Speicher fast voll – der Spielstand wurde verkleinert'); return true; }
+    try { kvSet(key, JSON.stringify(st)); toast('Speicher fast voll – der Spielstand wurde verkleinert'); return true; }
     catch (e2) { storageAlarm(); return false; }
   }
 }
@@ -76,8 +76,12 @@ function storageAlarm() {
 function storageUsage() {
   const parts = { slots: {}, photos: 0, app: 0, other: 0 };
   let total = 0;
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i), n = (localStorage.getItem(k) || '').length + k.length;
+  const big = typeof kvKeys === 'function' ? kvKeys() : [];
+  const all = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); all.push([k, (localStorage.getItem(k) || '').length + k.length]); }
+  let small = 0; for (const [, n] of all) small += n;
+  for (const k of big) all.push([k, (kvGet(k) || '').length + k.length]);
+  for (const [k, n] of all) {
     total += n;
     const m = /(\d+)$/.exec(k);
     if (typeof SLOT_KEY === 'function' && m && SLOT_KEY(+m[1]) === k) parts.slots[m[1]] = n;
@@ -85,7 +89,7 @@ function storageUsage() {
     else if (typeof APP_KEY !== 'undefined' && k === APP_KEY) parts.app = n;
     else parts.other += n;
   }
-  return { total, parts, pct: total / STORE_LIMIT * 100 };
+  return { total, parts, pct: small / STORE_LIMIT * 100, big: big.length > 0 || (typeof KV !== 'undefined' && KV.on) };
 }
 function storageHTML() {
   const u = storageUsage(), P_ = u.parts;
@@ -95,8 +99,9 @@ function storageHTML() {
   const warn = u.pct >= 70;
   const stat = (t, v) => `<div class="sg-row stat"><span class="sg-t"><b>${t}</b></span><em class="sg-val">${v}</em></div>`;
   return `<div class="sgrp"><div class="sg-h">Speicherplatz</div><div class="sg-list">
-    <div class="store-hero"><div class="sth-top"><b class="${warn ? 'redt' : ''}">${fmtKB(u.total)}</b><span>von ca. ${fmtKB(STORE_LIMIT)} belegt</span><em class="${warn ? 'warn' : ''}">${Math.max(1, Math.round(u.pct))} %</em></div>
-    <div class="store-bar"><i style="width:${Math.min(100, u.pct).toFixed(1)}%;${warn ? 'background:var(--accent)' : ''}"></i></div></div>
+    <div class="store-hero">${u.big ? `<div class="sth-top"><b>${fmtKB(u.total)}</b><span>belegt · Karrieren und Fotos im großen Gerätespeicher</span></div></div>`
+      : `<div class="sth-top"><b class="${warn ? 'redt' : ''}">${fmtKB(u.total)}</b><span>von ca. ${fmtKB(STORE_LIMIT)} belegt</span><em class="${warn ? 'warn' : ''}">${Math.max(1, Math.round(u.pct))} %</em></div>
+    <div class="store-bar"><i style="width:${Math.min(100, u.pct).toFixed(1)}%;${warn ? 'background:var(--accent)' : ''}"></i></div></div>`}
     ${rows.filter(r => r[1]).map(([t, b]) => stat(esc(t), fmtKB(b))).join('')}
     <button class="sg-row" onclick="compactAllSlots(true)"><span class="sg-ic c-gold">${ic('shrink', 17)}</span><span class="sg-t"><b>Spielstände verkleinern</b><small>kürzt alte Verläufe – Titel und Statistiken bleiben</small></span></button></div>
     <p class="sg-foot">Spielstände wachsen mit jeder Saison. Am Saisonende wird automatisch aufgeräumt; „Verkleinern“ kürzt zusätzlich alte Verläufe (Matchlog, News, Duell-Historie). Titel, Ranglisten, Rekorde und Statistiken bleiben vollständig.${warn ? ' <b>Der Speicher wird knapp – erstelle sicherheitshalber eine Sicherungsdatei.</b>' : ''}</p></div>`;
@@ -105,7 +110,7 @@ function storageHTML() {
 function compactAllSlots(deep) {
   const before = storageUsage().total;
   for (let n = 1; n <= 3; n++) {
-    const k = SLOT_KEY(n), raw = localStorage.getItem(k); if (!raw) continue;
+    const k = SLOT_KEY(n), raw = kvGet(k); if (!raw) continue;
     try {
       if (S && SLOT === n) { compactState(S, deep); storeSlot(k, S); }
       else { const st = JSON.parse(raw); compactState(st, deep); storeSlot(k, st); }

@@ -57,7 +57,7 @@ function collectBackup() {
   try {
     if (typeof S !== 'undefined' && S) save();
     const slots = {};
-    for (let i = 1; i <= SLOT_COUNT; i++) { const t = localStorage.getItem(SLOT_KEY(i)); if (t) slots[i] = JSON.parse(t); }
+    for (let i = 1; i <= SLOT_COUNT; i++) { const t = kvGet(SLOT_KEY(i)); if (t) slots[i] = JSON.parse(t); }
     return { _type: 'darts-app', v: 3, at: Date.now(), app: { ...APP, activeMatch: null, activeCricket: null, activeParty: null }, slots, meta: readMeta(), photos: PHOTOS };
   } finally { SYNC.quiet--; }
 }
@@ -77,12 +77,12 @@ function applyBackup(d) {
   const keys = [APP_KEY, PHOTO_KEY, META_KEY];
   for (let i = 1; i <= SLOT_COUNT; i++) keys.push(SLOT_KEY(i));
   const old = {};
-  for (const k of keys) old[k] = localStorage.getItem(k);
-  const put = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };
+  for (const k of keys) old[k] = kvGet(k);
+  const put = (k, v) => { try { kvSet(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };
   SYNC.applying = true;
   try {
     // Karrieren zuerst (größter Brocken), damit der Platz der alten Stände frei wird
-    for (let i = 1; i <= SLOT_COUNT; i++) localStorage.removeItem(SLOT_KEY(i));
+    for (let i = 1; i <= SLOT_COUNT; i++) kvDel(SLOT_KEY(i));
     const slots = d.slots || (d.career ? { 1: d.career } : {});
     let ok = true;
     for (const [i, sv] of Object.entries(slots)) {
@@ -94,7 +94,7 @@ function applyBackup(d) {
     app.settings = Object.assign(defaultApp().settings, app.settings);
     ok = ok && put(META_KEY, d.meta || {}) && put(APP_KEY, app) && put(PHOTO_KEY, d.photos || {});
     if (!ok) {
-      for (const k of keys) { localStorage.removeItem(k); }
+      for (const k of keys) kvDel(k);
       for (const k of keys) if (old[k] != null) put(k, old[k]);
       throw new SyncErr('full', 'Speicher voll – der neue Stand passt nicht auf dieses Gerät. Dein bisheriger Stand ist unverändert.');
     }
