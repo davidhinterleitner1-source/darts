@@ -404,6 +404,28 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     check(!B.run(`acctBoxHTML().includes('acctPwAsk()')`), 'Knopf bleibt nach dem Festlegen sichtbar');
   });
 
+  /* ---- Anmeldung ist Pflicht, Abmelden leert das Gerät erst nach sicherem Speichern ---- */
+  await step('Konto: Anmeldung beim Start Pflicht, Abmelden speichert zuerst und leert dann das Gerät', async () => {
+    check(!B.run(`acctGateRender.toString()`).includes('acctSkip'), 'Startbildschirm bietet noch „Ohne Konto spielen“');
+    check(/acctOn\(\) \|\| gistOn\(\)\) return false/.test(B.run(`acctGate.toString()`)), 'Anmeldebildschirm lässt sich noch überspringen');
+    const res = B.run(`(async () => {
+      const keep = { sync: acctSyncNow, wipe: wipeAll, conf: globalThis.confirm, out: FB.mods.U.signOut, uid: SYNCM.uid, email: SYNCM.email };
+      let wiped = 0, outs = 0; const r = {};
+      globalThis.wipeAll = () => { wiped++; }; FB.mods.U.signOut = async () => { outs++; };
+      // Speichern klappt nicht, Abbrechen → nichts weg
+      globalThis.acctSyncNow = async () => { }; let n = 0; globalThis.confirm = () => ++n === 1;
+      await acctLogout(); r.failKeep = !wiped && SYNCM.uid === keep.uid;
+      // Speichern klappt → abmelden und leeren
+      globalThis.acctSyncNow = async () => { SYNC.okAt = Date.now(); }; globalThis.confirm = () => true;
+      await acctLogout(); r.okWipe = wiped === 1 && !SYNCM.uid && outs === 1;
+      globalThis.acctSyncNow = keep.sync; globalThis.wipeAll = keep.wipe; globalThis.confirm = keep.conf; FB.mods.U.signOut = keep.out;
+      SYNCM.uid = keep.uid; SYNCM.email = keep.email; saveSyncMeta();
+      return r; })()`);
+    const r = await res;
+    check(r.failKeep, 'Abmelden löscht trotz fehlgeschlagenem Speichern');
+    check(r.okWipe, 'Abmelden leert das Gerät nicht oder meldet nicht ab');
+  });
+
   /* ---- Erste Schritte für neue Spieler (läuft lokal, nutzt hier nur ein vollständiges Gerät) ---- */
   await step('Erste Schritte: Karten erscheinen nur bei Neuanfang und haken sich selbst ab', async () => {
     check(!B.run(`onbAppHTML()`), 'Bestehender Nutzer bekommt die Erste-Schritte-Karte');

@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 87;
+const APP_BUILD = 88;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Konto ist jetzt Pflicht: Beim ersten Start meldest du dich an oder erstellst ein Konto. Abmelden speichert deinen Spielstand im Konto, leert das Gerät und führt zurück zur Anmeldung – beim nächsten Anmelden ist alles wieder da.',
     'Abmelden hält jetzt zuverlässig: Eine übrig gebliebene Sitzung im Browser meldet dich nicht mehr unbemerkt wieder an.',
     'iPhone-App: Konto erstellen und Anmelden blieben auf „Erstelle Konto …“ hängen – behoben. Kommt keine Antwort vom Anmeldedienst, erscheint jetzt eine klare Meldung statt eines hängenden Knopfs.',
     'Leichterer Einstieg für neue Spieler: „Erste Schritte“ auf der Spielen-Seite (erstes Match, Training, Karriere) und „Deine ersten Wochen“ in einer neuen Karriere (erstes Turnier, Postfach, Profi, Rangliste) – jede Aufgabe hakt sich selbst ab. Im ersten Match erklärt ein kurzer Hinweis die Score-Eingabe.',

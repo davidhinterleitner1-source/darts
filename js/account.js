@@ -166,6 +166,7 @@ async function acctSyncNow(manual) {
       await acctPush(rem.hdr.parts);
       syncStatus('Alles gespeichert');
     }
+    SYNC.okAt = Date.now();
   } catch (e) {
     const m = e instanceof SyncErr ? e.message : fbErr(e);
     syncStatus(m);
@@ -234,9 +235,9 @@ function acctLogin(mode) {
     <p class="hint">Gespeichert wird bei Google Firebase in Frankfurt. Nur du kannst deine Daten lesen. Mehr dazu in der <a href="${privacyURL()}" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
     <button class="btn block" onclick="closeModal()">Abbrechen</button></div>`);
 }
-/* Startbildschirm: erscheint beim Öffnen, solange man weder angemeldet ist noch „ohne Konto“ gewählt hat */
+/* Startbildschirm: Ohne Anmeldung geht es nicht weiter – auch nach dem Abmelden landet man wieder hier */
 function acctGate() {
-  if (acctOn() || SYNCM.noAcct || gistOn()) return false;
+  if (acctOn() || gistOn()) return false;
   ACCT_GATE = true; acctGateRender(); return true;
 }
 function acctGateRender() {
@@ -245,7 +246,6 @@ function acctGateRender() {
     <div class="brand">${boardSVG(64)}<div><h1>Darts</h1><span>Für das echte Board</span></div></div>
     <p class="lead">${reg ? 'Erstelle ein Konto' : 'Melde dich an'} – deine Karriere, Statistiken und Profile sind dann auf iPhone, PC und Website immer auf dem gleichen Stand.</p>
     <div class="card acct-m">${acctFormHTML(reg)}</div>
-    <button class="btn ghost block" onclick="acctSkip()">Ohne Konto spielen</button>
     <p class="ob-privacy">${ic('lock', 13)} <span>Gespeichert bei Google Firebase in Frankfurt, nur für dich lesbar · <a href="${privacyURL()}" target="_blank" rel="noopener">Datenschutz</a></span></p>
   </div>`);
 }
@@ -300,13 +300,20 @@ async function acctForgot() {
   catch (e) { acctMsg(fbErr(e)); }
 }
 async function acctLogout() {
-  if (!confirm('Auf diesem Gerät abmelden?\n\nDeine Spielstände bleiben hier und in deinem Konto erhalten. Es wird nur nicht mehr abgeglichen.')) return;
-  FB.loggingIn = false; acctForget(); SYNCM.noAcct = 1; saveSyncMeta();   // zuerst lokal vergessen – dann nimmt nichts die Sitzung wieder auf
-  let ok = true;
-  try { await fbTimeout(fbLoad(), 20000); await fbTimeout(FB.mods.U.signOut(FB.auth), 15000); } catch (e) { ok = false; }
+  if (!confirm('Abmelden?\n\nDein Spielstand wird vorher in deinem Konto gespeichert und dann von diesem Gerät entfernt. Wenn du dich wieder anmeldest, ist alles wieder da.')) return;
+  if (gameOnScreen()) return toast('Bitte erst das laufende Spiel beenden.');
+  toast('Spielstand wird gespeichert …');
+  // erst sicher speichern – sonst ginge alles seit dem letzten Abgleich verloren
+  for (let i = 0; i < 60 && SYNC.busy; i++) await new Promise(r => setTimeout(r, 250));
+  const t0 = Date.now();
+  try { await fbTimeout(acctSyncNow(true), 40000); } catch (e) { }
+  if (!((SYNC.okAt || 0) >= t0)
+    && !confirm('Dein Spielstand konnte gerade nicht im Konto gespeichert werden – meist fehlt das Internet.\n\nTrotzdem abmelden? Dann ist alles verloren, was seit dem letzten Abgleich auf diesem Gerät passiert ist.')) return;
+  FB.loggingIn = false; acctForget(); saveSyncMeta();
+  try { await fbTimeout(fbLoad(), 15000); await fbTimeout(FB.mods.U.signOut(FB.auth), 15000); } catch (e) { }
   FB.user = null;
   if (typeof rmDetach === 'function') rmDetach();
-  toast(ok ? 'Abgemeldet' : 'Abgemeldet – das Konto wird beim nächsten Start auch online abgemeldet.'); go('profile');
+  wipeAll();   // löscht Profile, Karrieren, Fotos, Sicherungen auf dem Gerät und startet neu → Anmeldebildschirm
 }
 function acctDeleteAsk() {
   modal(`<div class="acct-m"><span class="acct-ic warn">${ic('trash', 24)}</span><h2>Konto löschen?</h2>
@@ -325,7 +332,8 @@ async function acctDelete() {
     b.delete(fbRef('hdr')); for (let i = 1; i <= Math.max(n, 1); i++) b.delete(fbRef('p' + i));
     await b.commit();
     await U.deleteUser(FB.user);
-    acctForget(); closeModal(); toast('Konto gelöscht'); go('profile');
+    acctForget(); closeModal(); toast('Konto gelöscht');
+    ACCT_GATE = true; ACCT_MODE = 'up'; acctGateRender();   // ohne Konto geht es nicht weiter – die Daten auf dem Gerät bleiben für ein neues Konto
   } catch (e) { acctMsg(e instanceof SyncErr ? e.message : fbErr(e)); if (btn) { btn.disabled = false; btn.textContent = 'Endgültig löschen'; } }
 }
 

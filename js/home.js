@@ -50,7 +50,7 @@ function renderOnboarding() {
       <div><span class="obf-ic">${ic('trophy', 18)}</span><span><b>Deine Profikarriere</b><small>Vom Kneipenboard über die Q-School bis zum WM-Titel</small></span></div>
       <div><span class="obf-ic">${ic('chart', 18)}</span><span><b>Training und Statistik</b><small>Rekorde, Trefferbild und Fortschritt Woche für Woche</small></span></div>
     </div>
-    <p class="ob-privacy">${ic('lock', 13)} Ohne Konto bleiben deine Daten auf diesem Gerät – keine Werbung, kein Tracking.</p>
+    <p class="ob-privacy">${ic('lock', 13)} Deine Daten liegen in deinem Konto – keine Werbung, kein Tracking.</p>
   </div>`);
 }
 function obPlaceholder() { return `<span class="av av-ph" style="width:80px;height:80px">${ic('photo', 30)}</span>`; }
