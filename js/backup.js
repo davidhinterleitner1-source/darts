@@ -18,7 +18,8 @@ let SYNCM = loadSyncMeta();
 
 function loadSyncMeta() { try { return Object.assign({ changedAt: 0 }, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { return { changedAt: 0 }; } }
 function saveSyncMeta() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(SYNCM)); } catch (e) { } }
-function syncOn() { return !!(SYNCM.token && SYNCM.gistId); }
+function syncOn() { return !!(SYNCM.token && SYNCM.gistId) || !!SYNCM.uid; }
+function gistOn() { return !!(SYNCM.token && SYNCM.gistId); }
 function deviceGuess() {
   const u = navigator.userAgent;
   return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows-PC' : /Mac/.test(u) ? 'Mac' : 'Gerät';
@@ -358,6 +359,7 @@ function gameOnScreen() {
 }
 // Abgleich: manual = vom Nutzer ausgelöst (darf nachfragen)
 async function syncNow(manual) {
+  if (SYNCM.uid && typeof acctSyncNow === 'function') return acctSyncNow(manual);   // Konto (account.js)
   if (!syncOn() || SYNC.busy) return;
   if (!navigator.onLine && !manual) return;
   SYNC.busy = true; SYNC.lastCheck = Date.now(); syncStatus('Abgleich läuft …');
@@ -404,6 +406,7 @@ function showConflict(rem, k, first) {
 async function resolveConflict(how) {
   closeModal();
   if (SYNC.busy) return;
+  if (SYNCM.uid && typeof acctResolve === 'function') return acctResolve(how);
   SYNC.busy = true; syncStatus(how === 'pull' ? 'Lade Online-Stand …' : 'Lade hoch …');
   try {
     const k = await loadSyncKey(); const rem = await readRemote();
@@ -497,9 +500,10 @@ function dataSectionHTML() {
       ${sgLink('clock', 'c-gray', 'Automatische Sicherungen', 'ältere Stände auf diesem Gerät', 'showSnapshots()', '<span id="bk_count"></span>')}</div>
       <input id="impall" type="file" accept=".json,application/json" class="hidden" onchange="importBackupFile(this.files[0])">
       <p class="sg-foot">Automatische Sicherungen liegen im App-Speicher dieses Geräts – sie helfen bei Fehlern und versehentlichem Überschreiben. Gegen das Löschen der Safari-Daten hilft nur eine Kopie außerhalb: die Sicherungsdatei oder der Online-Abgleich.</p></div>
-    <div class="sgrp"><div class="sg-h">Online-Abgleich <span>Handy ↔ PC</span></div><div class="sg-list syncbox" id="syncbox">${syncBoxInner(on)}</div></div>`;
+    <div class="sgrp"><div class="sg-h">${gistOn() ? 'Online-Abgleich' : 'Konto & Abgleich'} <span>iPhone ↔ PC</span></div><div class="sg-list syncbox" id="syncbox">${syncBoxInner(on)}</div></div>`;
 }
 function syncBoxInner(on = syncOn()) {
+  if (typeof acctBoxHTML === 'function' && !gistOn()) return acctBoxHTML();
   if (!on) return `<div class="sg-pad"><div class="sg-tip flat">${sgIc('cloud', 'c-blue')}<p>Spiele auf dem iPhone und am PC mit demselben Stand. Die Daten werden verschlüsselt in einem geheimen Gist deines GitHub-Kontos abgelegt – nur mit deinem Passwort lesbar.</p></div>
     <button class="btn primary block" onclick="syncSetup()">Abgleich einrichten</button></div>`;
   return `${sgStat('Status', esc(SYNC.status || (SYNCM.conflict ? 'Konflikt – bitte entscheiden' : 'Verbunden')), 'sy_status', SYNCM.conflict ? 'warn' : 'ok')}

@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 69;
+const APP_BUILD = 70;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Konto: mit E-Mail oder Google anmelden – Spielstände gleichen sich automatisch zwischen iPhone, PC und Website ab (Profil → Daten). Passwort vergessen und Konto löschen inklusive.',
     'Profi-Reiter aufgeräumt: Kacheln für Coach, Trainingslager, Ausrüstung, Sponsoren, Lebensstil, Vision, Rivalen, Zeitleiste und Rekorde',
     'Match: TV-Zeile unter der Anzeigetafel (Leg-Average, Checkout-Chancen, Kommentar) statt Einblendungen, Stimmung in der Halle',
     'Druck-Momente: Matchdarts, Matchdart gegen dich und Entscheidungsleg werden angezeigt',
@@ -162,12 +163,13 @@ function showAbout() {
       sgLink('clock', n ? 'c-red' : 'c-gray', 'Fehlerprotokoll', n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} – zum Weitergeben` : 'Keine Fehler aufgetreten', 'showErrLog()'),
     ])}
     <div class="ab-sec"><h3>Datenschutz</h3><ul>
-      <li><b>Alles bleibt auf deinem Gerät.</b> Profile, Statistiken, Karrieren, Fotos, Walk-on-Songs und eigene Ansagen liegen nur im Speicher dieser App.</li>
-      <li><b>Kein Konto, keine Werbung, kein Tracking.</b> Es werden keine Daten an den Entwickler oder an Dritte übertragen.</li>
+      <li><b>Ohne Konto bleibt alles auf deinem Gerät.</b> Profile, Statistiken, Karrieren, Fotos, Walk-on-Songs und eigene Ansagen liegen nur im Speicher dieser App.</li>
+      <li><b>Konto (freiwillig):</b> Meldest du dich an, wird eine Kopie deiner Daten bei Google Firebase in Frankfurt gespeichert, damit sie auf all deinen Geräten gleich ist. Nur du kannst sie lesen. Gespeichert werden außerdem deine E-Mail-Adresse und die Anmeldezeiten.</li>
+      <li><b>Keine Werbung, kein Tracking.</b></li>
       <li><b>Internet</b> braucht die App nur, um Updates und die Caller-Ansagen zu laden.</li>
       <li><b>Spracheingabe:</b> Tippst du aufs Mikrofon, nutzt die App die Spracherkennung deines Geräts bzw. Browsers. Je nach Gerät verarbeitet der Hersteller (z. B. Apple) die Aufnahme dafür. Die App speichert keine Aufnahmen.</li>
-      <li><b>Online-Abgleich (freiwillig):</b> Deine Daten werden mit deinem Passwort verschlüsselt und in einem geheimen Gist deines eigenen GitHub-Kontos abgelegt. Ohne das Passwort kann sie niemand lesen.</li>
-      <li><b>Löschen:</b> „Alle Daten löschen“ unten entfernt alles auf diesem Gerät. Den Abgleich beendest du unter Daten &amp; Sicherung, das Gist löschst du in deinem GitHub-Konto.</li>
+      <li><b>Abgleich über GitHub (freiwillig, ältere Variante):</b> Deine Daten werden mit deinem Passwort verschlüsselt und in einem geheimen Gist deines eigenen GitHub-Kontos abgelegt.</li>
+      <li><b>Löschen:</b> „Alle Daten löschen“ unten entfernt alles auf diesem Gerät. Dein Konto samt Online-Daten löschst du unter Daten &amp; Sicherung → Konto löschen.</li>
     </ul><a class="ab-more" href="${privacyURL()}" target="_blank" rel="noopener">Ganze Datenschutzerklärung lesen <i class="ab-arr">${ic('back', 14)}</i></a></div>
     <div class="ab-sec"><h3>Hinweise &amp; Lizenzen</h3><ul>
       <li>Alle mitgelieferten Spieler-, Turnier-, Sponsoren- und Firmennamen sind frei erfunden. Ähnlichkeiten mit echten Personen, Veranstaltungen oder Marken sind nicht beabsichtigt.</li>

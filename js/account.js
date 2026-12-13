@@ -1,0 +1,266 @@
+/* ============================================================
+   DARTS APP – Konto (Firebase): Anmelden mit E-Mail oder Google,
+   Spielstände automatisch zwischen allen Geräten abgleichen.
+   Nutzt den Abgleich aus backup.js (Konflikte, Sicherung vor dem
+   Laden), speichert aber im eigenen Konto statt in einem Gist.
+   Zugriff: Firestore-Regeln erlauben nur users/{eigene uid}/…
+   ============================================================ */
+
+// öffentliche Projekt-Angaben (keine Geheimnisse – stehen in jeder Firebase-Web-App im Code)
+const FB_CFG = {
+  apiKey: 'AIzaSyBtl32N0K8Jh__jqrmjMh_FYyBPJrem6gI',
+  authDomain: 'darts-career.firebaseapp.com',
+  projectId: 'darts-career',
+  storageBucket: 'darts-career.firebasestorage.app',
+  messagingSenderId: '309678750521',
+  appId: '1:309678750521:web:ad7ca513ac4500432346e8',
+};
+const FB_VER = '12.12.0';
+const FB_CHUNK = 700000;                // Zeichen pro Dokument (Firestore erlaubt knapp 1 MB)
+const FB = { mods: null, app: null, auth: null, db: null, user: undefined, ready: null };
+
+/* ---------------- Firebase laden (nur wenn ein Konto genutzt wird) ---------------- */
+function fbLoad() {
+  if (FB.ready) return FB.ready;
+  FB.ready = (async () => {
+    const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+    const [A, U, D] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+    FB.mods = { A, U, D };
+    FB.app = A.initializeApp(FB_CFG);
+    try { FB.auth = U.initializeAuth(FB.app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence], popupRedirectResolver: U.browserPopupRedirectResolver }); }
+    catch (e) { FB.auth = U.getAuth(FB.app); }
+    FB.auth.languageCode = 'de';
+    FB.db = D.getFirestore(FB.app);
+    await new Promise(res => { const off = U.onAuthStateChanged(FB.auth, u => { FB.user = u; off(); res(); }); });
+    U.onAuthStateChanged(FB.auth, u => { FB.user = u; acctUserChanged(u); });
+    return FB;
+  })();
+  FB.ready.catch(() => { FB.ready = null; });
+  return FB.ready;
+}
+function acctOn() { return !!SYNCM.uid; }
+function acctUserChanged(u) {
+  if (u && SYNCM.uid !== u.uid) { SYNCM.uid = u.uid; SYNCM.email = u.email || ''; SYNCM.provider = (u.providerData[0] || {}).providerId || 'password'; saveSyncMeta(); }
+  if (!u && SYNCM.uid) { acctForget(); toast('Vom Konto abgemeldet'); }
+  refreshSyncBox();
+}
+function acctForget() {
+  for (const k of ['uid', 'email', 'provider', 'remoteAt', 'remoteDevice', 'lastSyncAt', 'pushAt', 'conflict', 'syncHash']) delete SYNCM[k];
+  saveSyncMeta();
+}
+
+/* ---------------- Fehlermeldungen auf Deutsch ---------------- */
+const FB_ERR = {
+  'auth/invalid-email': 'Diese E-Mail-Adresse ist ungültig.',
+  'auth/missing-password': 'Bitte ein Passwort eingeben.',
+  'auth/weak-password': 'Das Passwort braucht mindestens 6 Zeichen.',
+  'auth/email-already-in-use': 'Für diese E-Mail gibt es schon ein Konto – bitte anmelden.',
+  'auth/invalid-credential': 'E-Mail oder Passwort stimmt nicht.',
+  'auth/wrong-password': 'E-Mail oder Passwort stimmt nicht.',
+  'auth/user-not-found': 'Zu dieser E-Mail gibt es kein Konto.',
+  'auth/too-many-requests': 'Zu viele Versuche – bitte kurz warten.',
+  'auth/network-request-failed': 'Keine Verbindung zum Internet.',
+  'auth/popup-blocked': 'Das Anmeldefenster wurde blockiert. Bitte erlaube Pop-ups oder melde dich mit E-Mail an.',
+  'auth/popup-closed-by-user': 'Anmeldung abgebrochen.',
+  'auth/cancelled-popup-request': 'Anmeldung abgebrochen.',
+  'auth/operation-not-supported-in-this-environment': 'Die Google-Anmeldung klappt in dieser App-Version nicht – bitte mit E-Mail und Passwort anmelden.',
+  'auth/unauthorized-domain': 'Die Google-Anmeldung ist für diese Adresse nicht freigegeben – bitte mit E-Mail anmelden.',
+  'auth/requires-recent-login': 'Aus Sicherheitsgründen bitte einmal ab- und wieder anmelden und es dann erneut versuchen.',
+  'permission-denied': 'Kein Zugriff auf die Online-Daten (Regeln in Firebase prüfen).',
+  'unavailable': 'Der Server ist gerade nicht erreichbar.',
+};
+function fbErr(e) { return FB_ERR[e && e.code] || (e && e.message && /Failed to fetch|import/i.test(e.message) ? 'Keine Verbindung – Anmeldung braucht Internet.' : 'Das hat nicht geklappt' + (e && e.code ? ` (${e.code})` : '') + '.'); }
+
+/* ---------------- Online-Stand lesen & schreiben ---------------- */
+function fbRef(id) { const { D } = FB.mods; return D.doc(FB.db, 'users', FB.user.uid, 'sync', id); }
+async function acctNeedUser() {
+  await fbLoad();
+  if (!FB.user) { acctForget(); throw new SyncErr('auth', 'Bitte wieder anmelden'); }
+}
+async function acctRead() {
+  await acctNeedUser();
+  const s = await FB.mods.D.getDoc(fbRef('hdr'));
+  return s.exists() ? { hdr: s.data() } : null;
+}
+async function acctDownload(rem) {
+  const { D } = FB.mods, parts = [];
+  for (let i = 1; i <= rem.hdr.parts; i++) {
+    const s = await D.getDoc(fbRef('p' + i));
+    if (!s.exists()) throw new SyncErr('http', 'Online-Stand ist unvollständig');
+    parts.push(s.data().d);
+  }
+  return unpackJSON(rem.hdr.enc, fromB64(parts.join('')));
+}
+async function acctPush(oldParts = 0) {
+  await acctNeedUser();
+  const { D } = FB.mods;
+  const d = collectBackup(), hash = await stateHash(d), p = await packJSON(d);
+  const b64 = toB64(p.bytes), parts = [];
+  for (let i = 0; i < b64.length; i += FB_CHUNK) parts.push(b64.slice(i, i + FB_CHUNK));
+  const hdr = { app: 'darts-app', v: 1, savedAt: Date.now(), device: SYNCM.device || deviceGuess(), enc: p.enc, parts: parts.length, size: p.size };
+  // Teile zuerst, Kopf zuletzt – so liest ein anderes Gerät nie einen halben Stand
+  for (let i = 0; i < parts.length; i += 8) {
+    const b = D.writeBatch(FB.db);
+    parts.slice(i, i + 8).forEach((c, k) => b.set(fbRef('p' + (i + k + 1)), { d: c }));
+    await b.commit();
+  }
+  const b = D.writeBatch(FB.db);
+  b.set(fbRef('hdr'), hdr);
+  for (let i = parts.length + 1; i <= oldParts; i++) b.delete(fbRef('p' + i));
+  await b.commit();
+  SYNCM.remoteAt = hdr.savedAt; SYNCM.remoteDevice = hdr.device;
+  SYNCM.lastSyncAt = SYNCM.pushAt = Date.now(); SYNCM.conflict = null; SYNCM.syncHash = hash;
+  markExported(); saveSyncMeta();
+  return hdr;
+}
+async function acctPull(rem) {
+  const d = await acctDownload(rem);
+  await snapshotNow('Vor Abgleich');
+  applyBackup(d);
+  SYNCM.remoteAt = rem.hdr.savedAt; SYNCM.remoteDevice = rem.hdr.device;
+  SYNCM.lastSyncAt = Date.now(); SYNCM.conflict = null;
+  SYNCM.syncHash = await stateHash(collectBackup());
+  saveSyncMeta();
+}
+// gleicher Ablauf wie beim Gist-Abgleich
+async function acctSyncNow(manual) {
+  if (SYNC.busy) return;
+  if (!navigator.onLine && !manual) return;
+  SYNC.busy = true; SYNC.lastCheck = Date.now(); syncStatus('Abgleich läuft …');
+  try {
+    const rem = await acctRead();
+    let dirty = (SYNCM.changedAt || 0) > (SYNCM.lastSyncAt || 0);
+    if (dirty && SYNCM.syncHash && (await stateHash(collectBackup())) === SYNCM.syncHash) { dirty = false; SYNCM.lastSyncAt = Date.now(); saveSyncMeta(); }
+    if (!rem) { await acctPush(); syncStatus('Hochgeladen'); }
+    else if (rem.hdr.savedAt === SYNCM.remoteAt) {
+      if (dirty) { await acctPush(rem.hdr.parts); syncStatus('Hochgeladen'); if (manual) toast('Stand hochgeladen'); }
+      else { syncStatus('Alles aktuell'); if (manual) toast('Alles aktuell'); }
+    } else if (!dirty && SYNCM.remoteAt) {
+      if (!manual && gameOnScreen()) { syncStatus('Neuer Online-Stand – wird nach dem Spiel geladen'); return; }
+      await acctPull(rem);
+      toast(`Neuerer Stand von ${esc(rem.hdr.device || 'anderem Gerät')} geladen`);
+      go(NAV === 'profile' ? 'profile' : 'play');
+      syncStatus('Online-Stand geladen');
+    } else {
+      // erste Verbindung mit vorhandenem Online-Stand oder auf beiden Geräten gespielt: Nutzer entscheidet
+      SYNCM.conflict = { at: rem.hdr.savedAt, device: rem.hdr.device }; saveSyncMeta();
+      syncStatus(SYNCM.remoteAt ? 'Konflikt – bitte entscheiden' : 'Online-Stand gefunden – bitte entscheiden');
+      if (manual || !SYNCM.remoteAt) showConflict(rem, null, !SYNCM.remoteAt);
+      else toast('Abgleich: auf beiden Geräten wurde gespielt – bitte unter Profil → Daten entscheiden');
+    }
+  } catch (e) {
+    const m = e instanceof SyncErr ? e.message : fbErr(e);
+    syncStatus(m);
+    if (manual || (e && e.code === 'auth')) toast(esc(m));
+    if (!(e instanceof SyncErr)) console.warn(e);
+  } finally { SYNC.busy = false; refreshSyncBox(); }
+}
+async function acctResolve(how) {
+  SYNC.busy = true; syncStatus(how === 'pull' ? 'Lade Online-Stand …' : 'Lade hoch …');
+  try {
+    const rem = await acctRead();
+    if (how === 'pull' && rem) { await acctPull(rem); toast('Online-Stand geladen'); go('play'); }
+    else { await acctPush(rem ? rem.hdr.parts : 0); toast('Stand hochgeladen'); }
+    syncStatus('Alles aktuell');
+  } catch (e) { const m = e instanceof SyncErr ? e.message : fbErr(e); toast(esc(m)); syncStatus(m); }
+  finally { SYNC.busy = false; refreshSyncBox(); }
+}
+
+/* ---------------- Anmelden, Registrieren, Abmelden ---------------- */
+let ACCT_MODE = 'in';
+function acctLogin(mode) {
+  ACCT_MODE = mode || ACCT_MODE;
+  const reg = ACCT_MODE === 'up';
+  modal(`<div class="acct-m"><span class="acct-ic">${ic('cloud', 26)}</span><h2>${reg ? 'Konto erstellen' : 'Anmelden'}</h2>
+    <p class="hint nomt">Mit einem Konto sind deine Spielstände, Profile und Fotos auf iPhone, PC und Website automatisch gleich – und sicher, falls ein Gerät verloren geht.</p>
+    <div class="seg acct-seg"><button class="${reg ? '' : 'on'}" onclick="acctLogin('in')">Anmelden</button><button class="${reg ? 'on' : ''}" onclick="acctLogin('up')">Neues Konto</button></div>
+    <button class="btn block acct-g" onclick="acctGoogle()"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.7-4.9H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.4a7.2 7.2 0 0 1 0-4.7V6.6H1.3a12 12 0 0 0 0 10.9l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg> Mit Google ${reg ? 'registrieren' : 'anmelden'}</button>
+    <div class="acct-or"><span>oder mit E-Mail</span></div>
+    <label>E-Mail</label><input id="ac_mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(SYNCM.email || '')}">
+    <label>Passwort${reg ? ' (mind. 6 Zeichen)' : ''}</label><input id="ac_pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    ${reg ? '<label>Passwort wiederholen</label><input id="ac_pw2" type="password" autocomplete="new-password">' : ''}
+    <div id="ac_msg" class="hint redt"></div>
+    <button class="btn primary block" id="ac_go" onclick="acctEmail()">${reg ? 'Konto erstellen' : 'Anmelden'}</button>
+    ${reg ? '' : '<button class="btn ghost block" onclick="acctForgot()">Passwort vergessen?</button>'}
+    <p class="hint">Gespeichert wird bei Google Firebase in Frankfurt. Nur du kannst deine Daten lesen. Mehr dazu in der <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
+    <button class="btn block" onclick="closeModal()">Abbrechen</button></div>`);
+}
+function acctMsg(t) { const el = document.getElementById('ac_msg'); if (el) el.textContent = t; }
+async function acctEmail() {
+  const mail = ($('#ac_mail').value || '').trim(), pw = $('#ac_pw').value, reg = ACCT_MODE === 'up';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return acctMsg('Bitte eine gültige E-Mail-Adresse eingeben.');
+  if (reg && pw.length < 6) return acctMsg('Das Passwort braucht mindestens 6 Zeichen.');
+  if (reg && pw !== $('#ac_pw2').value) return acctMsg('Die Passwörter stimmen nicht überein.');
+  const btn = $('#ac_go'); btn.disabled = true; btn.textContent = reg ? 'Erstelle Konto …' : 'Melde an …';
+  try {
+    await fbLoad();
+    const { U } = FB.mods;
+    const cred = reg ? await U.createUserWithEmailAndPassword(FB.auth, mail, pw) : await U.signInWithEmailAndPassword(FB.auth, mail, pw);
+    await acctAfterLogin(cred.user, reg);
+  } catch (e) { acctMsg(fbErr(e)); btn.disabled = false; btn.textContent = reg ? 'Konto erstellen' : 'Anmelden'; }
+}
+async function acctGoogle() {
+  try {
+    await fbLoad();
+    const { U } = FB.mods;
+    const cred = await U.signInWithPopup(FB.auth, new U.GoogleAuthProvider());
+    await acctAfterLogin(cred.user, false);
+  } catch (e) { acctMsg(fbErr(e)); }
+}
+async function acctAfterLogin(u, isNew) {
+  FB.user = u;
+  SYNCM.uid = u.uid; SYNCM.email = u.email || ''; SYNCM.provider = (u.providerData[0] || {}).providerId || 'password';
+  SYNCM.remoteAt = null; SYNCM.lastSyncAt = 0; SYNCM.auto = true;
+  if (!SYNCM.device) SYNCM.device = deviceGuess();
+  saveSyncMeta();
+  closeModal();
+  toast(isNew ? 'Konto erstellt' : 'Angemeldet');
+  await acctSyncNow(true);
+  if (typeof go === 'function' && NAV === 'profile') go('profile');
+}
+async function acctForgot() {
+  const mail = ($('#ac_mail').value || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return acctMsg('Gib oben deine E-Mail ein, dann schicken wir dir einen Link.');
+  try { await fbLoad(); await FB.mods.U.sendPasswordResetEmail(FB.auth, mail); acctMsg(''); toast('Link zum Zurücksetzen verschickt – schau in dein Postfach'); }
+  catch (e) { acctMsg(fbErr(e)); }
+}
+async function acctLogout() {
+  if (!confirm('Auf diesem Gerät abmelden?\n\nDeine Spielstände bleiben hier und in deinem Konto erhalten. Es wird nur nicht mehr abgeglichen.')) return;
+  try { await fbLoad(); await FB.mods.U.signOut(FB.auth); } catch (e) { }
+  acctForget(); toast('Abgemeldet'); go('profile');
+}
+function acctDeleteAsk() {
+  modal(`<div class="acct-m"><span class="acct-ic warn">${ic('trash', 24)}</span><h2>Konto löschen?</h2>
+    <p class="hint nomt">Dein Konto und alle online gespeicherten Spielstände werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Die Spielstände auf diesem Gerät bleiben erhalten.</p>
+    <div id="ac_msg" class="hint redt"></div>
+    <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" id="ac_del" onclick="acctDelete()">Endgültig löschen</button></div></div>`);
+}
+async function acctDelete() {
+  const btn = $('#ac_del'); if (btn) { btn.disabled = true; btn.textContent = 'Lösche …'; }
+  try {
+    await acctNeedUser();
+    const { D, U } = FB.mods;
+    const h = await D.getDoc(fbRef('hdr')), n = h.exists() ? (h.data().parts || 0) : 0;
+    const b = D.writeBatch(FB.db);
+    b.delete(fbRef('hdr')); for (let i = 1; i <= Math.max(n, 1); i++) b.delete(fbRef('p' + i));
+    await b.commit();
+    await U.deleteUser(FB.user);
+    acctForget(); closeModal(); toast('Konto gelöscht'); go('profile');
+  } catch (e) { acctMsg(e instanceof SyncErr ? e.message : fbErr(e)); if (btn) { btn.disabled = false; btn.textContent = 'Endgültig löschen'; } }
+}
+
+/* ---------------- Anzeige in Profil → Daten ---------------- */
+function acctBoxHTML() {
+  if (!acctOn()) return `<div class="sg-pad"><div class="sg-tip flat">${sgIc('cloud', 'c-blue')}<p>Melde dich an, und deine Spielstände sind auf iPhone, PC und Website automatisch gleich – mit E-Mail oder Google, ohne Token oder Extra-Passwort.</p></div>
+    <button class="btn primary block" onclick="acctLogin('in')">Anmelden</button><button class="btn block" onclick="acctLogin('up')">Konto erstellen</button>
+    ${SYNCM.token ? '' : `<button class="btn ghost block sm" onclick="syncSetup()">Stattdessen über GitHub abgleichen</button>`}</div>`;
+  return `${sgStat('Konto', esc(SYNCM.email || 'angemeldet') + (SYNCM.provider === 'google.com' ? ' · Google' : ''))}
+    ${sgStat('Status', esc(SYNC.status || (SYNCM.conflict ? 'Konflikt – bitte entscheiden' : 'Verbunden')), 'sy_status', SYNCM.conflict ? 'warn' : 'ok')}
+    ${sgStat('Letzter Abgleich', agoText(SYNCM.lastSyncAt))}
+    ${sgStat('Online-Stand', SYNCM.remoteAt ? esc(SYNCM.remoteDevice || '?') + ' · ' + fmtDT(SYNCM.remoteAt) : '–')}
+    ${sgStat('Dieses Gerät', esc(SYNCM.device || deviceGuess()))}
+    ${sgSwitch('clock', 'c-green', 'Automatisch abgleichen', 'beim Öffnen und nach dem Spielen', SYNCM.auto, 'SYNCM.auto=this.checked;saveSyncMeta()')}
+    <div class="sg-pad"><button class="btn primary block" onclick="syncNow(true)">Jetzt abgleichen</button>
+    <button class="btn block" onclick="acctLogout()">Abmelden</button>
+    <button class="btn ghost block sm redt" onclick="acctDeleteAsk()">Konto löschen</button></div>`;
+}

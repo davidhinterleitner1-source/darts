@@ -4060,3 +4060,15 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 .st-opp i { height: 8px; border-radius: 4px; background: rgba(255,61,46,.22); overflow: hidden; }
 .st-opp i em { display: block; height: 100%; background: var(--green); border-radius: 4px; }
 .st-opp b { font-family: var(--disp); font-size: 18px; text-align: right; }
+
+/* ===== Build 70: Konto ===== */
+.acct-m { text-align: left; }
+.acct-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; margin-bottom: 8px; background: rgba(61,139,253,.16); color: #6aa8ff; }
+.acct-ic.warn { background: rgba(255,61,46,.16); color: #ff7a6e; }
+.acct-m h2 { margin: 0 0 4px; }
+.acct-seg { margin: 12px 0; }
+.acct-g { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; border-color: #dadce0; font-weight: 600; }
+.acct-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; color: var(--mut); font-size: 12px; }
+.acct-or::before, .acct-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.acct-m input { font-size: 16px; }
+.acct-m .btn.block { margin-top: 8px; }
