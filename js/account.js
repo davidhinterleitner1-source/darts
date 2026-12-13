@@ -213,7 +213,7 @@ function acctLogin(mode) {
   modal(`<div class="acct-m"><span class="acct-ic">${ic('cloud', 26)}</span><h2>${reg ? 'Konto erstellen' : 'Anmelden'}</h2>
     <p class="hint nomt">Mit einem Konto sind deine Spielstände, Profile und Fotos auf iPhone, PC und Website automatisch gleich – und sicher, falls ein Gerät verloren geht.</p>
     ${acctFormHTML(reg)}
-    <p class="hint">Gespeichert wird bei Google Firebase in Frankfurt. Nur du kannst deine Daten lesen. Mehr dazu in der <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
+    <p class="hint">Gespeichert wird bei Google Firebase in Frankfurt. Nur du kannst deine Daten lesen. Mehr dazu in der <a href="${privacyURL()}" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
     <button class="btn block" onclick="closeModal()">Abbrechen</button></div>`);
 }
 /* Startbildschirm: erscheint beim Öffnen, solange man weder angemeldet ist noch „ohne Konto“ gewählt hat */
@@ -228,7 +228,7 @@ function acctGateRender() {
     <p class="lead">${reg ? 'Erstelle ein Konto' : 'Melde dich an'} – deine Karriere, Statistiken und Profile sind dann auf iPhone, PC und Website immer auf dem gleichen Stand.</p>
     <div class="card acct-m">${acctFormHTML(reg)}</div>
     <button class="btn ghost block" onclick="acctSkip()">Ohne Konto spielen</button>
-    <p class="ob-privacy">${ic('lock', 13)} <span>Gespeichert bei Google Firebase in Frankfurt, nur für dich lesbar · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></span></p>
+    <p class="ob-privacy">${ic('lock', 13)} <span>Gespeichert bei Google Firebase in Frankfurt, nur für dich lesbar · <a href="${privacyURL()}" target="_blank" rel="noopener">Datenschutz</a></span></p>
   </div>`);
 }
 function acctSkip() {

@@ -1,5 +1,5 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v77';
+const VERSION = 'dc-v78';
 const AUDIO = 'dc-audio-1';
 const LIB = 'dc-lib-1';   // Firebase-Bausteine (Konto, Online) – feste Version, ändern sich nie
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',

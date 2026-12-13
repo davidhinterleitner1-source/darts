@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 77;
+const APP_BUILD = 78;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'iPhone-App startet schneller: alle Programmteile stecken jetzt in einer Datei. Kleine Knöpfe (Segmente, Chips, „Alle Meldungen“, Namen in der Hall of Fame, Umschalter im Match) sind leichter zu treffen, ohne anders auszusehen. In der Schriftgröße „Sehr groß“ wird der Statistik-Knopf im Profil nicht mehr abgeschnitten, und der Datenschutz-Link beim Anmelden funktioniert auch in der App.',
     'Flüssiger beim Spielen: Nach jeder Aufnahme wird nur noch das laufende Spiel gesichert statt der ganzen Karriere – ein unterbrochenes Match geht trotzdem nicht verloren. Die Online-Bausteine liegen jetzt im Offline-Speicher: schnellerer Start, Hinweis auf der Online-Seite, wenn kein Internet da ist.',
     'Aufgeräumt: Das Design-Stylesheet ist um überholte und doppelte Regeln erleichtert – die App lädt etwas schneller, sieht aber exakt gleich aus.',
     'Mehr Platz: Karrieren und Fotos liegen jetzt im großen Gerätespeicher statt im kleinen Browser-Speicher (ca. 5 MB). Lange Karrieren in allen drei Speicherplätzen sind damit kein Problem mehr. Bestehende Spielstände ziehen beim ersten Start automatisch um.',

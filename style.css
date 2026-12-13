@@ -2228,7 +2228,7 @@ html[data-theme="light"] .sb .pl.on.opp { background: radial-gradient(120% 90% a
 .ph-stats b { display: block; font-family: var(--disp); font-stretch: 85%; font-size: 22px; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .ph-stats span { font-size: 10px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; }
 .prof-hero .row { gap: 8px; }
-.prof-hero .row .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.prof-hero .row .btn { flex: 1; min-width: 0; padding-inline: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
 /* weitere Spieler */
 .prof-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -3991,3 +3991,20 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 .onl-row.req { flex-wrap: wrap; }
 .onl-reqb { display: flex; gap: 8px; width: 100%; padding-left: 46px; }
 .onl-reqb .btn { flex: 1; }
+/* Größere Trefferflächen fürs iPhone (Apple empfiehlt 44 pt) – unsichtbar, die Optik bleibt gleich.
+   Nebeneinander liegende Segmente wachsen nur nach oben/unten, damit sie sich keine Tipper wegnehmen. */
+.tk-h button, .hon-t b[onclick], .chip, .avbtn, .iconbtn, .mhead button, .btn.sm,
+.seg button, .sg-seg button, .gc-seg button, .cal-months button, .lk-tabs button, .modesw button, .rk-nav button { position: relative; }
+.tk-h button::after, .hon-t b[onclick]::after, .chip::after, .avbtn::after, .iconbtn::after, .mhead button::after, .btn.sm::after,
+.seg button::after, .sg-seg button::after, .gc-seg button::after, .lk-tabs button::after, .modesw button::after { content: ''; position: absolute; }
+.tk-h button::after { inset: -14px -8px; }
+.hon-t b[onclick]::after { inset: -12px -4px; }
+.chip::after { inset: -6px -3px; }
+.avbtn::after { inset: -4px; }
+.iconbtn::after, .mhead button::after { inset: -2px; }
+.btn.sm::after { inset: -4px 0; }
+.seg button::after, .sg-seg button::after, .lk-tabs button::after { inset: -4px 0; }
+.gc-seg button::after { inset: -6px 0; }
+.cal-months button { min-height: 40px; }   /* Scrollleiste schneidet über, daher echte Höhe */
+.modesw button::after { inset: -7px 0; }
+.rk-nav button { min-height: 42px; }   /* schneidet über, daher echte Höhe statt unsichtbarer Fläche */

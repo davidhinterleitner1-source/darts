@@ -23,6 +23,30 @@ for (const f of files) {
 const idx = path.join(OUT, 'index.html');
 fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace(/<script src="rosters\/[^"]*"[^>]*><\/script>\r?\n?/g, ''));
 
+// Alle Skripte zu einer Datei bündeln: die App liest beim Start 1 statt ~40 Dateien (spürbar schnellerer Kaltstart).
+// Nur aneinandergehängt, nichts umbenannt – die Dateien teilen sich ohnehin einen globalen Bereich wie bisher.
+// Jede Datei beginnt mit einer Markierung, damit sich Zeilen im Fehlerprotokoll (app.bundle.js:Zeile) zuordnen lassen.
+{
+  let html = fs.readFileSync(idx, 'utf8');
+  const tags = [...html.matchAll(/<script src="(js\/[\w-]+\.js)"><\/script>\r?\n?/g)];
+  if (tags.length < 10) { console.error('ABBRUCH – Skript-Liste in index.html nicht gefunden'); process.exit(1); }
+  let bundle = '/* Darts Career – gebündelt von tools/build-www.js */\n', line = 2;
+  const map = [];
+  for (const t of tags) {
+    const code = fs.readFileSync(path.join(OUT, t[1]), 'utf8').replace(/\r\n/g, '\n');
+    map.push([line + 1, t[1]]);
+    bundle += `;// ==== ${t[1]} ====\n${code}${code.endsWith('\n') ? '' : '\n'}`;
+    line += 1 + code.split('\n').length - (code.endsWith('\n') ? 1 : 0);
+    fs.rmSync(path.join(OUT, t[1]));
+  }
+  fs.writeFileSync(path.join(OUT, 'js', 'app.bundle.js'), bundle);
+  html = html.replace(tags[0][0], '<script src="js/app.bundle.js"></script>\n');
+  for (const t of tags.slice(1)) html = html.replace(t[0], '');
+  fs.writeFileSync(idx, html);
+  console.log(`Skripte gebündelt: ${tags.length} Dateien → js/app.bundle.js (${(bundle.length / 1024).toFixed(0)} KB)`);
+  console.log('Zeilen-Zuordnung: ' + map.map(([l, f]) => `${l}=${f.slice(3)}`).join(' '));
+}
+
 // Sicherheitsnetz: nichts Privates im Ergebnis
 const all = []; (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); e.isDirectory() ? walk(p) : all.push(path.relative(OUT, p)); } })(OUT);
 const bad = all.filter(f => /rosters|private|Fuers-Handy|\.claude/i.test(f));
