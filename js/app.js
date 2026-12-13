@@ -308,7 +308,19 @@ function below100(t) {
   return null;
 }
 // Zahl aus Gesprochenem – erst Deutsch, dann Englisch („one forty“, „ton eighty“, „twenty six“)
-function deNum(text) { const n = deNumDE(text); return n != null ? n : enNum(text); }
+function deNum(text) {
+  const m = mixNum(text); if (m != null) return m;
+  const n = deNumDE(text); return n != null ? n : enNum(text);
+}
+// Was die iPhone-Erkennung aus englischen Scores macht: „1:40“, „1.40“, „1 40“, „one 40“, „ton 40“, „a hundred 40“
+function mixNum(text) {
+  const t = String(text).toLowerCase().trim();
+  let m = t.match(/^1\s*[:.,]?\s*([2-8]\d)$/);
+  if (m) return 100 + +m[1];
+  m = t.match(/^(?:one|ton|a hundred|one hundred|hundred)\s+(?:and\s+)?(\d{1,2})$/);
+  if (m) return 100 + +m[1];
+  return null;
+}
 function deNumDE(text) {
   const raw = String(text).toLowerCase();
   const dig = raw.match(/\d+/);
