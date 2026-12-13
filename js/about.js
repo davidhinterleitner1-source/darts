@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 86;
+const APP_BUILD = 87;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Abmelden hält jetzt zuverlässig: Eine übrig gebliebene Sitzung im Browser meldet dich nicht mehr unbemerkt wieder an.',
     'iPhone-App: Konto erstellen und Anmelden blieben auf „Erstelle Konto …“ hängen – behoben. Kommt keine Antwort vom Anmeldedienst, erscheint jetzt eine klare Meldung statt eines hängenden Knopfs.',
     'Leichterer Einstieg für neue Spieler: „Erste Schritte“ auf der Spielen-Seite (erstes Match, Training, Karriere) und „Deine ersten Wochen“ in einer neuen Karriere (erstes Turnier, Postfach, Profi, Rangliste) – jede Aufgabe hakt sich selbst ab. Im ersten Match erklärt ein kurzer Hinweis die Score-Eingabe.',
     'Feinschliff fürs iPhone: Namen in Ranglisten werden nicht mehr mit „…“ abgekürzt (Gesamtwert und Form stehen jetzt in der zweiten Zeile), der Kalender wiederholt die Serie nicht mehr, und bei Schrift „Groß“/„Sehr groß“ brechen Texte sauber um statt abgeschnitten zu werden. Die Caller-Stimme nennt jetzt elevenlabs.io.',

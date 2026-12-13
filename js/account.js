@@ -54,6 +54,8 @@ function fbTimeout(p, ms) {
   return Promise.race([p, late]).finally(() => clearTimeout(tm));
 }
 function acctUserChanged(u) {
+  // Abgemeldet heißt abgemeldet: eine übrig gebliebene Sitzung im Browser nicht stillschweigend wieder aufnehmen
+  if (u && !SYNCM.uid && !FB.loggingIn) { try { FB.mods.U.signOut(FB.auth); } catch (e) { } FB.user = null; refreshSyncBox(); return; }
   if (u && SYNCM.uid !== u.uid) { SYNCM.uid = u.uid; SYNCM.email = u.email || ''; SYNCM.provider = (u.providerData[0] || {}).providerId || 'password'; saveSyncMeta(); }
   if (!u && SYNCM.uid) { acctForget(); toast('Vom Konto abgemeldet'); }
   refreshSyncBox();
@@ -262,20 +264,22 @@ async function acctEmail() {
   try {
     await fbLoad();
     const { U } = FB.mods;
+    FB.loggingIn = true;
     const cred = await fbTimeout(reg ? U.createUserWithEmailAndPassword(FB.auth, mail, pw) : U.signInWithEmailAndPassword(FB.auth, mail, pw), 25000);
     await acctAfterLogin(cred.user, reg);
-  } catch (e) { acctMsg(e instanceof SyncErr ? e.message : fbErr(e)); btn.disabled = false; btn.textContent = reg ? 'Konto erstellen' : 'Anmelden'; if (typeof onAppError === 'function') onAppError({ m: 'Konto: ' + (e && [e.code, e.message].filter(Boolean).join(' – ') || e) }); }
+  } catch (e) { FB.loggingIn = false; acctMsg(e instanceof SyncErr ? e.message : fbErr(e)); btn.disabled = false; btn.textContent = reg ? 'Konto erstellen' : 'Anmelden'; if (typeof onAppError === 'function') onAppError({ m: 'Konto: ' + (e && [e.code, e.message].filter(Boolean).join(' – ') || e) }); }
 }
 async function acctGoogle() {
   try {
     await fbLoad();
     const { U } = FB.mods;
+    FB.loggingIn = true;
     const cred = await U.signInWithPopup(FB.auth, new U.GoogleAuthProvider());
     await acctAfterLogin(cred.user, false);
-  } catch (e) { acctMsg(fbErr(e)); }
+  } catch (e) { FB.loggingIn = false; acctMsg(fbErr(e)); }
 }
 async function acctAfterLogin(u, isNew) {
-  FB.user = u;
+  FB.user = u; FB.loggingIn = false;
   SYNCM.uid = u.uid; SYNCM.email = u.email || ''; SYNCM.provider = (u.providerData[0] || {}).providerId || 'password';
   SYNCM.remoteAt = null; SYNCM.lastSyncAt = 0; SYNCM.auto = true;
   if (!SYNCM.device) SYNCM.device = deviceGuess();
@@ -297,8 +301,12 @@ async function acctForgot() {
 }
 async function acctLogout() {
   if (!confirm('Auf diesem Gerät abmelden?\n\nDeine Spielstände bleiben hier und in deinem Konto erhalten. Es wird nur nicht mehr abgeglichen.')) return;
-  try { await fbLoad(); await FB.mods.U.signOut(FB.auth); } catch (e) { }
-  acctForget(); SYNCM.noAcct = 1; saveSyncMeta(); toast('Abgemeldet'); go('profile');
+  FB.loggingIn = false; acctForget(); SYNCM.noAcct = 1; saveSyncMeta();   // zuerst lokal vergessen – dann nimmt nichts die Sitzung wieder auf
+  let ok = true;
+  try { await fbTimeout(fbLoad(), 20000); await fbTimeout(FB.mods.U.signOut(FB.auth), 15000); } catch (e) { ok = false; }
+  FB.user = null;
+  if (typeof rmDetach === 'function') rmDetach();
+  toast(ok ? 'Abgemeldet' : 'Abgemeldet – das Konto wird beim nächsten Start auch online abgemeldet.'); go('profile');
 }
 function acctDeleteAsk() {
   modal(`<div class="acct-m"><span class="acct-ic warn">${ic('trash', 24)}</span><h2>Konto löschen?</h2>
