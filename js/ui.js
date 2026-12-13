@@ -293,6 +293,10 @@ function boot() {
   if (typeof loadFaces === 'function') loadFaces().then(n => { if (n && typeof S !== 'undefined' && S && !AM && NAV === 'career' && $('#modal').classList.contains('hidden')) renderHub(); });
   if (typeof modBoot === 'function') modBoot().catch(() => { });
   if (typeof preloadCalls === 'function') preloadCalls();
+  if (typeof acctGate === 'function' && acctGate()) return;   // Anmeldebildschirm (account.js)
+  bootGo();
+}
+function bootGo() {
   if (!APP.profiles.length) return renderOnboarding();
   if (APP.activeMatch) return resumeMatch('app');
   if (APP.activeCricket) return resumeCricket();

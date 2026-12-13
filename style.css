@@ -4072,3 +4072,7 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 .acct-or::before, .acct-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .acct-m input { font-size: 16px; }
 .acct-m .btn.block { margin-top: 8px; }
+.acct-gate .brand { margin-top: 22px; }
+.acct-gate .card { margin-bottom: 4px; }
+.acct-gate .acct-seg { margin-top: 0; }
+.acct-gate .ob-privacy a { color: inherit; text-decoration: underline; }

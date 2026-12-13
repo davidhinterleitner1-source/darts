@@ -19,6 +19,7 @@ let SYNCM = loadSyncMeta();
 function loadSyncMeta() { try { return Object.assign({ changedAt: 0 }, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) { return { changedAt: 0 }; } }
 function saveSyncMeta() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(SYNCM)); } catch (e) { } }
 function syncOn() { return !!(SYNCM.token && SYNCM.gistId) || !!SYNCM.uid; }
+function autoSync() { return syncOn() && (SYNCM.uid ? true : !!SYNCM.auto); }   // mit Konto immer automatisch
 function gistOn() { return !!(SYNCM.token && SYNCM.gistId); }
 function deviceGuess() {
   const u = navigator.userAgent;
@@ -30,9 +31,9 @@ function markChanged() {
   if (SYNC.applying || SYNC.quiet) return;
   SYNCM.changedAt = Date.now(); saveSyncMeta();
   clearTimeout(SYNC.bTimer); SYNC.bTimer = setTimeout(() => backupMaybe(), 8000);
-  if (SYNCM.auto && syncOn()) {
+  if (autoSync()) {
     clearTimeout(SYNC.timer);
-    const wait = Math.max(45000, 5 * 60000 - (Date.now() - (SYNCM.pushAt || 0)));
+    const wait = SYNCM.uid ? 15000 : Math.max(45000, 5 * 60000 - (Date.now() - (SYNCM.pushAt || 0)));
     SYNC.timer = setTimeout(() => syncNow(false), wait);
   }
 }
@@ -528,12 +529,14 @@ async function fillDataSection() {
 function backupInit() {
   if (!SYNCM.device) { SYNCM.device = deviceGuess(); saveSyncMeta(); }
   setTimeout(() => backupMaybe(), 4000);
-  if (syncOn() && SYNCM.auto) setTimeout(() => syncNow(false), 2500);
+  if (autoSync()) setTimeout(() => syncNow(false), 2500);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       backupMaybe();
-      if (syncOn() && SYNCM.auto && (SYNCM.changedAt || 0) > (SYNCM.lastSyncAt || 0)) syncNow(false);
-    } else if (syncOn() && SYNCM.auto && Date.now() - SYNC.lastCheck > 2 * 60000) syncNow(false);
+      if (autoSync() && (SYNCM.changedAt || 0) > (SYNCM.lastSyncAt || 0)) syncNow(false);
+    } else if (autoSync() && Date.now() - SYNC.lastCheck > 2 * 60000) syncNow(false);
   });
-  window.addEventListener('online', () => { if (syncOn() && SYNCM.auto) syncNow(false); });
+  // mit Konto: jede Minute kurz nachsehen, ob ein anderes Gerät etwas Neues hat (1 kleiner Lesezugriff)
+  setInterval(() => { if (SYNCM.uid && document.visibilityState === 'visible' && !SYNC.busy && !gameOnScreen()) syncNow(false); }, 60000);
+  window.addEventListener('online', () => { if (autoSync()) syncNow(false); });
 }

@@ -131,22 +131,23 @@ async function acctSyncNow(manual) {
     const rem = await acctRead();
     let dirty = (SYNCM.changedAt || 0) > (SYNCM.lastSyncAt || 0);
     if (dirty && SYNCM.syncHash && (await stateHash(collectBackup())) === SYNCM.syncHash) { dirty = false; SYNCM.lastSyncAt = Date.now(); saveSyncMeta(); }
-    if (!rem) { await acctPush(); syncStatus('Hochgeladen'); }
+    if (!rem) { if (APP.profiles.length) { await acctPush(); syncStatus('Hochgeladen'); } else syncStatus('Noch nichts gespeichert'); }
     else if (rem.hdr.savedAt === SYNCM.remoteAt) {
-      if (dirty) { await acctPush(rem.hdr.parts); syncStatus('Hochgeladen'); if (manual) toast('Stand hochgeladen'); }
-      else { syncStatus('Alles aktuell'); if (manual) toast('Alles aktuell'); }
-    } else if (!dirty && SYNCM.remoteAt) {
-      if (!manual && gameOnScreen()) { syncStatus('Neuer Online-Stand – wird nach dem Spiel geladen'); return; }
+      if (dirty) { await acctPush(rem.hdr.parts); syncStatus('Alles gespeichert'); }
+      else syncStatus('Alles aktuell');
+    } else if (!dirty || !APP.profiles.length || (SYNCM.remoteAt ? rem.hdr.savedAt > (SYNCM.changedAt || 0) : await acctRemoteNewer(rem))) {
+      // Online ist neuer → laden (der Stand dieses Geräts wird vorher gesichert)
+      if (gameOnScreen()) { syncStatus('Neuer Stand wird nach dem Spiel geladen'); return; }
+      const had = APP.profiles.length;
       await acctPull(rem);
-      toast(`Neuerer Stand von ${esc(rem.hdr.device || 'anderem Gerät')} geladen`);
-      go(NAV === 'profile' ? 'profile' : 'play');
-      syncStatus('Online-Stand geladen');
+      if (had) toast(`Stand von ${esc(rem.hdr.device || 'anderem Gerät')} geladen`);
+      if (!ACCT_GATE) go(NAV === 'profile' ? 'profile' : NAV === 'career' ? 'career' : 'play');
+      syncStatus('Alles aktuell');
     } else {
-      // erste Verbindung mit vorhandenem Online-Stand oder auf beiden Geräten gespielt: Nutzer entscheidet
-      SYNCM.conflict = { at: rem.hdr.savedAt, device: rem.hdr.device }; saveSyncMeta();
-      syncStatus(SYNCM.remoteAt ? 'Konflikt – bitte entscheiden' : 'Online-Stand gefunden – bitte entscheiden');
-      if (manual || !SYNCM.remoteAt) showConflict(rem, null, !SYNCM.remoteAt);
-      else toast('Abgleich: auf beiden Geräten wurde gespielt – bitte unter Profil → Daten entscheiden');
+      // dieses Gerät ist neuer → hochladen; der ältere Online-Stand landet vorher in den Sicherungen
+      await acctKeepRemote(rem);
+      await acctPush(rem.hdr.parts);
+      syncStatus('Alles gespeichert');
     }
   } catch (e) {
     const m = e instanceof SyncErr ? e.message : fbErr(e);
@@ -154,6 +155,26 @@ async function acctSyncNow(manual) {
     if (manual || (e && e.code === 'auth')) toast(esc(m));
     if (!(e instanceof SyncErr)) console.warn(e);
   } finally { SYNC.busy = false; refreshSyncBox(); }
+}
+// letzte echte Spielaktivität eines Stands (Spiele, Karriere-Speicherstände) – unabhängig von bloßem Speichern
+function lastPlay(d) {
+  let t = 0;
+  for (const h of ((d.app && d.app.history) || []).slice(0, 20)) t = Math.max(t, h.at || 0);
+  for (const v of Object.values(d.meta || {})) if (v && typeof v === 'object') t = Math.max(t, v.updated || 0);
+  return t;
+}
+// erstes Anmelden auf diesem Gerät, beide Seiten haben Daten: der zuletzt gespielte Stand gewinnt
+async function acctRemoteNewer(rem) {
+  try { return lastPlay(await acctDownload(rem)) >= lastPlay(collectBackup()); }
+  catch (e) { return true; }
+}
+// älteren Online-Stand als Sicherung auf diesem Gerät ablegen, bevor er überschrieben wird
+async function acctKeepRemote(rem) {
+  try {
+    const d = await acctDownload(rem), p = await packJSON(d);
+    await BDB.add({ at: Date.now(), reason: 'Online-Stand von ' + (rem.hdr.device || 'anderem Gerät'), enc: p.enc, bytes: p.bytes, size: p.bytes.length, raw: p.size, sum: backupSummary(d) });
+    await pruneSnaps();
+  } catch (e) { console.warn('Online-Stand nicht gesichert', e); }
 }
 async function acctResolve(how) {
   SYNC.busy = true; syncStatus(how === 'pull' ? 'Lade Online-Stand …' : 'Lade hoch …');
@@ -167,24 +188,49 @@ async function acctResolve(how) {
 }
 
 /* ---------------- Anmelden, Registrieren, Abmelden ---------------- */
-let ACCT_MODE = 'in';
-function acctLogin(mode) {
-  ACCT_MODE = mode || ACCT_MODE;
-  const reg = ACCT_MODE === 'up';
-  modal(`<div class="acct-m"><span class="acct-ic">${ic('cloud', 26)}</span><h2>${reg ? 'Konto erstellen' : 'Anmelden'}</h2>
-    <p class="hint nomt">Mit einem Konto sind deine Spielstände, Profile und Fotos auf iPhone, PC und Website automatisch gleich – und sicher, falls ein Gerät verloren geht.</p>
-    <div class="seg acct-seg"><button class="${reg ? '' : 'on'}" onclick="acctLogin('in')">Anmelden</button><button class="${reg ? 'on' : ''}" onclick="acctLogin('up')">Neues Konto</button></div>
-    <button class="btn block acct-g" onclick="acctGoogle()"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.7-4.9H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.4a7.2 7.2 0 0 1 0-4.7V6.6H1.3a12 12 0 0 0 0 10.9l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg> Mit Google ${reg ? 'registrieren' : 'anmelden'}</button>
+let ACCT_MODE = 'in', ACCT_GATE = false;
+const G_LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.7-4.9H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.4a7.2 7.2 0 0 1 0-4.7V6.6H1.3a12 12 0 0 0 0 10.9l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>';
+function acctFormHTML(reg) {
+  return `<div class="seg acct-seg"><button class="${reg ? '' : 'on'}" onclick="acctLogin('in')">Anmelden</button><button class="${reg ? 'on' : ''}" onclick="acctLogin('up')">Neues Konto</button></div>
+    <button class="btn block acct-g" onclick="acctGoogle()">${G_LOGO} Mit Google ${reg ? 'registrieren' : 'anmelden'}</button>
     <div class="acct-or"><span>oder mit E-Mail</span></div>
     <label>E-Mail</label><input id="ac_mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(SYNCM.email || '')}">
     <label>Passwort${reg ? ' (mind. 6 Zeichen)' : ''}</label><input id="ac_pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}">
     ${reg ? '<label>Passwort wiederholen</label><input id="ac_pw2" type="password" autocomplete="new-password">' : ''}
     <div id="ac_msg" class="hint redt"></div>
     <button class="btn primary block" id="ac_go" onclick="acctEmail()">${reg ? 'Konto erstellen' : 'Anmelden'}</button>
-    ${reg ? '' : '<button class="btn ghost block" onclick="acctForgot()">Passwort vergessen?</button>'}
+    ${reg ? '' : '<button class="btn ghost block" onclick="acctForgot()">Passwort vergessen?</button>'}`;
+}
+function acctLogin(mode) {
+  ACCT_MODE = mode || ACCT_MODE;
+  const reg = ACCT_MODE === 'up';
+  if (ACCT_GATE) return acctGateRender();
+  modal(`<div class="acct-m"><span class="acct-ic">${ic('cloud', 26)}</span><h2>${reg ? 'Konto erstellen' : 'Anmelden'}</h2>
+    <p class="hint nomt">Mit einem Konto sind deine Spielstände, Profile und Fotos auf iPhone, PC und Website automatisch gleich – und sicher, falls ein Gerät verloren geht.</p>
+    ${acctFormHTML(reg)}
     <p class="hint">Gespeichert wird bei Google Firebase in Frankfurt. Nur du kannst deine Daten lesen. Mehr dazu in der <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
     <button class="btn block" onclick="closeModal()">Abbrechen</button></div>`);
 }
+/* Startbildschirm: erscheint beim Öffnen, solange man weder angemeldet ist noch „ohne Konto“ gewählt hat */
+function acctGate() {
+  if (acctOn() || SYNCM.noAcct || gistOn()) return false;
+  ACCT_GATE = true; acctGateRender(); return true;
+}
+function acctGateRender() {
+  const reg = ACCT_MODE === 'up';
+  show(`<div class="page onboard acct-gate">
+    <div class="brand">${boardSVG(64)}<div><h1>Darts</h1><span>Für das echte Board</span></div></div>
+    <p class="lead">${reg ? 'Erstelle ein Konto' : 'Melde dich an'} – deine Karriere, Statistiken und Profile sind dann auf iPhone, PC und Website immer auf dem gleichen Stand.</p>
+    <div class="card acct-m">${acctFormHTML(reg)}</div>
+    <button class="btn ghost block" onclick="acctSkip()">Ohne Konto spielen</button>
+    <p class="ob-privacy">${ic('lock', 13)} <span>Gespeichert bei Google Firebase in Frankfurt, nur für dich lesbar · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></span></p>
+  </div>`);
+}
+function acctSkip() {
+  if (APP.profiles.length && !confirm('Ohne Konto spielen?\n\nDeine Daten bleiben nur auf diesem Gerät. Anmelden kannst du dich später jederzeit unter Profil → Daten.')) return;
+  SYNCM.noAcct = 1; saveSyncMeta(); acctGateDone();
+}
+function acctGateDone() { if (!ACCT_GATE) return; ACCT_GATE = false; bootGo(); }
 function acctMsg(t) { const el = document.getElementById('ac_msg'); if (el) el.textContent = t; }
 async function acctEmail() {
   const mail = ($('#ac_mail').value || '').trim(), pw = $('#ac_pw').value, reg = ACCT_MODE === 'up';
@@ -213,10 +259,13 @@ async function acctAfterLogin(u, isNew) {
   SYNCM.remoteAt = null; SYNCM.lastSyncAt = 0; SYNCM.auto = true;
   if (!SYNCM.device) SYNCM.device = deviceGuess();
   saveSyncMeta();
-  closeModal();
+  delete SYNCM.noAcct;
+  saveSyncMeta();
+  if (!ACCT_GATE) closeModal();
   toast(isNew ? 'Konto erstellt' : 'Angemeldet');
   await acctSyncNow(true);
-  if (typeof go === 'function' && NAV === 'profile') go('profile');
+  if (ACCT_GATE) acctGateDone();
+  else if (typeof go === 'function' && NAV === 'profile') go('profile');
 }
 async function acctForgot() {
   const mail = ($('#ac_mail').value || '').trim();
@@ -227,7 +276,7 @@ async function acctForgot() {
 async function acctLogout() {
   if (!confirm('Auf diesem Gerät abmelden?\n\nDeine Spielstände bleiben hier und in deinem Konto erhalten. Es wird nur nicht mehr abgeglichen.')) return;
   try { await fbLoad(); await FB.mods.U.signOut(FB.auth); } catch (e) { }
-  acctForget(); toast('Abgemeldet'); go('profile');
+  acctForget(); SYNCM.noAcct = 1; saveSyncMeta(); toast('Abgemeldet'); go('profile');
 }
 function acctDeleteAsk() {
   modal(`<div class="acct-m"><span class="acct-ic warn">${ic('trash', 24)}</span><h2>Konto löschen?</h2>
@@ -253,14 +302,12 @@ async function acctDelete() {
 function acctBoxHTML() {
   if (!acctOn()) return `<div class="sg-pad"><div class="sg-tip flat">${sgIc('cloud', 'c-blue')}<p>Melde dich an, und deine Spielstände sind auf iPhone, PC und Website automatisch gleich – mit E-Mail oder Google, ohne Token oder Extra-Passwort.</p></div>
     <button class="btn primary block" onclick="acctLogin('in')">Anmelden</button><button class="btn block" onclick="acctLogin('up')">Konto erstellen</button>
-    ${SYNCM.token ? '' : `<button class="btn ghost block sm" onclick="syncSetup()">Stattdessen über GitHub abgleichen</button>`}</div>`;
+    </div>`;
   return `${sgStat('Konto', esc(SYNCM.email || 'angemeldet') + (SYNCM.provider === 'google.com' ? ' · Google' : ''))}
-    ${sgStat('Status', esc(SYNC.status || (SYNCM.conflict ? 'Konflikt – bitte entscheiden' : 'Verbunden')), 'sy_status', SYNCM.conflict ? 'warn' : 'ok')}
-    ${sgStat('Letzter Abgleich', agoText(SYNCM.lastSyncAt))}
-    ${sgStat('Online-Stand', SYNCM.remoteAt ? esc(SYNCM.remoteDevice || '?') + ' · ' + fmtDT(SYNCM.remoteAt) : '–')}
+    ${sgStat('Abgleich', esc(SYNC.status || 'Automatisch'), 'sy_status', 'ok')}
+    ${sgStat('Zuletzt gespeichert', agoText(SYNCM.lastSyncAt))}
     ${sgStat('Dieses Gerät', esc(SYNCM.device || deviceGuess()))}
-    ${sgSwitch('clock', 'c-green', 'Automatisch abgleichen', 'beim Öffnen und nach dem Spielen', SYNCM.auto, 'SYNCM.auto=this.checked;saveSyncMeta()')}
-    <div class="sg-pad"><button class="btn primary block" onclick="syncNow(true)">Jetzt abgleichen</button>
-    <button class="btn block" onclick="acctLogout()">Abmelden</button>
+    <p class="sg-foot">Deine Daten werden automatisch gespeichert – beim Öffnen, nach jeder Änderung und beim Schließen der App. Ältere Stände findest du oben unter „Automatische Sicherungen“.</p>
+    <div class="sg-pad"><button class="btn block" onclick="acctLogout()">Abmelden</button>
     <button class="btn ghost block sm redt" onclick="acctDeleteAsk()">Konto löschen</button></div>`;
 }
