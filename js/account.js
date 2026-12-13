@@ -30,12 +30,15 @@ function fbLoad() {
     late.catch(() => { });
     const [A, U, D] = await Promise.race([Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]), late]).finally(() => clearTimeout(tm));
     FB.mods = { A, U, D };
-    FB.app = A.initializeApp(FB_CFG);
-    try { FB.auth = U.initializeAuth(FB.app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence], popupRedirectResolver: U.browserPopupRedirectResolver }); }
+    FB.app = A.getApps().length ? A.getApp() : A.initializeApp(FB_CFG);
+    // In der iPhone-App (WKWebView) lädt der Baustein für Google-Anmeldefenster eine unsichtbare Google-Seite,
+    // die dort nie ankommt – Firebase wartet dann endlos. In der App gibt es keinen Google-Login, also weglassen.
+    const native = typeof isNative === 'function' && isNative();
+    try { FB.auth = U.initializeAuth(FB.app, native ? { persistence: U.indexedDBLocalPersistence } : { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence], popupRedirectResolver: U.browserPopupRedirectResolver }); }
     catch (e) { FB.auth = U.getAuth(FB.app); }
     FB.auth.languageCode = 'de';
     FB.db = D.getFirestore(FB.app);
-    await new Promise(res => { const off = U.onAuthStateChanged(FB.auth, u => { FB.user = u; off(); res(); }); });
+    await fbTimeout(new Promise(res => { const off = U.onAuthStateChanged(FB.auth, u => { FB.user = u; off(); res(); }); }), 15000);
     U.onAuthStateChanged(FB.auth, u => { FB.user = u; acctUserChanged(u); });
     return FB;
   })();
@@ -43,6 +46,13 @@ function fbLoad() {
   return FB.ready;
 }
 function acctOn() { return !!SYNCM.uid; }
+// nie endlos warten: kommt keine Antwort, gibt es eine klare Meldung statt eines hängenden Knopfs
+function fbTimeout(p, ms) {
+  let tm;
+  const late = new Promise((_, rej) => { tm = setTimeout(() => rej(new SyncErr('net', 'Keine Antwort vom Anmeldedienst – bitte Internet prüfen und gleich nochmal versuchen.')), ms); });
+  late.catch(() => { });
+  return Promise.race([p, late]).finally(() => clearTimeout(tm));
+}
 function acctUserChanged(u) {
   if (u && SYNCM.uid !== u.uid) { SYNCM.uid = u.uid; SYNCM.email = u.email || ''; SYNCM.provider = (u.providerData[0] || {}).providerId || 'password'; saveSyncMeta(); }
   if (!u && SYNCM.uid) { acctForget(); toast('Vom Konto abgemeldet'); }
@@ -252,9 +262,9 @@ async function acctEmail() {
   try {
     await fbLoad();
     const { U } = FB.mods;
-    const cred = reg ? await U.createUserWithEmailAndPassword(FB.auth, mail, pw) : await U.signInWithEmailAndPassword(FB.auth, mail, pw);
+    const cred = await fbTimeout(reg ? U.createUserWithEmailAndPassword(FB.auth, mail, pw) : U.signInWithEmailAndPassword(FB.auth, mail, pw), 25000);
     await acctAfterLogin(cred.user, reg);
-  } catch (e) { acctMsg(fbErr(e)); btn.disabled = false; btn.textContent = reg ? 'Konto erstellen' : 'Anmelden'; }
+  } catch (e) { acctMsg(e instanceof SyncErr ? e.message : fbErr(e)); btn.disabled = false; btn.textContent = reg ? 'Konto erstellen' : 'Anmelden'; if (typeof onAppError === 'function') onAppError({ m: 'Konto: ' + (e && [e.code, e.message].filter(Boolean).join(' – ') || e) }); }
 }
 async function acctGoogle() {
   try {
@@ -274,7 +284,8 @@ async function acctAfterLogin(u, isNew) {
   saveSyncMeta();
   if (!ACCT_GATE) closeModal();
   toast(isNew ? 'Konto erstellt' : 'Angemeldet');
-  await acctSyncNow(true);
+  // Konto steht – der erste Abgleich darf den Start nicht aufhalten, er läuft sonst später automatisch nach
+  await fbTimeout(Promise.resolve().then(() => acctSyncNow(true)), 20000).catch(() => { });
   if (ACCT_GATE) acctGateDone();
   else if (typeof go === 'function' && NAV === 'profile') go('profile');
 }
