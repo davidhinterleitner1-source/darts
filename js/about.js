@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 75;
+const APP_BUILD = 76;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Aufgeräumt: Das Design-Stylesheet ist um überholte und doppelte Regeln erleichtert – die App lädt etwas schneller, sieht aber exakt gleich aus.',
     'Mehr Platz: Karrieren und Fotos liegen jetzt im großen Gerätespeicher statt im kleinen Browser-Speicher (ca. 5 MB). Lange Karrieren in allen drei Speicherplätzen sind damit kein Problem mehr. Bestehende Spielstände ziehen beim ersten Start automatisch um.',
     'Schneller und sicherer: Der Online-Abgleich lädt während eines Spiels nicht mehr ständig hoch, sondern erst danach. Ein Stand von einem anderen Gerät wird nur übernommen, wenn er komplett passt – sonst bleibt alles wie es war. Die Weltrangliste öffnet etwa dreimal so schnell.',
     'Fernduell wie ein normales Match: X01 mit Sätzen, Legs und Double-In oder Cricket – gleiche Anzeige, Statistik und Caller, Revanche mit einem Tipp. Freunde jetzt mit Freundschaftsanfrage zum Annehmen oder Ablehnen.',
