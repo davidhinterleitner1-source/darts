@@ -4008,3 +4008,51 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 .cal-months button { min-height: 40px; }   /* Scrollleiste schneidet über, daher echte Höhe */
 .modesw button::after { inset: -7px 0; }
 .rk-nav button { min-height: 42px; }   /* schneidet über, daher echte Höhe statt unsichtbarer Fläche */
+
+/* ---------- Match: immer auf eine Seite (Stufen setzt fitScreen in match.js) ---------- */
+.match.fit1 .tvg { display: none; }
+.match.fit2 .sb .pl { padding: 8px 10px 8px; }
+.match.fit2 .sb .pl .rem { font-size: clamp(44px, 15vw, 62px); margin-top: 2px; }
+.match.fit2 .sbar.v6 { margin-top: 6px; }
+.match.fit3 .keys { gap: 5px; }
+.match.fit3 .keys button { height: 46px; }
+.match.fit3 .keys button:not(.fn) { font-size: 26px; }
+.match.fit3 .quick button { height: 35px; font-size: 17px; }
+.match.fit3 .disp { margin-bottom: 6px; }
+.match.fit3 .modesw { margin-bottom: 5px; }
+.match.fit4 .vlog { display: none; }
+.match.fit4 .mhead { padding-top: calc(var(--sat) + 4px); padding-bottom: 4px; }
+.match.fit4 .input { padding-top: 6px; }
+.match.fit5 .keys button { height: 42px; }
+.match.fit5 .keys button:not(.fn) { font-size: 24px; }
+.match.fit5 .quick button { height: 32px; }
+.match.fit5 .modesw button { padding-top: 4px; padding-bottom: 4px; }
+.match.fit5 .sb .pl .rem { font-size: clamp(40px, 13vw, 52px); }
+.match.fit5 .sb .pl .pn { margin-bottom: 0; }
+.match.fit5 .sb .pl .ps { padding-top: 4px; }
+/* Stufe 6: Legs-Leiste weg, Legs/Sätze stehen dann in den Spielerkarten */
+.match.fit6 .sbar { display: none; }
+.match.fit6 .sb.n2 .pl .ls { display: flex !important; margin-top: 4px; }
+.match.fit6 .sb.n2 .pl .ls > span:not(.din):not(.mdart) { display: inline; }
+/* Stufe 7: nur bei 3–4 Spielern oder Großanzeige auf kleinen iPhones */
+.match.fit7 .sb:not(.n2) .pl .ps, .match.fit7 .sb:not(.n2) .pl .co { display: none; }
+.match.fit7 .sb:not(.n2) { gap: 6px; padding-top: 6px; }
+.match.fit7 .sb:not(.n2) .pl { padding: 6px 10px; }
+.match.fit7 .sb:not(.n2) .pl .rem { font-size: 40px; margin-top: 0; }
+.match.fit7.bigview .sb .pl.on .rem { font-size: min(22vw, 100px); }
+.match.fit7.bigview .sb .pl.on .co { font-size: 20px; margin-top: 2px; }
+.match.fit7.bigview .sb .pl.on .cop { font-size: 20px; padding: 4px 8px 3px; }
+/* Cricket: dieselben Stufen */
+.match.cricket.fit1 .crrow { height: 41px; }
+.match.cricket.fit2 .crk { height: 50px; }
+.match.cricket.fit2 .crb .crhead { margin-bottom: 4px; }
+.match.cricket.fit3 .crrow { height: 37px; }
+.match.cricket.fit3 .crslots span { height: 34px; }
+.match.cricket.fit4 .crk { height: 46px; }
+.match.cricket.fit4 .crmult button { height: 36px; }
+.match.cricket.fit5 .crrow { height: 33px; }
+.match.cricket.fit5 .crb .crh { padding-top: 5px; padding-bottom: 4px; }
+.match.cricket.fit6 .crk { height: 42px; font-size: 26px; }
+.match.cricket.fit6 .crk.miss { font-size: 13px; }
+.match.cricket.fit7 .crrow { height: 30px; }
+.match.fit7.bigview .sb .pl, .match.fit7.bigview .sb .pl.on { padding-top: 6px; padding-bottom: 6px; }

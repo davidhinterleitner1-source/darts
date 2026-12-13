@@ -170,11 +170,12 @@ function renderCricket() {
       <div class="ai-throw cr-wait ${cp.remote && !G.done ? 'rm-wait' : ''}"><div class="ai-k"><span class="kicker">${G.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${G.done ? 'Spiel beendet' : esc(cp.name)}</b></div>
       ${cp.remote && !G.done ? `<div class="rm-w"><i class="du-spin sm"></i><span>wirft an seinem Board …</span></div>${typeof rmCanUndo === 'function' && rmCanUndo('cr') ? `<button class="btn sm ghost" onclick="crBack()">${ic('undo', 16)} Letzte Aufnahme korrigieren</button>` : ''}` : ''}</div></div>`;
   }
-  show(`<div class="match cricket">
+  show(`<div class="match cricket${typeof fitCls === 'function' ? fitCls('cr') : ''}">
     <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div>${voiceBtn()}</div>
     ${board}
     ${input}
   </div>`);
+  if (typeof fitScreen === 'function') fitScreen('cr');
 }
 function crDartLabel(d) {
   if (!d.n) return d.miss ? `<small>${d.miss}</small>` : '–';

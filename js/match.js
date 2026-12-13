@@ -279,7 +279,7 @@ function renderMatch() {
       ${rmt ? `<div class="rm-w"><i class="du-spin sm"></i><span>wirft an seinem Board …</span></div>${typeof rmCanUndo === 'function' && rmCanUndo('x01') ? `<button class="btn sm ghost" onclick="undo()">${ic('undo', 16)} Letzte Aufnahme korrigieren</button>` : ''}`
         : `<div class="darts"><span class="e"></span><span class="e"></span><span class="e"></span></div><div class="sum" id="aisum">&nbsp;</div>`}</div></div>`;
   }
-  show(`<div class="match ${big ? 'bigview' : ''}"${typeof venueStyle === 'function' ? venueStyle() : ''}>
+  show(`<div class="match ${big ? 'bigview' : ''}${fitCls('x01')}"${typeof venueStyle === 'function' ? venueStyle() : ''}>
     <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${typeof venueTag === 'function' ? venueTag() : ''}${esc(sub)} · ${legInfo}</span></div>
       ${voiceBtn()}<button class="${big ? 'on' : ''}" onclick="toggleBig()" title="Großanzeige">${ic('expand')}</button></div>
     <div class="sb n${n}">${M.p.map((_, i) => pl(i)).join('')}</div>
@@ -288,6 +288,30 @@ function renderMatch() {
     <div class="vlog">${vlog}</div>
     ${input}
   </div>`);
+  fitScreen('x01');
+}
+
+/* ---------------- Alles auf eine Seite ----------------
+   Ragt das Match über den Bildschirm hinaus (kleines iPhone, Notch, Home-Leiste),
+   wird stufenweise kompakter gezeichnet (Klassen fit1 … fit7), bis nichts mehr
+   gescrollt werden muss. Die Stufe wird je Bildschirm und Spielart gemerkt, damit
+   die Ansicht beim Weiterspielen nicht springt. */
+const FIT_LVL = {};
+const FIT_MAX = 7;
+function fitKey(kind) {
+  const G = kind === 'cr' ? CG : AM && AM.M;
+  const n = G ? (kind === 'cr' ? G.players.length : G.p.length) : 0;
+  return [kind, innerWidth, innerHeight, n, kind === 'x01' && G && G.fmt.sets ? 1 : 0, setting('dartInput') ? 1 : 0, setting('bigView') ? 1 : 0, APP.settings.fontSize || ''].join('|');
+}
+function fitCls(kind) { let s = ''; for (let i = 1; i <= (FIT_LVL[fitKey(kind)] || 0); i++) s += ' fit' + i; return s; }
+function fitScreen(kind) {
+  const m = document.querySelector('#app .match'); if (!m) return;
+  // nur messen, wenn die Eingabe zu sehen ist (am Zug) – die Bot-Anzeige ist kleiner und übernimmt die Stufe
+  if (!m.querySelector('.modesw, .crmult')) return;
+  const k = fitKey(kind), over = () => document.documentElement.scrollHeight > innerHeight;
+  let l = FIT_LVL[k] || 0;
+  while (over() && l < FIT_MAX) { l++; m.classList.add('fit' + l); }
+  FIT_LVL[k] = l;
 }
 function modeSwitch() {
   const d = setting('dartInput');
