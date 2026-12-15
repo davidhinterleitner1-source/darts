@@ -316,7 +316,7 @@ function renderCup() {
   const nx = open.find(x => !(C.players[x.a].t === 'b' && C.players[x.b].t === 'b'));
   let hero = '';
   if (C.done) {
-    hero = `<div class="cup-champ"><span class="kicker">${C.type === 'ko' ? 'Turniersieger' : 'Meister'}</span>
+    hero = `<div class="cup-champ">${typeof champCupSVG === 'function' ? `<div class="cup-trophy">${champCupSVG(62)}</div>` : ''}<span class="kicker">${C.type === 'ko' ? 'Turniersieger' : 'Meister'}</span>
       ${avatar(cupSide(C.players[C.champ]), 84, 'ring')}<h2>${esc(cupName(C, C.champ))}</h2>
       <button class="btn primary" onclick="cupFinish()">Turnier abschließen</button></div>`;
   } else if (nx) {

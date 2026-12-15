@@ -11,7 +11,7 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const SEASONS = +(process.argv[2] || 3), AVG = +(process.argv[3] || 48);
 const ROOT = path.join(__dirname, '..');
-const FILES = ['kv', 'core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'feel', 'seasonplus', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods', 'onboard'];
+const FILES = ['kv', 'core', 'career', 'wcup', 'story', 'pro', 'tv', 'paths', 'brand', 'gear', 'life', 'feel', 'seasonplus', 'extras', 'attrs', 'world', 'board', 'logos', 'calls', 'storage', 'faces', 'mods', 'onboard', 'moments'];
 
 // Browser-Speicher nachbauen, mit einstellbarer Grenze
 const store = {}; let quota = Infinity;

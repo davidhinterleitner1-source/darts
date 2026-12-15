@@ -240,11 +240,25 @@ function acctGate() {
   if (acctOn() || gistOn()) return false;
   ACCT_GATE = true; acctGateRender(); return true;
 }
+// Dart für die Eröffnung: Spitze links bei (0|13), fliegt entlang seiner Achse ins Bull
+const AG_DART = `<svg class="ag-dart" width="112" height="26" viewBox="0 0 120 26" aria-hidden="true"><defs>
+  <linearGradient id="agB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f7fa"/><stop offset=".5" stop-color="#8e96a6"/><stop offset="1" stop-color="#3a404c"/></linearGradient>
+  <linearGradient id="agF" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset=".5" stop-color="#ff3d2e"/><stop offset="1" stop-color="#a5150e"/></linearGradient></defs>
+  <path d="M0 13 L17 11.4 L17 14.6 Z" fill="#d7dce5"/><rect x="17" y="8.6" width="30" height="8.8" rx="3.4" fill="url(#agB)"/>
+  <path d="M23 9v8M27 9v8M31 9v8M35 9v8M39 9v8" stroke="rgba(0,0,0,.32)" stroke-width="1.1"/>
+  <rect x="47" y="11" width="25" height="4" rx="1.6" fill="#1d2129"/><path d="M70 13 L95 1.5 L118 3 L99 13 L118 23 L95 24.5 Z" fill="url(#agF)"/>
+  <path d="M70 13 L118 3 M70 13 L118 23" stroke="rgba(255,255,255,.25)" stroke-width=".8"/></svg>`;
+let AG_SEEN = false;   // Einschlag nur beim ersten Anzeigen, nicht bei jedem Umschalten Anmelden/Neues Konto
 function acctGateRender() {
-  const reg = ACCT_MODE === 'up';
-  show(`<div class="page onboard acct-gate">
-    <div class="brand">${boardSVG(64)}<div><h1>Darts</h1><span>Für das echte Board</span></div></div>
-    <p class="lead">${reg ? 'Erstelle ein Konto' : 'Melde dich an'} – deine Karriere, Statistiken und Profile sind dann auf iPhone, PC und Website immer auf dem gleichen Stand.</p>
+  const reg = ACCT_MODE === 'up', still = AG_SEEN; AG_SEEN = true;
+  show(`<div class="page onboard acct-gate ${still ? 'ag-still' : ''}">
+    <div class="ag-hero">
+      <div class="ag-stage"><div class="ag-board">${boardSVG(150)}<i class="ag-burst"></i>${AG_DART}</div></div>
+      <h1 class="ag-title">Darts <em>Career</em></h1>
+      <p class="ag-tag">Von der Q-School bis zur WM – jedes Match wirfst du selbst am echten Board.</p>
+      <div class="ag-chips"><span>${ic('trophy', 14)}Karriere</span><span>${ic('train', 14)}Training</span><span>${ic('users', 14)}Online-Duelle</span></div>
+    </div>
+    <p class="lead ag-lead">${reg ? 'Erstelle ein Konto' : 'Melde dich an'} – Karriere, Statistiken und Profile sind dann auf iPhone, PC und Website immer auf dem gleichen Stand.</p>
     <div class="card acct-m">${acctFormHTML(reg)}</div>
     <p class="ob-privacy">${ic('lock', 13)} <span>Gespeichert bei Google Firebase in Frankfurt, nur für dich lesbar · <a href="${privacyURL()}" target="_blank" rel="noopener">Datenschutz</a></span></p>
   </div>`);

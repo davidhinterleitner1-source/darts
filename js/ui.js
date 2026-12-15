@@ -27,6 +27,9 @@ function show(html) {
   }
   if (typeof setAwake === 'function') setAwake(isMatch);
   fitTitles(app);
+  if (typeof navGlide === 'function') navGlide();
+  if (!same && typeof countUp === 'function') countUp(app);
+  if (typeof drawCharts === 'function') drawCharts(app);
   if (typeof a11yLabels === 'function') a11yLabels(app);
 }
 // lange Titel oben (z. B. lange Turniernamen) und Knöpfe wie „Zum nächsten Turnier“ lieber etwas kleiner schreiben als abschneiden
@@ -1580,6 +1583,16 @@ function renderTourResult() {
   if (T.stage === 'wcup') {
     const won = T.winner === T.userTeam, Wt = T.teams[T.winner];
     const mine = S.history.find(x => x.season === S.season && x.name === T.name);
+    if (won && typeof champStageHTML === 'function') {
+      show(`<div class="result won champ">${champStageHTML()}
+        <span class="ch-kick">${ic('trophy', 14)} Champion</span>
+        <span class="kicker">${esc(tierName('wcup'))} · KW ${ev.kw} · ${seasonYear()}</span><h1 class="ch-title">${esc(T.name)}</h1>
+        <div class="ch-who"><span class="fl ch-flag">${flagOf(Wt.c)}</span><div><b>${Wt.p.map(id => esc(P(id).user ? U().name : P(id).name)).join(' & ')}</b><small>Ihr gewinnt den ${esc(evName('wcup', 'Nations Cup'))}</small></div></div>
+        ${mine ? `<div class="statline"><div><b>${esc(mine.res)}</b><span>Euer Ergebnis</span></div><div><b data-count="${mine.prize}" data-fmt="money" data-delay="1000">${money(mine.prize)}</b><span>Dein Anteil</span></div></div>` : ''}
+        <button class="btn primary block lg" onclick="TAB='home';renderHub()">Weiter</button></div>`);
+      setTimeout(confetti, 800);
+      return flushAchievements();
+    }
     show(`<div class="result ${won ? 'won' : ''}"><span class="kicker">${esc(tierName('wcup'))} · KW ${ev.kw} · ${seasonYear()}</span><h1>${esc(T.name)}</h1>
       <div class="result-av"><span class="fl" style="font-size:96px">${flagOf(Wt.c)}</span></div>
       <div class="winner-n">${won ? 'Ihr gewinnt den ' + esc(evName('wcup', 'Nations Cup')) : esc(teamName(T, T.winner))}</div>
@@ -1592,13 +1605,28 @@ function renderTourResult() {
   const mine = S.history.find(x => x.season === S.season && x.name === T.name);
   const won = T.winner === 0;
   const W = P(T.winner);
+  const qsHTML = T.type === 'qs' && !U().card ? `<p>Deine Q-School-Punkte: <b>${S.qsPts[0] || 0}</b><br><span class="mut small">Tagessieger bekommen sofort eine Tour Card, nach Tag 3 zusätzlich die besten 4 der Punkteliste.</span></p>` : '';
+  if (won && typeof champStageHTML === 'function') {
+    // Turniersieg: Pokal-Zeremonie statt schlichter Seite
+    show(`<div class="result won champ">${champStageHTML()}
+      <span class="ch-kick">${ic('trophy', 14)} Champion</span>
+      <span class="kicker">${esc(tierName(T.type))} · KW ${ev.kw} · ${seasonYear()}</span>
+      <h1 class="ch-title">${esc(T.name)}</h1>
+      <div class="ch-who">${avatar(W, 46, 'ringgold')}<div><b>${esc(W.name)}</b><small>Du gewinnst das Turnier</small></div></div>
+      ${ev.final ? `<p class="mut ch-final">Finale: ${esc(ev.final)}</p>` : ''}
+      ${qsHTML}
+      ${mine ? `<div class="statline"><div><b>${esc(mine.res)}</b><span>Dein Ergebnis</span></div><div><b data-count="${mine.prize}" data-fmt="money" data-delay="1000">${money(mine.prize)}</b><span>Preisgeld</span></div></div>` : ''}
+      <button class="btn primary block lg" onclick="TAB='home';renderHub()">Weiter</button></div>`);
+    speak(`And the winner of the ${T.name.replace(/·/g, '')} is ${U().name}!`); setTimeout(confetti, 800);
+    return flushAchievements();
+  }
   show(`<div class="result ${won ? 'won' : ''}">
     <span class="kicker">${esc(tierName(T.type))} · KW ${ev.kw} · ${seasonYear()}</span>
     <h1>${esc(T.name)}</h1>
     <div class="result-av">${avatar(W, 120, 'ringgold')}</div>
     <div class="winner-n">${won ? 'Du gewinnst das Turnier' : esc(W.name)}</div>
     <p class="mut">${won ? '' : 'gewinnt das Turnier · '}Finale ${esc(ev.final || '')}</p>
-    ${T.type === 'qs' && !U().card ? `<p>Deine Q-School-Punkte: <b>${S.qsPts[0] || 0}</b><br><span class="mut small">Tagessieger bekommen sofort eine Tour Card, nach Tag 3 zusätzlich die besten 4 der Punkteliste.</span></p>` : ''}
+    ${qsHTML}
     ${mine ? `<div class="statline"><div><b>${esc(mine.res)}</b><span>Dein Ergebnis</span></div><div><b>${money(mine.prize)}</b><span>Preisgeld</span></div></div>` : ''}
     <button class="btn primary block lg" onclick="TAB='home';renderHub()">Weiter</button></div>`);
   if (won) { speak(`And the winner of the ${T.name.replace(/·/g, '')} is ${U().name}!`); confetti(); }

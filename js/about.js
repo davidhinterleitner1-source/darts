@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 90;
+const APP_BUILD = 91;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Neues Design „Showtime“: 180er, High Finishes und Game Shot als große TV-Szenen mit Licht und Funken, Legs und Sets als TV-Tafeln, „Game on“ zum Matchstart. Der Rest zählt herunter, der geworfene Score steigt aus der Zahl auf, Checkout-Wege springen ein. Turniersiege mit Pokal-Zeremonie, Einlauf mit Scheinwerfern, neue Anmeldeseite, gleitende Navigation, Zahlen und Diagramme bauen sich auf.',
     'Englische Spracheingabe am iPhone: Scores, die das iPhone als „1:40“, „1 40“ oder „one 40“ schreibt, werden jetzt richtig als 140 erkannt.',
     'Walk-on-Song endet jetzt mit dem Einlauf (auf dem iPhone lief er bisher bis zum Schluss weiter) und spielt höchstens 40 Sekunden. Spracheingabe auch auf Englisch („one forty“, „ton eighty“, „no score“, „treble twenty“) – umstellen unter Profil → Match & Eingabe.',
     'Konto ist jetzt Pflicht: Beim ersten Start meldest du dich an oder erstellst ein Konto. Abmelden speichert deinen Spielstand im Konto, leert das Gerät und führt zurück zur Anmeldung – beim nächsten Anmelden ist alles wieder da.',

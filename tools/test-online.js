@@ -444,6 +444,21 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     B.run(`deleteSlot(3); APP.stats[APP.main] = B_STATS`);
   });
 
+  /* ---- Showtime: TV-Momente und Pokal (reine Bausteine, ohne Bildschirm) ---- */
+  await step('Showtime: 180, High Finish, Game Shot und Tafeln bekommen die richtige Szene', async () => {
+    const m = B.run(`[momentHTML('180', 'max'), momentHTML('Neun-Darter<small>Perfektes Leg</small>', 'max'), momentHTML('170<small>The Big Fish</small>', 'max co'),
+      momentHTML('Lena gewinnt<small>3–1</small>', 'win'), momentHTML('LEG – Lena<small>15 Darts</small>', ''), momentHTML('Game on<small>Bot beginnt</small>', 'opp')]`);
+    check(m[0].kind === 'bn-max' && (m[0].html.match(/<span style="--i:/g) || []).length === 3 && m[0].shake, '180 ist keine Szene mit drei Ziffern');
+    check(m[1].kind === 'bn-max gold' && m[1].ms > m[0].ms && m[1].html.includes('mx-word'), 'Neun-Darter ist nicht golden oder zu kurz');
+    check(m[2].kind === 'bn-max gold' && m[2].ms === m[0].ms && m[2].html.includes('The Big Fish'), 'High Finish ist nicht golden');
+    check(m[3].kind === 'bn-win' && m[3].html.includes('Game shot') && !m[3].shake, 'Game Shot fehlt');
+    check(m[4].kind === 'bn-plate' && m[4].html.includes('pl8-t') && m[5].html.includes('pl8 opp'), 'Leg-Tafel fehlt');
+    const cups = B.run(`[champCupSVG(150), champCupSVG(62), champStageHTML()]`);
+    const ids = cups.map(c => (c.match(/id="(ch\d+)g"/) || [])[1]);
+    check(ids[0] && ids[1] && ids[0] !== ids[1], 'Zwei Pokale teilen sich die Farbverläufe');
+    check(cups[2].includes('ch-rays') && cups[2].includes('ch-cup') && (cups[2].match(/<i style="--x:/g) || []).length === 16, 'Pokal-Bühne unvollständig');
+  });
+
   /* ---- Konto löschen räumt Online-Daten auf ---- */
   await step('Konto löschen: Karte, Code, Anfragen und eigene Duelle weg', async () => {
     await A.run('socDeleteAll()');

@@ -57,10 +57,13 @@ function sfx(kind) {
 }
 function banner(html, cls = '', ms = 1300) {
   const b = $('#banner');
-  b.innerHTML = `<div class="b ${cls}">${html}</div>`;
-  b.classList.remove('hidden');
-  clearTimeout(banner._t);
-  banner._t = setTimeout(() => b.classList.add('hidden'), ms);
+  clearTimeout(banner._t); clearTimeout(banner._o);
+  if (typeof momentHTML === 'function') {   // Szene wie im Fernsehen (moments.js)
+    const r = momentHTML(html, cls);
+    b.className = 'bn ' + r.kind; b.innerHTML = r.html; ms = Math.max(ms, r.ms || 0);
+    if (r.shake) momentShake();
+  } else { b.className = ''; b.innerHTML = `<div class="b ${cls}">${html}</div>`; }
+  banner._t = setTimeout(() => { b.classList.add('out'); banner._o = setTimeout(() => b.classList.add('hidden'), 300); }, ms);
 }
 function speedMs() { return { fast: 220, normal: 550, slow: 900 }[setting('speed')] || 550; }
 function firstName(n) { return String(n).split(' ')[0]; }
@@ -149,7 +152,7 @@ function showWalkon(players, ctx, cb) {
   if (bullOff) bullOffRound(players, ctx, hum, botI, label, cb);
   document.querySelectorAll('.walkon [data-s]').forEach(b => b.onclick = () => {
     let s = b.dataset.s;
-    if (s === 'r') { s = R.int(0, players.length - 1); toast(`${esc(players[s].name)} beginnt`); }
+    if (s === 'r') { s = R.int(0, players.length - 1); if (typeof momentHTML !== 'function') toast(`${esc(players[s].name)} beginnt`); }
     stopWalkon();
     cb(+s);
   });
@@ -204,6 +207,8 @@ function enterMatch() {
   // App wurde während der Siegeranzeige geschlossen: Ergebnis wieder zeigen statt festzuhängen
   if (AM.M.done) return setTimeout(() => { if (AM && AM.M.done && $('#modal').classList.contains('hidden')) matchEnd(); }, 300);
   if (AM.ctx.remote && typeof rmAttach === 'function') rmAttach(AM.ctx.remote.id);
+  // frisches Match: „Game on“ wie im Fernsehen, mit wer beginnt
+  if (!AM.M.log.length && typeof momentHTML === 'function') banner(`Game on<small>${esc(firstName(thrower(AM.M).name))} beginnt</small>`, thrower(AM.M).bot ? 'opp' : '', 1200);
   maybeAI(500);
 }
 function persist() {
@@ -246,7 +251,7 @@ function renderMatch() {
     let co = needIn ? { text: 'Erst ein Doppel', mine: false } : coFor(th, rem, left);
     if (!co.text && !needIn) co = { text: setupHint(rem, left), su: true };
     const last = [...M.log].reverse().find(x => x.i === i);
-    return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}"${typeof matchGearStyle === 'function' ? matchGearStyle(side) : ''}>
+    return `<div class="pl ${on ? 'on' : ''} ${side.bot ? 'opp' : ''}" data-i="${i}"${typeof matchGearStyle === 'function' ? matchGearStyle(side) : ''}>
       <div class="last ${last && last.bust ? 'bust' : ''} ${last && last.score >= 100 ? 'hi' : ''}">${last ? (last.bust ? 'BUST' : last.score) : ''}</div>
       ${on ? '<i class="onw">am Wurf</i>' : ''}
       <div class="pn">${sideBadge(side, 26)}<span class="nmx">${esc(side.name)}</span>${M.legStarter === i ? '<span class="st" title="Hat das Leg begonnen"></span>' : ''}</div>
@@ -289,6 +294,7 @@ function renderMatch() {
     ${input}
   </div>`);
   fitScreen('x01');
+  if (typeof remTween === 'function') remTween();
   if (typeof matchHintMaybe === 'function') matchHintMaybe();
 }
 
@@ -516,12 +522,15 @@ function afterVisit(ev, i, pre, flashed) {
   const who = isCareerCtx(AM.ctx) && i === 0 ? (p.team ? esc(p.name) : 'Du') : esc(sideLabel(p));
   if (ev.match) {
     const txt = isCareerCtx(AM.ctx) ? (i === 0 ? 'SIEG' : 'NIEDERLAGE') : `${who} gewinnt`;
-    banner(`${txt}<small>${scoreText(M)}</small>`, cls, 1800);
+    const mine = isCareerCtx(AM.ctx) ? i === 0 : AM.ctx.remote ? i === AM.ctx.remote.me : !p.bot;
+    banner(`${txt}<small>${scoreText(M)}</small>`, cls + (mine ? ' win' : ''), 1800);
     if (!p.bot) sfx('win');
     setTimeout(matchEnd, 1900);
     return;
   }
-  if (ev.set) banner(`SET – ${who}<small>Sets ${M.sets.join(':')}</small>`, cls, 1500);
+  // High Finish ab 100: eigene goldene Szene (170 = „The Big Fish“)
+  if ((ev.set || ev.leg) && ev.score >= 100) banner(`${ev.score}<small>${ev.score === 170 ? 'The Big Fish' : 'High Finish'} · ${ev.set ? 'Set' : 'Leg'} ${who}</small>`, 'max co', 1700);
+  else if (ev.set) banner(`SET – ${who}<small>Sets ${M.sets.join(':')}</small>`, cls, 1500);
   else if (ev.leg) banner(`LEG – ${who}<small>${ev.legDarts} Darts · ${ev.score} Checkout</small>`, cls, 1500);
   maybeAI(ev.leg ? 1700 : flashed ? 1100 : 150);
 }
@@ -684,6 +693,7 @@ function matchEnd() {
     ${canRematch() ? `<div class="row" style="margin-top:16px"><button class="btn" onclick="closeModal();finishMatch()">Fertig</button><button class="btn primary" onclick="closeModal();finishMatch(true)">${ic('undo', 18)} Revanche</button></div>`
       : `<button class="btn primary block" style="margin-top:16px" onclick="closeModal();finishMatch()">Weiter</button>`}`);
   $('#modal').dataset.lock = '1';
+  if (won && typeof confetti === 'function' && !(typeof MOM_CALM === 'function' && MOM_CALM())) setTimeout(confetti, 180);
   if (!W.bot) speak(`${W.name} wins, ${scoreText(M).replace(/–/g, ' to ')}!`);
 }
 function finishMatch(rematch) {
