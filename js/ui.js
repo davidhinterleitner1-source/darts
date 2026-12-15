@@ -299,6 +299,7 @@ function boot() {
   if (typeof loadFaces === 'function') loadFaces().then(n => { if (n && typeof S !== 'undefined' && S && !AM && NAV === 'career' && $('#modal').classList.contains('hidden')) renderHub(); });
   if (typeof modBoot === 'function') modBoot().catch(() => { });
   if (typeof preloadCalls === 'function') preloadCalls();
+  if (/[?&]showreel\b/.test(location.search) && typeof showreelStart === 'function') return showreelStart();   // Werbefilm (moments.js)
   if (typeof acctGate === 'function' && acctGate()) return;   // Anmeldebildschirm (account.js)
   bootGo();
 }

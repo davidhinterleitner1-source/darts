@@ -210,3 +210,86 @@ function drawCharts(root) {
     svg.querySelectorAll('text.cv').forEach((t, k) => t.animate && t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 460 + Math.min(k, 20) * 45, fill: 'backwards' }));
   });
 }
+
+/* =========================================================
+   Showreel: ca. 30 Sekunden Werbefilm aus den echten Szenen der App –
+   zum Filmen mit der Bildschirmaufnahme. Erfundene Spieler, nichts wird gespeichert.
+   Start: Über die App → „Showreel abspielen“ oder Adresse mit ?showreel. Tippen beendet.
+   ========================================================= */
+const SRL = { on: false, run: 0 };
+const SRL_A = { name: 'Lena Kraus', nick: 'Die Lawine', country: 'AUT', color: '#2f8a5b' };
+const SRL_B = { name: 'Oskar Ekholm', nick: 'Nordlicht', country: 'SWE', color: '#4b8fd6', bot: true, avg: 98.4 };
+function srlVeil(txt) {
+  let v = document.getElementById('srl-veil');
+  if (!v) { v = document.createElement('div'); v.id = 'srl-veil'; document.body.appendChild(v); }
+  v.innerHTML = txt || '';
+  v.onclick = () => (SRL.run ? showreelStop() : showreelPlay());
+}
+function showreelStart() {
+  if (typeof gameOnScreen === 'function' && gameOnScreen()) return toast('Erst das laufende Spiel beenden');
+  SRL.on = true; SRL.run = 0; SRL.hint = APP.settings.hintX01; APP.settings.hintX01 = 1;   // Eingabe-Hinweis nicht ins Video
+  if (typeof closeModal === 'function') closeModal();
+  show(`<div class="page srl-ready"><div class="srl-r">${boardSVG(90)}<h1>Showreel</h1>
+    <p>Starte jetzt die <b>Bildschirmaufnahme</b> (Kontrollzentrum) und tippe dann irgendwo hin.</p>
+    <p class="mut small">Ca. 30 Sekunden · Ton an für den Caller · nochmal tippen beendet</p></div></div>`);
+  srlVeil();
+}
+function showreelStop() {
+  SRL.run = 0; SRL.on = false;
+  if (SRL.hint === undefined) delete APP.settings.hintX01; else APP.settings.hintX01 = SRL.hint;
+  location.href = location.pathname;   // sauber neu laden – das echte Spiel ist unberührt
+}
+const srlWait = (ms, id) => new Promise((ok, no) => setTimeout(() => (SRL.run === id ? ok() : no('stop')), ms));
+async function showreelPlay() {
+  const id = SRL.run = Date.now();
+  srlVeil();
+  try {
+    // 1) Eröffnung: Dart ins Bull
+    show(`<div class="page onboard acct-gate srl-intro"><div class="ag-hero">
+      <div class="ag-stage"><div class="ag-board">${boardSVG(150)}<i class="ag-burst"></i>${typeof AG_DART !== 'undefined' ? AG_DART : ''}</div></div>
+      <h1 class="ag-title">Darts <em>Career</em></h1>
+      <p class="ag-tag">Deine Profikarriere – jedes Match am echten Board.</p></div></div>`);
+    sfx('dart'); await srlWait(3300, id);
+
+    // 2) Einlauf
+    const card = (p, cls) => `<div class="wo-player ${cls}">${avatar({ ...p, bot: false }, 92, 'ring' + (p.bot ? ' red' : ''))}
+      <div><div class="big">${esc(p.name)}</div><div class="nick">„${esc(p.nick)}“</div><div class="small mut"><span class="fl">${flagOf(p.country)}</span></div></div></div>`;
+    show(`<div class="walkon major srl-wo"><div class="intro">WM · Finale</div><div class="intro sub">First to 7 Sets</div>
+      ${card(SRL_B, 'opp')}<div class="vs">VS</div>${card(SRL_A, 'me')}</div>`);
+    sfx('win'); speak('Ladies and gentlemen!'); await srlWait(4000, id);
+
+    // 3) Match: Entscheidungsleg im letzten Satz
+    const M = newMatch([{ ...SRL_A }, { ...SRL_B }], { sets: 7, legs: 3, din: false }, 0, 501);
+    M.sets = [6, 6]; M.legs = [2, 2]; M.legNo = 12;
+    M.stats.forEach((s, k) => { s.points = k ? 3010 : 3120; s.darts = k ? 93 : 93; s.s180 = k ? 4 : 6; });
+    AM = { M, ctx: { kind: 'srl', title: 'WM · Finale', sub: 'Entscheidungsleg', venue: 'Wien' }, dIn: [], undo: [] };
+    FIT_LVL[fitKey('x01')] = Math.max(FIT_LVL[fitKey('x01')] || 0, innerHeight < 760 ? 4 : 3);   // gleich kompakt – kein Springen mitten im Film
+    const visit = (i, score, fin) => {
+      const ev = applyVisit(M, i, fin ? { score, finished: true, dartsUsed: 3, dblAtt: 1 } : { score });
+      renderMatch(); return ev;
+    };
+    renderMatch(); banner('Game on<small>Lena beginnt</small>', '', 1200); await srlWait(1700, id);
+    visit(0, 180); banner('180', 'max', 1200); speak('One hundred and eighty!'); await srlWait(2300, id);
+    visit(1, 140); speak('140'); await srlWait(1500, id);
+    visit(0, 180); banner('180', 'max', 1100); speak('One hundred and eighty!'); await srlWait(2200, id);
+    visit(1, 100); speak('100'); await srlWait(1500, id);
+    const ev = visit(0, 141, true);
+    banner('141<small>High Finish · Matchdart</small>', 'max co', 1500); speak(ev.match ? 'Game shot, and the match!' : 'Game shot!'); await srlWait(1900, id);
+    banner('Lena Kraus<small>gewinnt 7–6</small>', 'win', 1800); await srlWait(2300, id);
+
+    // 4) Pokal
+    AM = null;
+    show(`<div class="result won champ">${champStageHTML()}
+      <span class="ch-kick">${ic('trophy', 14)} Champion</span>
+      <span class="kicker">WM · Finale</span><h1 class="ch-title">Weltmeisterin</h1>
+      <div class="ch-who">${avatar(SRL_A, 46, 'ringgold')}<div><b>${esc(SRL_A.name)}</b><small>gewinnt 7–6 im Entscheidungsleg</small></div></div>
+      <div class="statline"><div><b>Titel</b><span>Ergebnis</span></div><div><b data-count="500000" data-fmt="money" data-delay="1000">${money(500000)}</b><span>Preisgeld</span></div></div></div>`);
+    setTimeout(confetti, 800); await srlWait(5200, id);
+
+    // 5) Abspann
+    show(`<div class="page srl-out"><div class="srl-o">${boardSVG(110)}<h1>Darts <em>Career</em></h1>
+      <p>Q-School · Tour · WM<br>Training · Online-Duelle</p><span class="srl-cta">Gratis spielen</span>
+      <small>davidhinterleitner1-source.github.io/darts</small></div></div>`);
+    SRL.run = -1;   // fertig – nächstes Tippen beendet
+  } catch (e) { if (e !== 'stop') { SRL.run = -1; throw e; } }
+}

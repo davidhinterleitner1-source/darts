@@ -457,6 +457,7 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     const ids = cups.map(c => (c.match(/id="(ch\d+)g"/) || [])[1]);
     check(ids[0] && ids[1] && ids[0] !== ids[1], 'Zwei Pokale teilen sich die Farbverläufe');
     check(cups[2].includes('ch-rays') && cups[2].includes('ch-cup') && (cups[2].match(/<i style="--x:/g) || []).length === 16, 'Pokal-Bühne unvollständig');
+    check(B.run(`typeof showreelStart === 'function' && typeof showreelPlay === 'function' && !SRL.on`), 'Showreel fehlt oder läuft ungefragt');
   });
 
   /* ---- Konto löschen räumt Online-Daten auf ---- */

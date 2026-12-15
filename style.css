@@ -4396,3 +4396,22 @@ html[data-fs="xl"] .ag-chips { display: none; }
 html[data-theme="light"] .pl8:not(.opp):not(.hot):not(.ko) { background: linear-gradient(180deg, #23262f, #111318); color: #f6f4ee; box-shadow: 0 22px 50px rgba(20,16,10,.35), 0 0 0 1px rgba(255,255,255,.06) inset; }
 html[data-theme="light"] .pl8:not(.opp):not(.hot):not(.ko) .pl8-sweep { background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.18) 50%, transparent 62%); }
 html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160, #2c313c); }
+
+/* ---------- Showreel ---------- */
+#srl-veil { position: fixed; inset: 0; z-index: 95; background: transparent; cursor: pointer; }
+.srl-ready, .srl-out { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: calc(var(--sat) + 20px) 28px calc(var(--sab) + 20px); }
+.srl-r h1 { font-size: 44px; margin: 16px 0 8px; }
+.srl-r p { max-width: 300px; margin: 6px auto; line-height: 1.45; }
+.srl-intro { min-height: 100vh; display: grid; place-items: center; }
+.srl-intro .ag-stage { transform: scale(1.25); margin-bottom: 30px; }
+.srl-intro .ag-title { font-size: 58px; }
+.walkon.srl-wo { justify-content: center; gap: 12px; }
+.walkon.srl-wo > *, .walkon.srl-wo > .intro:not(.sub) { margin-top: 0; margin-bottom: 0; }
+.walkon.srl-wo .wo-player { width: 100%; }
+.srl-o { animation: chUp .7s ease-out both; }
+.srl-o .board { filter: drop-shadow(0 0 40px rgba(255,61,46,.35)); }
+.srl-o h1 { font-size: 56px; margin: 16px 0 10px; }
+.srl-o h1 em { font-style: normal; background: var(--acc-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.srl-o p { color: var(--mut); font-size: 16px; line-height: 1.5; margin: 0 0 22px; }
+.srl-cta { display: inline-block; padding: 14px 34px; border-radius: 14px; background: var(--acc-grad); color: #fff; font-family: var(--disp); font-weight: 800; font-size: 22px; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 14px 40px rgba(255,61,46,.4); animation: chPop .6s cubic-bezier(.3,1.6,.5,1) .5s both; }
+.srl-o small { display: block; margin-top: 18px; color: var(--mut); font-size: 12.5px; }
