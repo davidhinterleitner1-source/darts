@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 93;
+const APP_BUILD = 94;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Große Zahlen in den TV-Szenen (180, High Finish, Game Shot) werden am iPhone nicht mehr oben und unten abgeschnitten.',
     'Showreel überarbeitet: zeigt jetzt auch die Karriere (Startseite, Kalender, Weltrangliste), weiche Übergänge, lange Namen passen ganz ins Bild, ohne Web-Adresse am Ende.',
     'Showreel: ca. 30 Sekunden Werbefilm aus den echten Szenen der App (Einlauf, 180er, High Finish, Pokal) – unter Über die App → „Showreel abspielen“ starten und mit der Bildschirmaufnahme filmen.',
     'Neues Design „Showtime“: 180er, High Finishes und Game Shot als große TV-Szenen mit Licht und Funken, Legs und Sets als TV-Tafeln, „Game on“ zum Matchstart. Der Rest zählt herunter, der geworfene Score steigt aus der Zahl auf, Checkout-Wege springen ein. Turniersiege mit Pokal-Zeremonie, Einlauf mit Scheinwerfern, neue Anmeldeseite, gleitende Navigation, Zahlen und Diagramme bauen sich auf.',

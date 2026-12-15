@@ -4421,3 +4421,5 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .mx-word.long, .mx.win .mx-word.long { font-size: clamp(36px, 11.5vw, 64px); }
 #srl-fade { position: fixed; inset: 0; z-index: 94; background: #05060a; opacity: 0; pointer-events: none; transition: opacity .26s ease; }
 #srl-fade.on { opacity: 1; }
+/* Verlaufsschrift: Füllung reicht über die enge Zeile hinaus – sonst schneidet iOS Ober- und Unterkante der Ziffern ab */
+.mx-num span, .mx-word { padding: .14em .04em; margin: -.14em -.04em; }
