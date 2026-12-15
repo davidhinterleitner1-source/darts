@@ -4415,3 +4415,9 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .srl-o p { color: var(--mut); font-size: 16px; line-height: 1.5; margin: 0 0 22px; }
 .srl-cta { display: inline-block; padding: 14px 34px; border-radius: 14px; background: var(--acc-grad); color: #fff; font-family: var(--disp); font-weight: 800; font-size: 22px; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 14px 40px rgba(255,61,46,.4); animation: chPop .6s cubic-bezier(.3,1.6,.5,1) .5s both; }
 .srl-o small { display: block; margin-top: 18px; color: var(--mut); font-size: 12.5px; }
+/* Szenen-Text: Kicker immer über dem Wort, lange Namen kleiner statt abgeschnitten */
+.mx-core { display: flex; flex-direction: column; align-items: center; max-width: calc(100vw - 28px); }
+.mx-word { overflow-wrap: anywhere; line-height: .92; }
+.mx-word.long, .mx.win .mx-word.long { font-size: clamp(36px, 11.5vw, 64px); }
+#srl-fade { position: fixed; inset: 0; z-index: 94; background: #05060a; opacity: 0; pointer-events: none; transition: opacity .26s ease; }
+#srl-fade.on { opacity: 1; }

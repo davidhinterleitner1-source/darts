@@ -32,7 +32,7 @@ function momentHTML(html, cls) {
     const core = digits
       ? `<div class="mx-num">${plain.split('').map((d, i) => `<span style="--i:${i}">${d}</span>`).join('')}</div>
          <div class="mx-cap">${small || MOM_CAP[plain] || ''}</div>`
-      : `<div class="mx-word">${plain}</div>${small ? `<div class="mx-cap">${small}</div>` : ''}`;
+      : `<div class="mx-word ${plain.length > 8 ? 'long' : ''}">${plain}</div>${small ? `<div class="mx-cap">${small}</div>` : ''}`;
     return { kind: 'bn-max' + (gold ? ' gold' : ''), shake: true, ms: /neun|nine/i.test(plain) ? 2600 : 1500,
       html: `<div class="mx"><i class="mx-flash"></i><i class="mx-rays"></i><i class="mx-ring"></i><i class="mx-ring r2"></i>
         <div class="mx-core">${core}</div>${momSparks(16, gold)}</div>` };
@@ -42,7 +42,7 @@ function momentHTML(html, cls) {
     const small = (String(html).match(/<small>([\s\S]*?)<\/small>/) || [])[1] || '';
     return { kind: 'bn-win', shake: false, ms: 1800,
       html: `<div class="mx win"><i class="mx-flash"></i><i class="mx-rays"></i><i class="mx-ring"></i>
-        <div class="mx-core"><div class="mx-kick">Game shot</div><div class="mx-word">${head}</div>${small ? `<div class="mx-cap">${small}</div>` : ''}</div>${momSparks(14, true)}</div>` };
+        <div class="mx-core"><div class="mx-kick">Game shot</div><div class="mx-word ${head.replace(/<[^>]+>/g, '').trim().length > 8 ? 'long' : ''}">${head}</div>${small ? `<div class="mx-cap">${small}</div>` : ''}</div>${momSparks(14, true)}</div>` };
   }
   return { kind: 'bn-plate', shake: false, ms: 0,
     html: `<div class="pl8 ${cls}"><i class="pl8-edge"></i><div class="pl8-t">${html}</div><i class="pl8-sweep"></i></div>` };
@@ -227,17 +227,43 @@ function srlVeil(txt) {
 }
 function showreelStart() {
   if (typeof gameOnScreen === 'function' && gameOnScreen()) return toast('Erst das laufende Spiel beenden');
-  SRL.on = true; SRL.run = 0; SRL.hint = APP.settings.hintX01; APP.settings.hintX01 = 1;   // Eingabe-Hinweis nicht ins Video
+  SRL.on = true; SRL.run = 0; SRL.hint = APP.settings.hintX01; APP.settings.hintX01 = 1; SRL.tour = APP.settings.tourDone; APP.settings.tourDone = 1;   // Eingabe-Hinweis nicht ins Video
   if (typeof closeModal === 'function') closeModal();
   show(`<div class="page srl-ready"><div class="srl-r">${boardSVG(90)}<h1>Showreel</h1>
     <p>Starte jetzt die <b>Bildschirmaufnahme</b> (Kontrollzentrum) und tippe dann irgendwo hin.</p>
-    <p class="mut small">Ca. 30 Sekunden · Ton an für den Caller · nochmal tippen beendet</p></div></div>`);
+    <p class="mut small">Ca. 40 Sekunden · Ton an für den Caller · nochmal tippen beendet</p></div></div>`);
   srlVeil();
+  // Karriere nur im Speicher (Platz 0 wird nie gespeichert) – dauert einen Moment, darum schon jetzt
+  SRL.career = false;
+  setTimeout(() => {
+    try {
+      newCareer({ name: SRL_A.name, nick: SRL_A.nick, country: SRL_A.country, estAvg: 92, startCard: true, diff: 'normal' }, 0);
+      S.onb = { off: 1 }; S.money = 1284500;
+      SRL.career = true;
+    } catch (e) { console.warn('Showreel ohne Karriere', e); }
+  }, 60);
+}
+// Weltrang für die Aufnahme festlegen (nur im Speicher)
+function srlRank(r, prev) {
+  const U0 = U(); U0.oomC = null;
+  const L = ranking().filter(p => p.id !== 0), x = L[Math.max(0, r - 2)], y = L[r - 1];
+  U0.oomC = r === 1 ? oom(L[0]) + 50000 : Math.round((oom(x) + oom(y)) / 2);
+  S.rankPrev = { ...(S.rankPrev || {}), 0: prev };
 }
 function showreelStop() {
   SRL.run = 0; SRL.on = false;
   if (SRL.hint === undefined) delete APP.settings.hintX01; else APP.settings.hintX01 = SRL.hint;
+  if (SRL.tour === undefined) delete APP.settings.tourDone; else APP.settings.tourDone = SRL.tour;
   location.href = location.pathname;   // sauber neu laden – das echte Spiel ist unberührt
+}
+// weicher Szenenwechsel: kurz abblenden, umbauen, aufblenden
+async function srlCut(fn, id) {
+  let f = document.getElementById('srl-fade');
+  if (!f) { f = document.createElement('div'); f.id = 'srl-fade'; document.body.appendChild(f); }
+  f.classList.add('on'); await srlWait(260, id);
+  fn(); window.scrollTo(0, 0);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  f.classList.remove('on');
 }
 const srlWait = (ms, id) => new Promise((ok, no) => setTimeout(() => (SRL.run === id ? ok() : no('stop')), ms));
 async function showreelPlay() {
@@ -245,18 +271,31 @@ async function showreelPlay() {
   srlVeil();
   try {
     // 1) Eröffnung: Dart ins Bull
-    show(`<div class="page onboard acct-gate srl-intro"><div class="ag-hero">
+    await srlCut(() => show(`<div class="page onboard acct-gate srl-intro"><div class="ag-hero">
       <div class="ag-stage"><div class="ag-board">${boardSVG(150)}<i class="ag-burst"></i>${typeof AG_DART !== 'undefined' ? AG_DART : ''}</div></div>
       <h1 class="ag-title">Darts <em>Career</em></h1>
-      <p class="ag-tag">Deine Profikarriere – jedes Match am echten Board.</p></div></div>`);
-    sfx('dart'); await srlWait(3300, id);
+      <p class="ag-tag">Deine Profikarriere – jedes Match am echten Board.</p></div></div>`), id);
+    sfx('dart'); await srlWait(2900, id);
+
+    // 2) Karriere: Startseite, Kalender, Profi, Weltrangliste
+    if (SRL.career && S && SLOT === 0) {
+      NAV = 'career';
+      srlRank(103, 131);
+      await srlCut(() => { TAB = 'home'; renderHub(); }, id);
+      banner('Deine Karriere<small>Von der Q-School bis zur WM</small>', '', 1700); await srlWait(3000, id);
+      await srlCut(() => { TAB = 'cal'; renderHub(); }, id);
+      await srlWait(700, id); window.scrollTo({ top: 420, behavior: 'smooth' }); await srlWait(1900, id);
+      srlRank(1, 2);
+      await srlCut(() => { TAB = 'rank'; renderHub(); }, id);
+      banner('Weltrang 1<small>Werde die Nummer eins</small>', 'hot', 1700); await srlWait(2900, id);
+    }
 
     // 2) Einlauf
     const card = (p, cls) => `<div class="wo-player ${cls}">${avatar({ ...p, bot: false }, 92, 'ring' + (p.bot ? ' red' : ''))}
       <div><div class="big">${esc(p.name)}</div><div class="nick">„${esc(p.nick)}“</div><div class="small mut"><span class="fl">${flagOf(p.country)}</span></div></div></div>`;
-    show(`<div class="walkon major srl-wo"><div class="intro">WM · Finale</div><div class="intro sub">First to 7 Sets</div>
-      ${card(SRL_B, 'opp')}<div class="vs">VS</div>${card(SRL_A, 'me')}</div>`);
-    sfx('win'); speak('Ladies and gentlemen!'); await srlWait(4000, id);
+    await srlCut(() => show(`<div class="walkon major srl-wo"><div class="intro">WM · Finale</div><div class="intro sub">First to 7 Sets</div>
+      ${card(SRL_B, 'opp')}<div class="vs">VS</div>${card(SRL_A, 'me')}</div>`), id);
+    sfx('win'); speak('Ladies and gentlemen!'); await srlWait(3300, id);
 
     // 3) Match: Entscheidungsleg im letzten Satz
     const M = newMatch([{ ...SRL_A }, { ...SRL_B }], { sets: 7, legs: 3, din: false }, 0, 501);
@@ -268,7 +307,7 @@ async function showreelPlay() {
       const ev = applyVisit(M, i, fin ? { score, finished: true, dartsUsed: 3, dblAtt: 1 } : { score });
       renderMatch(); return ev;
     };
-    renderMatch(); banner('Game on<small>Lena beginnt</small>', '', 1200); await srlWait(1700, id);
+    await srlCut(() => renderMatch(), id); banner('Game on<small>Lena beginnt</small>', '', 1200); await srlWait(1700, id);
     visit(0, 180); banner('180', 'max', 1200); speak('One hundred and eighty!'); await srlWait(2300, id);
     visit(1, 140); speak('140'); await srlWait(1500, id);
     visit(0, 180); banner('180', 'max', 1100); speak('One hundred and eighty!'); await srlWait(2200, id);
@@ -279,17 +318,17 @@ async function showreelPlay() {
 
     // 4) Pokal
     AM = null;
-    show(`<div class="result won champ">${champStageHTML()}
+    await srlCut(() => show(`<div class="result won champ">${champStageHTML()}
       <span class="ch-kick">${ic('trophy', 14)} Champion</span>
       <span class="kicker">WM · Finale</span><h1 class="ch-title">Weltmeisterin</h1>
       <div class="ch-who">${avatar(SRL_A, 46, 'ringgold')}<div><b>${esc(SRL_A.name)}</b><small>gewinnt 7–6 im Entscheidungsleg</small></div></div>
-      <div class="statline"><div><b>Titel</b><span>Ergebnis</span></div><div><b data-count="500000" data-fmt="money" data-delay="1000">${money(500000)}</b><span>Preisgeld</span></div></div></div>`);
+      <div class="statline"><div><b>Titel</b><span>Ergebnis</span></div><div><b data-count="500000" data-fmt="money" data-delay="1000">${money(500000)}</b><span>Preisgeld</span></div></div></div>`), id);
     setTimeout(confetti, 800); await srlWait(5200, id);
 
     // 5) Abspann
-    show(`<div class="page srl-out"><div class="srl-o">${boardSVG(110)}<h1>Darts <em>Career</em></h1>
+    await srlCut(() => show(`<div class="page srl-out"><div class="srl-o">${boardSVG(110)}<h1>Darts <em>Career</em></h1>
       <p>Q-School · Tour · WM<br>Training · Online-Duelle</p><span class="srl-cta">Gratis spielen</span>
-      <small>davidhinterleitner1-source.github.io/darts</small></div></div>`);
+      <small>Für dein echtes Board</small></div></div>`), id);
     SRL.run = -1;   // fertig – nächstes Tippen beendet
   } catch (e) { if (e !== 'stop') { SRL.run = -1; throw e; } }
 }

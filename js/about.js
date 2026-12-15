@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 92;
+const APP_BUILD = 93;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Showreel überarbeitet: zeigt jetzt auch die Karriere (Startseite, Kalender, Weltrangliste), weiche Übergänge, lange Namen passen ganz ins Bild, ohne Web-Adresse am Ende.',
     'Showreel: ca. 30 Sekunden Werbefilm aus den echten Szenen der App (Einlauf, 180er, High Finish, Pokal) – unter Über die App → „Showreel abspielen“ starten und mit der Bildschirmaufnahme filmen.',
     'Neues Design „Showtime“: 180er, High Finishes und Game Shot als große TV-Szenen mit Licht und Funken, Legs und Sets als TV-Tafeln, „Game on“ zum Matchstart. Der Rest zählt herunter, der geworfene Score steigt aus der Zahl auf, Checkout-Wege springen ein. Turniersiege mit Pokal-Zeremonie, Einlauf mit Scheinwerfern, neue Anmeldeseite, gleitende Navigation, Zahlen und Diagramme bauen sich auf.',
     'Englische Spracheingabe am iPhone: Scores, die das iPhone als „1:40“, „1 40“ oder „one 40“ schreibt, werden jetzt richtig als 140 erkannt.',
@@ -183,7 +184,7 @@ function showAbout() {
     ${sgGroup('', [
       sgLink('star', 'c-gold', 'Was ist neu', `Version ${APP_VERSION}: ${CHANGELOG[0].t}`, 'showWhatsNew()'),
       sgLink('info', 'c-blue', 'Einführung ansehen', 'Die wichtigsten Funktionen in einer Minute', 'showTutorial()'),
-      sgLink('play', 'c-red', 'Showreel abspielen', 'Ca. 30 Sekunden Werbefilm zum Filmen mit der Bildschirmaufnahme', 'showreelStart()'),
+      sgLink('play', 'c-red', 'Showreel abspielen', 'Ca. 40 Sekunden Werbefilm zum Filmen mit der Bildschirmaufnahme', 'showreelStart()'),
       sgLink('clock', n ? 'c-red' : 'c-gray', 'Fehlerprotokoll', n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} – zum Weitergeben` : 'Keine Fehler aufgetreten', 'showErrLog()'),
     ])}
     <div class="ab-sec"><h3>Datenschutz</h3><ul>
