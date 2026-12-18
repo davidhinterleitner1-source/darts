@@ -16,7 +16,16 @@ window.camHarness = async function (opts = {}) {
   function paint() {
     g.putImageData(bg, 0, 0);
     for (const d of darts) {
-      const [tx, ty] = camMap(Hb, d[0], d[1]), ex = tx + d[2], ey = ty + d[3], at = f => [tx + (ex - tx) * f, ty + (ey - ty) * f];
+      let [tx, ty] = camMap(Hb, d[0], d[1]), ex = tx + d[2], ey = ty + d[3];
+      if (opts.phys && window.__pose) {   // Dart ragt senkrecht aus dem Board – wie eine echte Kamera es sieht
+        const P = window.__pose, X0 = [0, 1, 2].map(i => d[0] * P.r1[i] + d[1] * P.r2[i] + P.t[i]), X1 = X0.map((x, i) => x + (d[5] || .55) * P.r3[i]);
+        const p0 = camProj(P, X0), p1 = camProj(P, X1); ex = tx + (p1[0] - p0[0]) * W; ey = ty + (p1[1] - p0[1]) * H;
+      }
+      if (opts.shadow) {   // weicher Schatten daneben: gleichmäßig dunkler
+        g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 7 * sc; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + (ex - tx) * .9 - 25 * sc, ty + (ey - ty) * .9 + 30 * sc); g.stroke();
+      }
+      const at = f => [tx + (ex - tx) * f, ty + (ey - ty) * f];
       g.lineCap = 'round';
       g.strokeStyle = '#cfd3d8'; g.lineWidth = 2.5 * sc; g.beginPath(); g.moveTo(tx, ty); g.lineTo(...at(.25)); g.stroke();
       g.strokeStyle = '#3a3f47'; g.lineWidth = 6 * sc; g.beginPath(); g.moveTo(...at(.25)); g.lineTo(...at(.75)); g.stroke();
@@ -33,6 +42,7 @@ window.camHarness = async function (opts = {}) {
   CAM.page = true;
   show(`<div class="page cam-page"><div class="pagehead"><div class="t"><h1>Kamera-Test</h1></div></div><div class="cam-slot"></div><div class="cam-info" id="cam-info"></div><div class="cam-darts" id="cam-darts"></div></div>`);
   camStop(); CAM.page = true; await camStart(C.captureStream(12)); CAM.page = true; camLayout();
+  window.__pose = camPose();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pol = (n, r, off = 0) => { const a = (CAM_ORDER.indexOf(n) * 18 + off) * Math.PI / 180; return [r * Math.cos(a), -r * Math.sin(a)]; };
   return { darts, hits, sleep, pol, paint };
@@ -45,7 +55,7 @@ window.camRun = async function (n = 18, opts = {}) {
   for (let i = 0; i < n; i++) {
     const seg = CAM_ORDER[(R() * 20) | 0], r = radii[(R() * radii.length) | 0], off = (R() - .5) * 10, p = T.pol(seg, r, off);
     const ang = (opts.dirs ? R() * 360 : 90 + (R() - .5) * 120) * Math.PI / 180, len = (45 + R() * 25) * (opts.scale || 1);
-    T.darts.push([p[0], p[1], Math.cos(ang) * len, Math.sin(ang) * len, ['#1e6fd6', '#e8c02a', '#d2342a', '#f2f2f2'][i % 4]]);
+    T.darts.push([p[0], p[1], Math.cos(ang) * len, Math.sin(ang) * len, ['#1e6fd6', '#e8c02a', '#d2342a', '#f2f2f2'][i % 4], .45 + R() * .2]);
     want.push(segLabel(camSeg(p[0], p[1])));
     await T.sleep(1400);
     if (T.darts.length === 3) { await T.sleep(200); T.darts.length = 0; await T.sleep(1500); }

@@ -52,7 +52,7 @@ function camSetCal(pts) {
   CAM.cal = pts && pts.length === 4 ? pts : null;
   CAM.H = CAM.cal ? camHomog(CAM.cal, CAM_CAL.map(c => c[2])) : null;
   CAM.Hi = CAM.cal ? camHomog(CAM_CAL.map(c => c[2]), CAM.cal) : null;
-  CAM.mask = null; CAM.ref = null; CAM.onBoard = [];
+  CAM.mask = null; CAM.ref = null; CAM.onBoard = []; CAM.pose = undefined;
   // nur den Bereich ums Board auswerten – mehr Pixel pro Segment
   CAM.crop = null;
   if (CAM.Hi) {
@@ -61,6 +61,37 @@ function camSetCal(pts) {
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
     if (x1 - x0 > .05 && y1 - y0 > .05) CAM.crop = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
+}
+/* Lage der Kamera aus der Kalibrierung schätzen (Brennweite über die Rechtwinkligkeit des Boards).
+   Damit weiß die App, in welche Richtung im Bild ein Dart aus dem Board „herausragt“ –
+   der Flight liegt immer auf dieser Seite, die Spitze auf der anderen. */
+function camPose() {
+  const v = CAM.video, h = CAM.Hi;
+  if (!h || !v || !v.videoWidth) return null;
+  const vw = v.videoWidth, vh = v.videoHeight, cx = vw / 2, cy = vh / 2;
+  const a = [h[0] * vw - cx * h[6], h[1] * vw - cx * h[7], h[2] * vw - cx * h[8]];
+  const b = [h[3] * vh - cy * h[6], h[4] * vh - cy * h[7], h[5] * vh - cy * h[8]];
+  const c = [h[6], h[7], h[8]];
+  const cand = [-(a[0] * a[1] + b[0] * b[1]) / (c[0] * c[1]), (a[0] * a[0] + b[0] * b[0] - a[1] * a[1] - b[1] * b[1]) / (c[1] * c[1] - c[0] * c[0])]
+    .filter(x => isFinite(x) && x > 0).map(Math.sqrt).filter(f => f > .3 * Math.max(vw, vh) && f < 6 * Math.max(vw, vh));
+  const f = cand.length ? cand.reduce((x, y) => x + y) / cand.length : .8 * Math.max(vw, vh);
+  let r1 = [a[0] / f, b[0] / f, c[0]], r2 = [a[1] / f, b[1] / f, c[1]], t = [a[2] / f, b[2] / f, c[2]];
+  const k = (t[2] < 0 ? -1 : 1) / Math.hypot(...r1);
+  [r1, r2, t] = [r1, r2, t].map(q => q.map(x => x * k));
+  let r3 = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]];
+  const n = Math.hypot(...r3); r3 = r3.map(x => x / n);
+  if (r3[0] * -t[0] + r3[1] * -t[1] + r3[2] * -t[2] < 0) r3 = r3.map(x => -x);   // zur Kamera hin = zum Werfer
+  return { f, cx, cy, vw, vh, r1, r2, r3, t };
+}
+function camProj(P, X) { return [(P.f * X[0] / X[2] + P.cx) / P.vw, (P.f * X[1] / X[2] + P.cy) / P.vh]; }
+// Richtung (in Ausschnitt-Pixeln), in die ein Dart an Board-Stelle (bx, by) aus dem Board ragt
+function camOut(bx, by) {
+  if (CAM.pose === undefined) CAM.pose = camPose();
+  const P = CAM.pose; if (!P) return null;
+  const X0 = [0, 1, 2].map(i => bx * P.r1[i] + by * P.r2[i] + P.t[i]), X1 = X0.map((x, i) => x + .5 * P.r3[i]);
+  if (X1[2] <= 0) return null;
+  const p0 = camProj(P, X0), p1 = camProj(P, X1), c = CAM.crop || { w: 1, h: 1 };
+  return [(p1[0] - p0[0]) / c.w * CAM.w, (p1[1] - p0[1]) / c.h * CAM.h];
 }
 // Pixel im Ausschnitt → Stelle im ganzen Kamerabild (0…1)
 function camN(x, y) { const c = CAM.crop || { x: 0, y: 0, w: 1, h: 1 }; return [c.x + (x + .5) / CAM.w * c.w, c.y + (y + .5) / CAM.h * c.h]; }
@@ -151,14 +182,29 @@ function camMask() {
   CAM.maskN = n;
   return m;
 }
-function camDiff(a, b, thr) {
+// shadow = true: nur gleichmäßig dunkler (gleiche Farbe) zählt als Schatten, nicht als Dart
+function camDiff(a, b, thr, shadow) {
   const N = CAM.mask.length, out = new Uint8Array(N); let n = 0;
   for (let i = 0, j = 0; i < N; i++, j += 3) {
     if (!CAM.mask[i]) continue;
     const dr = Math.abs(a[j] - b[j]), dg = Math.abs(a[j + 1] - b[j + 1]), db = Math.abs(a[j + 2] - b[j + 2]);
-    if ((dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db)) > thr) { out[i] = 1; n++; }
+    if ((dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db)) <= thr) continue;
+    if (shadow && a[j] <= b[j] && a[j + 1] <= b[j + 1] && a[j + 2] <= b[j + 2] && b[j] + b[j + 1] + b[j + 2] > 60) {
+      const kr = (a[j] + 4) / (b[j] + 4), kg = (a[j + 1] + 4) / (b[j + 1] + 4), kb = (a[j + 2] + 4) / (b[j + 2] + 4), km = (kr + kg + kb) / 3;
+      if (km > .3 && Math.abs(kr - km) < .1 && Math.abs(kg - km) < .1 && Math.abs(kb - km) < .1) continue;   // Schatten
+    }
+    out[i] = 1; n++;
   }
   return { m: out, n };
+}
+// wie länglich ist eine Fläche? Ein Dart ist von der Seite immer ein Strich
+function camElong(px, W) {
+  let mx = 0, my = 0; for (const k of px) { mx += k % W; my += (k / W) | 0; } mx /= px.length; my /= px.length;
+  let a = 0, b = 0, c = 0;
+  for (const k of px) { const dx = k % W - mx, dy = ((k / W) | 0) - my; a += dx * dx; b += dy * dy; c += dx * dy; }
+  a /= px.length; b /= px.length; c /= px.length;
+  const tr = (a + b) / 2, q = Math.sqrt(Math.max(0, tr * tr - (a * b - c * c)));
+  return Math.sqrt((tr + q) / Math.max(.25, tr - q));
 }
 function camTick() {
   if (CAM.on && CAM.page && !document.querySelector('#app .cam-page')) {   // Seite verlassen → Kamera aus
@@ -178,13 +224,14 @@ function camTick() {
 }
 // Bild hat sich beruhigt: was ist seit dem letzten Stand dazugekommen?
 function camChange(g) {
-  const W = CAM.w, d = camDiff(g, CAM.ref, 26), ref = CAM.ref;
+  const W = CAM.w, d = camDiff(g, CAM.ref, 26, true), ref = CAM.ref;
   CAM.ref = g;
   const minPx = Math.max(12, CAM.maskN * .0004), maxPx = CAM.maskN * .09;
   if (d.n < minPx) return;
   if (d.n > maxPx) { CAM.clean = g; return camEvent({ reset: true }); }   // Hand, Person oder Licht – neu anfangen
-  const blobs = camBlobs(d.m, W, CAM.h).filter(b => b.length >= minPx * .6);
+  const blobs = camBlobs(d.m, W, CAM.h).filter(b => b.length >= minPx * .6 && camElong(b, W) >= 1.7);
   if (!blobs.length) return;
+  CAM.dbg = { px: blobs.slice(0, 3), tip: null, w: W, h: CAM.h, crop: CAM.crop };
   // sieht die Stelle wieder aus wie das leere Board? Dann wurde gezogen, nicht geworfen
   const back = camLikeClean(blobs[0], g);
   if (blobs.length > 1 && blobs[1].length > blobs[0].length * .45) {
@@ -192,6 +239,7 @@ function camChange(g) {
   }
   const tip = camTip(blobs[0], W);
   const [nx, ny] = camN(tip[0], tip[1]);
+  CAM.dbg.tip = [nx, ny];
   if (back) {
     let k = -1, best = Infinity;
     CAM.onBoard.forEach((p, i) => { const e = Math.hypot(p[0] - nx, p[1] - ny); if (e < best) { best = e; k = i; } });
@@ -242,6 +290,18 @@ function camTip(px, W) {
   mx /= px.length; my /= px.length;
   let sxx = 0, syy = 0, sxy = 0;
   for (const k of px) { const dx = k % W - mx, dy = ((k / W) | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  // bekannte Richtung „aus dem Board heraus“: die Spitze ist das Ende auf der Gegenseite
+  const [cx, cy] = camN(mx, my), [bx, by] = CAM.H ? camMap(CAM.H, cx, cy) : [0, 0];
+  const out = Math.hypot(bx, by) < 1.4 ? camOut(bx, by) : null;
+  if (out && Math.hypot(out[0], out[1]) > 3) {
+    const ol = Math.hypot(out[0], out[1]), ux = -out[0] / ol, uy = -out[1] / ol;
+    let top = -Infinity, bot = Infinity;
+    const sp = px.map(k => { const v = (k % W) * ux + ((k / W) | 0) * uy; if (v > top) top = v; if (v < bot) bot = v; return v; });
+    const cut = Math.max(1.5, (top - bot) * .04);
+    let tx = 0, ty = 0, n = 0;
+    px.forEach((k, i) => { if (sp[i] >= top - cut) { tx += k % W; ty += (k / W) | 0; n++; } });
+    return [tx / n, ty / n];
+  }
   const ang = .5 * Math.atan2(2 * sxy, sxx - syy), ax = Math.cos(ang), ay = Math.sin(ang);
   const pr = px.map(k => { const dx = k % W - mx, dy = ((k / W) | 0) - my; return [dx * ax + dy * ay, -dx * ay + dy * ax]; });
   let lo = Infinity, hi = -Infinity; for (const p of pr) { if (p[0] < lo) lo = p[0]; if (p[0] > hi) hi = p[0]; }
@@ -395,19 +455,26 @@ function camDraw() {
   }
   if (!CAM.Hi) return;
   const P = (x, y) => { const [u, v] = camMap(CAM.Hi, x, y); return [u * W, v * H]; };
-  g.lineWidth = 2; g.strokeStyle = 'rgba(80,230,140,.8)';
-  for (const r of [CAM_R.obull, CAM_R.t1, CAM_R.t2, CAM_R.d1, 1]) {
+  // Netz mit dunklem Rand – auf hellen und dunklen Feldern gut zu sehen
+  const path = () => {
     g.beginPath();
-    for (let a = 0; a <= 72; a++) { const t = a / 72 * Math.PI * 2, [x, y] = P(r * Math.cos(t), r * Math.sin(t)); a ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.stroke();
-  }
-  g.lineWidth = 1;
-  for (let i = 0; i < 20; i++) {
-    const t = (i * 18 + 9) * Math.PI / 180, [x1, y1] = P(CAM_R.obull * Math.cos(t), CAM_R.obull * Math.sin(t)), [x2, y2] = P(Math.cos(t), Math.sin(t));
-    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-  }
+    for (const r of [CAM_R.obull, CAM_R.t1, CAM_R.t2, CAM_R.d1, 1])
+      for (let a = 0; a <= 96; a++) { const t = a / 96 * Math.PI * 2, [x, y] = P(r * Math.cos(t), r * Math.sin(t)); a ? g.lineTo(x, y) : g.moveTo(x, y); }
+    for (let i = 0; i < 20; i++) {
+      const t = (i * 18 + 9) * Math.PI / 180, [x1, y1] = P(CAM_R.obull * Math.cos(t), CAM_R.obull * Math.sin(t)), [x2, y2] = P(Math.cos(t), Math.sin(t));
+      g.moveTo(x1, y1); g.lineTo(x2, y2);
+    }
+  };
+  path(); g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.55)'; g.stroke();
+  path(); g.lineWidth = 2.5; g.strokeStyle = '#4dffa0'; g.stroke();
   for (const [x, y] of CAM.cal || []) { g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.beginPath(); g.arc(x * W, y * H, 11, 0, 7); g.stroke(); }
   const [tx, ty] = P(0, -1.1); g.fillStyle = '#50e68c'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'; g.fillText('20', tx, ty);
+  // was die App zuletzt gesehen hat: Fläche türkis, Spitze als Kreuz
+  if (CAM.dbg && CAM.dbg.crop === CAM.crop) {
+    const D = CAM.dbg, c = D.crop || { x: 0, y: 0, w: 1, h: 1 }, sx = c.w / D.w * W, sy = c.h / D.h * H;
+    g.fillStyle = 'rgba(40,220,255,.45)';
+    for (const b of D.px) for (let i = 0; i < b.length; i += b.length > 4000 ? 2 : 1) { const k = b[i]; g.fillRect((c.x + (k % D.w) / D.w * c.w) * W, (c.y + ((k / D.w) | 0) / D.h * c.h) * H, Math.max(1, sx), Math.max(1, sy)); }
+  }
   for (const d of CAM.visit) {
     const x = d.at[0] * W, y = d.at[1] * H;
     g.fillStyle = '#ff3d2e'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill();

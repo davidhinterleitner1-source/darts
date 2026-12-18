@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 97;
+const APP_BUILD = 98;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Kamera-Erkennung: findet die Dart-Spitze über die Lage der Kamera (der Flight zeigt immer zum Werfer), Schatten zählen nicht mehr als Dart, nur längliche Flächen gelten als Dart, deutlicheres Netz und die erkannte Fläche wird türkis angezeigt. Der PC springt beim Abgleich nicht mehr aus der Kamera-Ansicht.',
     'Kamera-Erkennung genauer: wertet nur den Board-Ausschnitt in höherer Auflösung aus, erkennt auch kleine, weit entfernte Darts ohne große Bewegung, Kalibrierpunkte lassen sich mit Maus oder Finger fein verschieben; Kamerabild schließt sich beim Verlassen der Seite.',
     'Kamera-Erkennung: Handy als Kamera, PC zum Einrichten – am Handy „Handy ist die Kamera“, am PC „Bild vom Handy“, dann am PC kalibrieren und die erkannten Darts live sehen (gleiches Konto, gleiches WLAN). Mehrere schnell geworfene Darts werden einzeln erkannt.',
     'Neu (Beta): Kamera-Erkennung – Handy aufs Stativ, Board einmal kalibrieren, dann erkennt die Kamera deine Darts und trägt sie in die Einzeldart-Eingabe ein. Zu finden unter Profil → Match & Eingabe.',

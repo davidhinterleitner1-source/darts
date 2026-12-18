@@ -381,7 +381,7 @@ async function pullRemote(rem, k) {
   saveSyncMeta();
 }
 function gameOnScreen() {
-  return (typeof SOC !== 'undefined' && SOC.live) || (typeof AM !== 'undefined' && AM) || (typeof CG !== 'undefined' && CG) || (typeof PG !== 'undefined' && PG) || (typeof TR !== 'undefined' && TR);
+  return (typeof SOC !== 'undefined' && SOC.live) || (typeof AM !== 'undefined' && AM) || (typeof CG !== 'undefined' && CG) || (typeof PG !== 'undefined' && PG) || (typeof TR !== 'undefined' && TR) || (typeof CAM !== 'undefined' && CAM.page);   // Kamera-Einrichtung nicht durch Abgleich verlassen
 }
 // Abgleich: manual = vom Nutzer ausgelöst (darf nachfragen)
 async function syncNow(manual) {
