@@ -4439,3 +4439,4 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .cam-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cam-help { margin-top: 14px; line-height: 1.45; }
 .cambtn.on { background: var(--accent) !important; color: #fff !important; }
+.cam-act.cam-link { margin-top: 10px; }

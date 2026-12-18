@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 95;
+const APP_BUILD = 96;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Kamera-Erkennung: Handy als Kamera, PC zum Einrichten – am Handy „Handy ist die Kamera“, am PC „Bild vom Handy“, dann am PC kalibrieren und die erkannten Darts live sehen (gleiches Konto, gleiches WLAN). Mehrere schnell geworfene Darts werden einzeln erkannt.',
     'Neu (Beta): Kamera-Erkennung – Handy aufs Stativ, Board einmal kalibrieren, dann erkennt die Kamera deine Darts und trägt sie in die Einzeldart-Eingabe ein. Zu finden unter Profil → Match & Eingabe.',
     'Große Zahlen in den TV-Szenen (180, High Finish, Game Shot) werden am iPhone nicht mehr oben und unten abgeschnitten.',
     'Showreel überarbeitet: zeigt jetzt auch die Karriere (Startseite, Kalender, Weltrangliste), weiche Übergänge, lange Namen passen ganz ins Bild, ohne Web-Adresse am Ende.',

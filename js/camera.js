@@ -183,10 +183,14 @@ function camChange(g) {
     if (!CAM.onBoard.length) CAM.clean = g;
     return camEvent({ pulled: true });
   }
-  const [bx, by] = camMap(CAM.H, nx, ny);
-  const seg = camSeg(bx, by);
-  CAM.onBoard.push([nx, ny]);
-  camEvent({ dart: seg, at: [nx, ny], board: [bx, by], size: blobs[0].length, ref });
+  // mehrere neue Darts in einem Bild (schnell hintereinander geworfen): jeden einzeln melden
+  const news = blobs.filter((b, i) => i === 0 || (i < 3 && b.length > blobs[0].length * .45 && !camLikeClean(b, g)));
+  for (const b of news) {
+    const t = b === blobs[0] ? tip : camTip(b, W), x = (t[0] + .5) / W, y = (t[1] + .5) / CAM.h;
+    const [bx, by] = camMap(CAM.H, x, y);
+    CAM.onBoard.push([x, y]);
+    camEvent({ dart: camSeg(bx, by), at: [x, y], board: [bx, by], size: b.length, ref });
+  }
 }
 function camLikeClean(px, g) {
   const c = CAM.clean; if (!c) return false;
@@ -288,16 +292,22 @@ async function camPage() {
       <button class="btn" onclick="camCalStart()">${ic('target', 16)} Kalibrieren</button>
       <button class="btn ghost" onclick="camClear()">Board ist leer</button>
     </div>
-    <p class="small mut cam-help">Handy aufs Stativ, seitlich vor dem Board, das ganze Board im Bild. Nach dem Kalibrieren einfach werfen – die erkannten Darts erscheinen hier. Im Match startest du die Kamera mit dem Kamera-Knopf oben (Einzeldart-Eingabe). Die Bilder bleiben auf deinem Gerät.</p>
+    <div class="cam-act cam-link">
+      <button class="btn ghost" onclick="camLinkCam()">${ic('photo', 16)} Handy ist die Kamera</button>
+      <button class="btn ghost" onclick="camLinkView()">${ic('expand', 16)} Bild vom Handy</button>
+    </div>
+    <p class="small mut cam-help">Handy aufs Stativ, seitlich vor dem Board, das ganze Board im Bild. Zum bequemen Einrichten: am Handy „Handy ist die Kamera“, am PC „Bild vom Handy“ – dann am PC kalibrieren und zuschauen (gleiches Konto, gleiches WLAN). Nach dem Kalibrieren einfach werfen – die erkannten Darts erscheinen hier. Im Match startest du die Kamera mit dem Kamera-Knopf oben (Einzeldart-Eingabe). Die Bilder bleiben auf deinem Gerät.</p>
   </div>`);
   camPageSlots();
+  // am PC (Maus statt Finger) nicht die eigene Webcam starten – dort holt man sich das Bild vom Handy
+  if (window.matchMedia && !matchMedia('(pointer: coarse)').matches) return camPageInfo('<b>Am PC:</b> Stell das Handy ans Board, tippe dort „Handy ist die Kamera“ und klick hier auf <b>„Bild vom Handy“</b>.');
   if (!camSupported()) return camPageInfo('Dieses Gerät erlaubt hier keine Kamera.');
-  if (!(await camStart())) return camPageInfo('Kamera nicht verfügbar – erlaube den Zugriff (iPhone: Einstellungen → Darts Career bzw. Safari → Kamera) und öffne die Seite neu.');
+  if (!(await camStart())) return camPageInfo('Keine Kamera hier. Am PC: „Bild vom Handy“ antippen. Am Handy: Zugriff erlauben (Einstellungen → Darts Career bzw. Safari → Kamera) und die Seite neu öffnen.');
   CAM.page = true; camLayout(); setTimeout(camLayout, 600);   // nach dem Einblenden der Seite neu ausrichten
   camPageInfo(CAM.H ? 'Bereit – wirf einen Dart' : 'Tippe auf „Kalibrieren“');
   if (!CAM.H) camCalStart();
 }
-function camLeave() { CAM.page = false; camStop(); go('profile'); }
+function camLeave() { CAM.page = false; camLinkClose(); document.body.classList.remove('cam-linked'); camStop(); go('profile'); }
 function camPageInfo(t) { const e = document.getElementById('cam-info'); if (e) e.innerHTML = t; }
 function camPageSlots() {
   const e = document.getElementById('cam-darts'); if (!e) return;
@@ -306,6 +316,7 @@ function camPageSlots() {
     + `<b>${sum}</b>`;
 }
 function camClear() {
+  if (CAMLINK.role === 'view') camLinkSend({ clear: 1 });
   CAM.ref = null; CAM.clean = null; CAM.prev = null; CAM.onBoard = []; CAM.visit = [];
   camPageSlots(); camDraw(); camPageInfo('Bereit – wirf einen Dart');
 }
@@ -328,7 +339,8 @@ function camTap(e) {
   APP.settings.camCal = CAM.calPts.slice(); saveApp();
   camSetCal(APP.settings.camCal);
   if (!CAM.H) { APP.settings.camCal = null; saveApp(); camPageInfo('Das hat nicht geklappt – bitte nochmal kalibrieren.'); return; }
-  camPageInfo('Kalibriert. Liegt das Netz auf dem Board? Dann wirf einen Dart.');
+  camLinkSend({ cal: APP.settings.camCal });   // Handy am Board übernimmt die Punkte
+  camPageInfo(CAMLINK.role === 'view' ? 'Kalibriert und ans Handy geschickt. Liegt das Netz auf dem Board? Dann wirf einen Dart.' : 'Kalibriert. Liegt das Netz auf dem Board? Dann wirf einen Dart.');
   camDraw();
 }
 // Netz des Boards und erkannte Darts über das Kamerabild legen
@@ -362,3 +374,109 @@ function camDraw() {
   }
 }
 if (typeof addEventListener === 'function') addEventListener('resize', () => { if (CAM.on) camLayout(); });
+
+/* =========================================================
+   Handy als Kamera, PC zum Einrichten: das Handy steht am Board und schickt sein Bild
+   direkt im WLAN an den PC (WebRTC). Gefunden wird es über das eigene Konto
+   (users/{uid}/cam/link – nur Verbindungsdaten, kein Bild). Der PC kalibriert und
+   schickt die vier Punkte ans Handy zurück.
+   ========================================================= */
+const CAMLINK = { role: null, pc: null, dc: null, unsub: null, offerAt: 0, req: 0 };
+function camLinkRef() { return FB.mods.D.doc(FB.db, 'users', FB.user.uid, 'cam', 'link'); }
+async function camLinkReady() {
+  try { await fbLoad(); } catch (e) { }
+  if (typeof FB === 'undefined' || !FB.user) { camPageInfo('Dafür musst du auf beiden Geräten mit demselben Konto angemeldet sein.'); return false; }
+  if (!window.RTCPeerConnection) { camPageInfo('Dieser Browser kann kein Live-Bild übertragen.'); return false; }
+  return true;
+}
+// warten, bis alle Verbindungswege gesammelt sind (ohne fremde Server – nur das eigene WLAN)
+function camIce(pc) {
+  return new Promise(r => {
+    if (pc.iceGatheringState === 'complete') return r();
+    const t = setTimeout(r, 3000);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
+  });
+}
+function camLinkClose() {
+  if (CAMLINK.unsub) { try { CAMLINK.unsub(); } catch (e) { } }
+  if (CAMLINK.pc) { try { CAMLINK.pc.close(); } catch (e) { } }
+  Object.assign(CAMLINK, { role: null, pc: null, dc: null, unsub: null });
+  if (typeof setAwake === 'function') setAwake(false);
+}
+function camLinkSend(o) { try { if (CAMLINK.dc && CAMLINK.dc.readyState === 'open') CAMLINK.dc.send(JSON.stringify(o)); } catch (e) { } }
+
+/* ---------- Handy: Kamera am Board ---------- */
+async function camLinkCam() {
+  if (!CAM.on) return camPageInfo('Erst die Kamera erlauben.');
+  if (!(await camLinkReady())) return;
+  camLinkClose(); CAMLINK.role = 'cam';
+  if (typeof setAwake === 'function') { APP.settings.wake = APP.settings.wake !== false; setAwake(true); }
+  document.body.classList.add('cam-linked');
+  camPageInfo('<b>Handy ist die Kamera.</b> Öffne jetzt am PC: Profil → Match & Eingabe → Kamera-Erkennung → „Bild vom Handy“. Beide im selben WLAN.');
+  const D = FB.mods.D;
+  const offer = async () => {
+    if (CAMLINK.pc) { try { CAMLINK.pc.close(); } catch (e) { } }
+    const pc = CAMLINK.pc = new RTCPeerConnection({ iceServers: [] });
+    CAM.stream.getVideoTracks().forEach(t => pc.addTrack(t, CAM.stream));
+    const dc = CAMLINK.dc = pc.createDataChannel('cam');
+    dc.onmessage = e => { try { camLinkMsg(JSON.parse(e.data)); } catch (x) { } };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') camPageInfo('<b>Mit dem PC verbunden.</b> Am PC kalibrieren – das Handy übernimmt die Punkte. Bildschirm bleibt an.');
+      if (pc.connectionState === 'failed') camPageInfo('Verbindung fehlgeschlagen – sind Handy und PC im selben WLAN?');
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    await camIce(pc);
+    CAMLINK.offerAt = Date.now();
+    await D.setDoc(camLinkRef(), { offer: pc.localDescription.sdp, at: CAMLINK.offerAt, ans: null, aw: 0 });
+  };
+  await offer();
+  CAMLINK.unsub = D.onSnapshot(camLinkRef(), async s => {
+    const d = s.data(); if (!d || CAMLINK.role !== 'cam') return;
+    if (d.req && d.req > CAMLINK.offerAt) return offer();   // PC hat neu angefragt
+    if (d.ans && d.aw === CAMLINK.offerAt && CAMLINK.pc && !CAMLINK.pc.remoteDescription) {
+      try { await CAMLINK.pc.setRemoteDescription({ type: 'answer', sdp: d.ans }); } catch (e) { console.warn('Kamera-Verbindung', e); }
+    }
+  });
+}
+function camLinkMsg(m) {
+  if (m.cal && m.cal.length === 4) {
+    APP.settings.camCal = m.cal; saveApp(); camSetCal(m.cal); camDraw();
+    toast('Kalibrierung vom PC übernommen');
+  }
+  if (m.clear) camClear();
+}
+
+/* ---------- PC: Bild vom Handy ---------- */
+async function camLinkView() {
+  if (!(await camLinkReady())) return;
+  if (CAM.on) camStop();
+  camLinkClose(); CAMLINK.role = 'view';
+  camPageInfo('Warte auf das Handy … Öffne dort Kamera-Erkennung und tippe „Handy ist die Kamera“.');
+  const D = FB.mods.D;
+  CAMLINK.req = Date.now();
+  await D.setDoc(camLinkRef(), { req: CAMLINK.req }, { merge: true });
+  let answered = 0;
+  CAMLINK.unsub = D.onSnapshot(camLinkRef(), async s => {
+    const d = s.data(); if (!d || CAMLINK.role !== 'view' || !d.offer || d.at <= CAMLINK.req || d.at === answered) return;
+    answered = d.at;
+    if (CAMLINK.pc) { try { CAMLINK.pc.close(); } catch (e) { } }
+    const pc = CAMLINK.pc = new RTCPeerConnection({ iceServers: [] });
+    pc.ondatachannel = e => { CAMLINK.dc = e.channel; };
+    pc.ontrack = async e => {
+      const st = e.streams[0] || new MediaStream([e.track]);
+      if (CAM.on) camStop();
+      CAM.page = true;
+      if (await camStart(st)) {
+        CAM.page = true; camLayout(); setTimeout(camLayout, 400);
+        camPageInfo(CAM.H ? 'Live-Bild vom Handy. Liegt das Netz richtig? Sonst neu kalibrieren.' : 'Live-Bild vom Handy – klick auf „Kalibrieren“.');
+      }
+    };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') camPageInfo('Verbindung fehlgeschlagen – sind Handy und PC im selben WLAN?'); };
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp: d.offer });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await camIce(pc);
+      await D.setDoc(camLinkRef(), { ans: pc.localDescription.sdp, aw: d.at }, { merge: true });
+    } catch (e) { console.warn('Kamera-Verbindung', e); camPageInfo('Verbindung hat nicht geklappt – nochmal „Bild vom Handy“ antippen.'); }
+  });
+}
