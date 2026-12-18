@@ -4440,3 +4440,4 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .cam-help { margin-top: 14px; line-height: 1.45; }
 .cambtn.on { background: var(--accent) !important; color: #fff !important; }
 .cam-act.cam-link { margin-top: 10px; }
+#cam-dock.big .cam-ov { touch-action: none; cursor: crosshair; }

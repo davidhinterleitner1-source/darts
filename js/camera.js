@@ -53,7 +53,17 @@ function camSetCal(pts) {
   CAM.H = CAM.cal ? camHomog(CAM.cal, CAM_CAL.map(c => c[2])) : null;
   CAM.Hi = CAM.cal ? camHomog(CAM_CAL.map(c => c[2]), CAM.cal) : null;
   CAM.mask = null; CAM.ref = null; CAM.onBoard = [];
+  // nur den Bereich ums Board auswerten – mehr Pixel pro Segment
+  CAM.crop = null;
+  if (CAM.Hi) {
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (let a = 0; a < 48; a++) { const t = a / 48 * Math.PI * 2, [x, y] = camMap(CAM.Hi, 1.22 * Math.cos(t), 1.22 * Math.sin(t)); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
+    if (x1 - x0 > .05 && y1 - y0 > .05) CAM.crop = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
 }
+// Pixel im Ausschnitt → Stelle im ganzen Kamerabild (0…1)
+function camN(x, y) { const c = CAM.crop || { x: 0, y: 0, w: 1, h: 1 }; return [c.x + (x + .5) / CAM.w * c.w, c.y + (y + .5) / CAM.h * c.h]; }
 
 /* ---------- Kamera ---------- */
 const camSupported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -71,7 +81,9 @@ async function camStart(stream) {
     dock = document.createElement('div'); dock.id = 'cam-dock';
     dock.innerHTML = '<video playsinline muted autoplay></video><canvas class="cam-ov"></canvas>';
     document.body.appendChild(dock);
-    dock.querySelector('.cam-ov').addEventListener('click', camTap);
+    const ov = dock.querySelector('.cam-ov');
+    ov.addEventListener('pointerdown', camDown); ov.addEventListener('pointermove', camMove);
+    ov.addEventListener('pointerup', camUp); ov.addEventListener('pointercancel', camUp);
   }
   CAM.video = dock.querySelector('video');
   CAM.video.srcObject = CAM.stream;
@@ -115,12 +127,14 @@ function camLayout() {
 /* ---------- Bildvergleich ---------- */
 function camGray() {
   const v = CAM.video; if (!v || !v.videoWidth) return null;
-  const W = 320, H = Math.round(W * v.videoHeight / v.videoWidth);
+  const c = CAM.crop || { x: 0, y: 0, w: 1, h: 1 }, sw = c.w * v.videoWidth, sh = c.h * v.videoHeight;
+  let W = 480, H = Math.round(W * sh / sw);
+  if (H > 560) { H = 560; W = Math.round(H * sw / sh); }
   if (!CAM.cv || CAM.w !== W || CAM.h !== H) {
     CAM.cv = document.createElement('canvas'); CAM.cv.width = W; CAM.cv.height = H;
     CAM.ctx = CAM.cv.getContext('2d', { willReadFrequently: true }); CAM.w = W; CAM.h = H; CAM.mask = null; CAM.prev = CAM.ref = null;
   }
-  CAM.ctx.drawImage(v, 0, 0, W, H);
+  CAM.ctx.drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, sw, sh, 0, 0, W, H);
   // Farbe behalten: eine silberne Spitze auf hellem Feld fällt nur im Farbton auf
   const d = CAM.ctx.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H * 3);
   for (let i = 0, j = 0; j < g.length; i += 4, j += 3) { g[j] = d[i]; g[j + 1] = d[i + 1]; g[j + 2] = d[i + 2]; }
@@ -131,7 +145,7 @@ function camMask() {
   const W = CAM.w, H = CAM.h, m = new Uint8Array(W * H);
   let n = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const [u, v] = camMap(CAM.H, (x + .5) / W, (y + .5) / H);
+    const [u, v] = camMap(CAM.H, ...camN(x, y));
     if (u * u + v * v < 1.2 * 1.2) { m[y * W + x] = 1; n++; }
   }
   CAM.maskN = n;
@@ -147,6 +161,9 @@ function camDiff(a, b, thr) {
   return { m: out, n };
 }
 function camTick() {
+  if (CAM.on && CAM.page && !document.querySelector('#app .cam-page')) {   // Seite verlassen → Kamera aus
+    CAM.page = false; if (typeof camLinkClose === 'function') camLinkClose(); document.body.classList.remove('cam-linked'); return camStop();
+  }
   if (!CAM.on || !CAM.H || document.hidden) return;
   if (!CAM.page && (typeof AM === 'undefined' || !AM || !AM.M || !document.querySelector('#app .match'))) return camStop();   // Match verlassen
   const g = camGray(); if (!g) return;
@@ -154,17 +171,16 @@ function camTick() {
   if (!CAM.prev || !CAM.ref) { CAM.prev = CAM.ref = CAM.clean = g; return; }
   const mot = camDiff(g, CAM.prev, 22).n;
   CAM.prev = g;
-  if (mot > Math.max(8, CAM.maskN * .0015)) { CAM.moving = true; CAM.still = 0; return; }
-  if (!CAM.moving) return;
-  if (++CAM.still < 4) return;
-  CAM.moving = false;
-  camChange(g);
+  if (mot > Math.max(6, CAM.maskN * .0004)) { CAM.moving = true; CAM.still = 0; return; }
+  if (++CAM.still < 3) return;
+  // nach einer Bewegung sofort, sonst alle ~0,5 s nachsehen – ein einzelner Dart ist oft zu klein für „Bewegung“
+  if (CAM.moving || CAM.still % 5 === 0) { CAM.moving = false; camChange(g); }
 }
 // Bild hat sich beruhigt: was ist seit dem letzten Stand dazugekommen?
 function camChange(g) {
-  const W = CAM.w, d = camDiff(g, CAM.ref, 28), ref = CAM.ref;
+  const W = CAM.w, d = camDiff(g, CAM.ref, 26), ref = CAM.ref;
   CAM.ref = g;
-  const minPx = Math.max(10, CAM.maskN * .0006), maxPx = CAM.maskN * .09;
+  const minPx = Math.max(12, CAM.maskN * .0004), maxPx = CAM.maskN * .09;
   if (d.n < minPx) return;
   if (d.n > maxPx) { CAM.clean = g; return camEvent({ reset: true }); }   // Hand, Person oder Licht – neu anfangen
   const blobs = camBlobs(d.m, W, CAM.h).filter(b => b.length >= minPx * .6);
@@ -175,7 +191,7 @@ function camChange(g) {
     if (back) { CAM.clean = g; return camEvent({ reset: true }); }   // mehrere Darts gezogen
   }
   const tip = camTip(blobs[0], W);
-  const nx = (tip[0] + .5) / W, ny = (tip[1] + .5) / CAM.h;
+  const [nx, ny] = camN(tip[0], tip[1]);
   if (back) {
     let k = -1, best = Infinity;
     CAM.onBoard.forEach((p, i) => { const e = Math.hypot(p[0] - nx, p[1] - ny); if (e < best) { best = e; k = i; } });
@@ -186,7 +202,7 @@ function camChange(g) {
   // mehrere neue Darts in einem Bild (schnell hintereinander geworfen): jeden einzeln melden
   const news = blobs.filter((b, i) => i === 0 || (i < 3 && b.length > blobs[0].length * .45 && !camLikeClean(b, g)));
   for (const b of news) {
-    const t = b === blobs[0] ? tip : camTip(b, W), x = (t[0] + .5) / W, y = (t[1] + .5) / CAM.h;
+    const t = b === blobs[0] ? tip : camTip(b, W), [x, y] = camN(t[0], t[1]);
     const [bx, by] = camMap(CAM.H, x, y);
     CAM.onBoard.push([x, y]);
     camEvent({ dart: camSeg(bx, by), at: [x, y], board: [bx, by], size: b.length, ref });
@@ -329,6 +345,30 @@ function camCalHint() {
   const c = CAM_CAL[CAM.calPts.length];
   camPageInfo(`<b>Punkt ${CAM.calPts.length + 1}/4:</b> Tippe ${c[1]} auf die <b>Außenkante des Doppelrings</b> mitten über der <b>${c[0]}</b>.`);
 }
+// Kalibrierpunkte: antippen zum Setzen, danach mit Maus/Finger fein verschieben
+function camPos(e) { const r = e.currentTarget.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; }
+function camDown(e) {
+  if (CAM.calibrating) return camTap(e);
+  if (!CAM.page || !CAM.cal) return;
+  const [x, y, r] = camPos(e);
+  let k = -1, best = 28;
+  CAM.cal.forEach((p, i) => { const d = Math.hypot((p[0] - x) * r.width, (p[1] - y) * r.height); if (d < best) { best = d; k = i; } });
+  if (k < 0) return;
+  CAM.drag = k; e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault();
+}
+function camMove(e) {
+  if (CAM.drag == null) return;
+  const [x, y] = camPos(e), pts = CAM.cal.map(p => p.slice());
+  pts[CAM.drag] = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
+  camSetCal(pts); camDraw();
+}
+function camUp() {
+  if (CAM.drag == null) return;
+  CAM.drag = null;
+  APP.settings.camCal = CAM.cal.map(p => p.slice()); saveApp();
+  if (typeof camLinkSend === 'function') camLinkSend({ cal: APP.settings.camCal });
+  camPageInfo('Punkt verschoben' + (typeof CAMLINK !== 'undefined' && CAMLINK.role === 'view' ? ' und ans Handy geschickt' : '') + '. Liegt das Netz genau auf den Drähten?');
+}
 function camTap(e) {
   if (!CAM.calibrating) return;
   const r = e.currentTarget.getBoundingClientRect();
@@ -340,7 +380,7 @@ function camTap(e) {
   camSetCal(APP.settings.camCal);
   if (!CAM.H) { APP.settings.camCal = null; saveApp(); camPageInfo('Das hat nicht geklappt – bitte nochmal kalibrieren.'); return; }
   camLinkSend({ cal: APP.settings.camCal });   // Handy am Board übernimmt die Punkte
-  camPageInfo(CAMLINK.role === 'view' ? 'Kalibriert und ans Handy geschickt. Liegt das Netz auf dem Board? Dann wirf einen Dart.' : 'Kalibriert. Liegt das Netz auf dem Board? Dann wirf einen Dart.');
+  camPageInfo((CAMLINK.role === 'view' ? 'Kalibriert und ans Handy geschickt. ' : 'Kalibriert. ') + 'Liegt das Netz nicht genau auf den Drähten, zieh die gelben Punkte zurecht. Dann wirf einen Dart.');
   camDraw();
 }
 // Netz des Boards und erkannte Darts über das Kamerabild legen
@@ -366,6 +406,7 @@ function camDraw() {
     const t = (i * 18 + 9) * Math.PI / 180, [x1, y1] = P(CAM_R.obull * Math.cos(t), CAM_R.obull * Math.sin(t)), [x2, y2] = P(Math.cos(t), Math.sin(t));
     g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
   }
+  for (const [x, y] of CAM.cal || []) { g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.beginPath(); g.arc(x * W, y * H, 11, 0, 7); g.stroke(); }
   const [tx, ty] = P(0, -1.1); g.fillStyle = '#50e68c'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'; g.fillText('20', tx, ty);
   for (const d of CAM.visit) {
     const x = d.at[0] * W, y = d.at[1] * H;

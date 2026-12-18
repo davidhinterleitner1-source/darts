@@ -12,16 +12,16 @@ window.camHarness = async function (opts = {}) {
     else { const dark = DARK.includes(s.n); c = s.m === 1 ? (dark ? [25, 25, 28] : [230, 222, 200]) : (dark ? [200, 50, 43] : [47, 138, 91]); }
     const k = (y * W + x) * 4; bg.data[k] = c[0]; bg.data[k + 1] = c[1]; bg.data[k + 2] = c[2]; bg.data[k + 3] = 255;
   }
-  const darts = [], noise = opts.noise || 0;
+  const darts = [], noise = opts.noise || 0, sc = opts.scale || 1;
   function paint() {
     g.putImageData(bg, 0, 0);
     for (const d of darts) {
       const [tx, ty] = camMap(Hb, d[0], d[1]), ex = tx + d[2], ey = ty + d[3], at = f => [tx + (ex - tx) * f, ty + (ey - ty) * f];
       g.lineCap = 'round';
-      g.strokeStyle = '#cfd3d8'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(tx, ty); g.lineTo(...at(.25)); g.stroke();
-      g.strokeStyle = '#3a3f47'; g.lineWidth = 6; g.beginPath(); g.moveTo(...at(.25)); g.lineTo(...at(.75)); g.stroke();
+      g.strokeStyle = '#cfd3d8'; g.lineWidth = 2.5 * sc; g.beginPath(); g.moveTo(tx, ty); g.lineTo(...at(.25)); g.stroke();
+      g.strokeStyle = '#3a3f47'; g.lineWidth = 6 * sc; g.beginPath(); g.moveTo(...at(.25)); g.lineTo(...at(.75)); g.stroke();
       const nx = -(ey - ty), ny = ex - tx, L = Math.hypot(nx, ny);
-      g.fillStyle = d[4] || '#1e6fd6'; g.beginPath(); g.moveTo(...at(.72)); g.lineTo(ex + nx / L * 12, ey + ny / L * 12); g.lineTo(ex - nx / L * 12, ey - ny / L * 12); g.closePath(); g.fill();
+      g.fillStyle = d[4] || '#1e6fd6'; g.beginPath(); g.moveTo(...at(.72)); g.lineTo(ex + nx / L * 12 * sc, ey + ny / L * 12 * sc); g.lineTo(ex - nx / L * 12 * sc, ey - ny / L * 12 * sc); g.closePath(); g.fill();
     }
     if (noise) { const im = g.getImageData(0, 0, W, H), a = im.data, f = (Math.random() - .5) * noise * .6;
       for (let i = 0; i < a.length; i += 4) { const n = (Math.random() - .5) * noise + f; a[i] += n; a[i + 1] += n; a[i + 2] += n; } g.putImageData(im, 0, 0); }
@@ -44,7 +44,7 @@ window.camRun = async function (n = 18, opts = {}) {
   const radii = [.03, .07, .3, .605, .8, .975], labs = [];
   for (let i = 0; i < n; i++) {
     const seg = CAM_ORDER[(R() * 20) | 0], r = radii[(R() * radii.length) | 0], off = (R() - .5) * 10, p = T.pol(seg, r, off);
-    const ang = (opts.dirs ? R() * 360 : 90 + (R() - .5) * 120) * Math.PI / 180, len = 45 + R() * 25;
+    const ang = (opts.dirs ? R() * 360 : 90 + (R() - .5) * 120) * Math.PI / 180, len = (45 + R() * 25) * (opts.scale || 1);
     T.darts.push([p[0], p[1], Math.cos(ang) * len, Math.sin(ang) * len, ['#1e6fd6', '#e8c02a', '#d2342a', '#f2f2f2'][i % 4]]);
     want.push(segLabel(camSeg(p[0], p[1])));
     await T.sleep(1400);
