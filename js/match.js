@@ -286,7 +286,7 @@ function renderMatch() {
   }
   show(`<div class="match ${big ? 'bigview' : ''}${fitCls('x01')}"${typeof venueStyle === 'function' ? venueStyle() : ''}>
     <div class="mhead"><button onclick="pauseMenu()">${ic('menu')}</button>${isCareerCtx(ctx) && typeof S !== 'undefined' && S && S.activeTour && typeof emblem === 'function' ? emblem(S.activeTour.type, 34, S.calendar[S.activeTour.evIdx]) : ''}<div class="t"><b>${esc(ctx.title)}</b><span>${typeof venueTag === 'function' ? venueTag() : ''}${esc(sub)} · ${legInfo}</span></div>
-      ${voiceBtn()}<button class="${big ? 'on' : ''}" onclick="toggleBig()" title="Großanzeige">${ic('expand')}</button></div>
+      ${typeof camBtn === 'function' ? camBtn() : ''}${voiceBtn()}<button class="${big ? 'on' : ''}" onclick="toggleBig()" title="Großanzeige">${ic('expand')}</button></div>
     <div class="sb n${n}">${M.p.map((_, i) => pl(i)).join('')}</div>
     ${big ? '' : bar}
     ${typeof tvLineHTML === 'function' && !big ? tvLineHTML() : ''}

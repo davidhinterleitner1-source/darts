@@ -458,6 +458,14 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     check(ids[0] && ids[1] && ids[0] !== ids[1], 'Zwei Pokale teilen sich die Farbverläufe');
     check(cups[2].includes('ch-rays') && cups[2].includes('ch-cup') && (cups[2].match(/<i style="--x:/g) || []).length === 16, 'Pokal-Bühne unvollständig');
     check(B.run(`typeof showreelStart === 'function' && typeof showreelPlay === 'function' && !SRL.on`), 'Showreel fehlt oder läuft ungefragt');
+    // Kamera-Erkennung: Board-Geometrie und Kalibrierung
+    check(B.run(`(() => {
+      const L = (x, y) => segLabel(camSeg(x, y)), pol = (n, r) => { const a = CAM_ORDER.indexOf(n) * 18 * Math.PI / 180; return [r * Math.cos(a), -r * Math.sin(a)]; };
+      const ok = L(0, 0) === 'Bull' && L(0, -.07) === '25' && L(...pol(20, .6)) === 'T20' && L(...pol(16, .97)) === 'D16' && L(...pol(3, .4)) === '3' && L(...pol(11, .98)) === 'D11' && L(0, -1.05) === '0';
+      const img = [[.52, .23], [.83, .52], [.5, .81], [.19, .5]], Hm = camHomog(img, [[0, -1], [1, 0], [0, 1], [-1, 0]]);
+      const back = img.every((p, i) => { const q = camMap(Hm, p[0], p[1]), t = [[0, -1], [1, 0], [0, 1], [-1, 0]][i]; return Math.hypot(q[0] - t[0], q[1] - t[1]) < 1e-9; });
+      return ok && back;
+    })()`), 'Kamera: Segmente oder Kalibrierung falsch');
   });
 
   /* ---- Konto löschen räumt Online-Daten auf ---- */

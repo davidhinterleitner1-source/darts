@@ -4423,3 +4423,19 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 #srl-fade.on { opacity: 1; }
 /* Verlaufsschrift: Füllung reicht über die enge Zeile hinaus – sonst schneidet iOS Ober- und Unterkante der Ziffern ab */
 .mx-num span, .mx-word { padding: .14em .04em; margin: -.14em -.04em; }
+
+/* ---------- Kamera-Erkennung (Beta) ---------- */
+#cam-dock { position: fixed; z-index: 45; overflow: hidden; background: #000; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+#cam-dock video, #cam-dock .cam-ov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+#cam-dock.big { left: 50%; transform: translateX(-50%); }
+#cam-dock.mini { right: 12px; top: calc(var(--sat) + 62px); border-radius: 10px; border: 2px solid var(--accent); opacity: .9; pointer-events: none; }
+.cam-page { padding-bottom: calc(var(--sab) + 20px); }
+.cam-slot { min-height: 200px; margin: 4px 0 12px; }
+.cam-info { text-align: center; font-size: 15px; line-height: 1.4; min-height: 42px; padding: 0 6px; }
+.cam-darts { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 10px 0 14px; }
+.cam-darts span { min-width: 62px; padding: 9px 0; text-align: center; border-radius: 10px; background: var(--card2, rgba(255,255,255,.06)); font-family: var(--disp); font-weight: 800; font-size: 20px; }
+.cam-darts span.e { opacity: .35; }
+.cam-darts b { margin-left: 8px; font-family: var(--disp); font-size: 30px; min-width: 52px; text-align: center; }
+.cam-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cam-help { margin-top: 14px; line-height: 1.45; }
+.cambtn.on { background: var(--accent) !important; color: #fff !important; }

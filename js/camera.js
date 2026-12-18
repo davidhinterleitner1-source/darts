@@ -1,0 +1,364 @@
+/* =========================================================
+   Kamera-Erkennung (Beta): eine Handykamera auf dem Stativ erkennt neue Darts im Board
+   und schlägt sie in der Einzeldart-Eingabe vor. Alles läuft auf dem Gerät – kein Bild verlässt es.
+   Ablauf: 4 Punkte am Doppelring antippen → Bildvergleich vorher/nachher → Dart-Spitze → Segment.
+   ========================================================= */
+const CAM = { on: false, stream: null, video: null, cv: null, ctx: null, w: 0, h: 0, timer: 0,
+  prev: null, ref: null, mask: null, moving: false, still: 0, H: null, Hi: null,
+  onBoard: [], visit: [], cal: null, calPts: [], page: false, last: '', fails: 0 };
+const CAM_ORDER = [6, 13, 4, 18, 1, 20, 5, 12, 9, 14, 11, 8, 16, 7, 19, 3, 17, 2, 15, 10];   // gegen den Uhrzeigersinn ab „rechts“
+const CAM_R = { bull: 6.35 / 170, obull: 15.9 / 170, t1: 99 / 170, t2: 107 / 170, d1: 162 / 170 };
+const CAM_CAL = [
+  ['20', 'oben', [0, -1]], ['6', 'rechts', [1, 0]], ['3', 'unten', [0, 1]], ['11', 'links', [-1, 0]]
+];
+
+/* ---------- Geometrie ---------- */
+// Homographie aus 4 Punktpaaren (src → dst)
+function camHomog(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  for (let c = 0; c < 8; c++) {   // Gauß mit Pivotsuche
+    let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-12) return null;
+    [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) {
+      const f = A[r][c] / A[c][c]; if (!f) continue;
+      for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k];
+      b[r] -= f * b[c];
+    }
+  }
+  return [...b.map((v, i) => v / A[i][i]), 1];
+}
+function camMap(H, x, y) {
+  const w = H[6] * x + H[7] * y + H[8];
+  return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w];
+}
+// Board-Koordinate (Radius 1 = Außenkante Doppel, y nach unten) → Segment
+function camSeg(x, y) {
+  const r = Math.hypot(x, y);
+  if (r <= CAM_R.bull) return { m: 2, n: 25 };
+  if (r <= CAM_R.obull) return { m: 1, n: 25 };
+  if (r > 1) return { m: 0, n: 0 };
+  const deg = (Math.atan2(-y, x) * 180 / Math.PI + 360) % 360;
+  const n = CAM_ORDER[Math.round(deg / 18) % 20];
+  const m = r >= CAM_R.d1 ? 2 : r >= CAM_R.t1 && r <= CAM_R.t2 ? 3 : 1;
+  return { m, n };
+}
+function camSetCal(pts) {
+  CAM.cal = pts && pts.length === 4 ? pts : null;
+  CAM.H = CAM.cal ? camHomog(CAM.cal, CAM_CAL.map(c => c[2])) : null;
+  CAM.Hi = CAM.cal ? camHomog(CAM_CAL.map(c => c[2]), CAM.cal) : null;
+  CAM.mask = null; CAM.ref = null; CAM.onBoard = [];
+}
+
+/* ---------- Kamera ---------- */
+const camSupported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+async function camStart(stream) {
+  if (CAM.on) return true;
+  try {
+    CAM.stream = stream || await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } } });
+  } catch (e) {
+    toast(e && e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt – in den Einstellungen freigeben' : 'Keine Kamera gefunden');
+    return false;
+  }
+  let dock = document.getElementById('cam-dock');
+  if (!dock) {
+    dock = document.createElement('div'); dock.id = 'cam-dock';
+    dock.innerHTML = '<video playsinline muted autoplay></video><canvas class="cam-ov"></canvas>';
+    document.body.appendChild(dock);
+    dock.querySelector('.cam-ov').addEventListener('click', camTap);
+  }
+  CAM.video = dock.querySelector('video');
+  CAM.video.srcObject = CAM.stream;
+  try { await CAM.video.play(); } catch (e) { }
+  await new Promise(r => { if (CAM.video.videoWidth) r(); else CAM.video.onloadedmetadata = () => r(); setTimeout(r, 3000); });
+  CAM.on = true; CAM.prev = CAM.ref = CAM.mask = null; CAM.onBoard = []; CAM.moving = false; CAM.still = 0;
+  camSetCal(APP.settings.camCal);
+  clearInterval(CAM.timer); CAM.timer = setInterval(camTick, 110);
+  camLayout();
+  return true;
+}
+function camStop() {
+  clearInterval(CAM.timer); CAM.timer = 0; CAM.on = false;
+  if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
+  CAM.stream = null;
+  const dock = document.getElementById('cam-dock'); if (dock) dock.remove();
+  document.querySelectorAll('.cambtn').forEach(b => b.classList.remove('on'));
+}
+// Größe und Platz der Vorschau: groß auf der Kamera-Seite, klein im Match
+function camLayout() {
+  const dock = document.getElementById('cam-dock'), v = CAM.video;
+  if (!dock || !v || !v.videoWidth) return;
+  const ar = v.videoWidth / v.videoHeight;
+  let w, h;
+  if (CAM.page) {
+    const slot = document.querySelector('.cam-slot');
+    const top = slot ? slot.getBoundingClientRect().top : 80;
+    w = Math.min(innerWidth - 24, 560); h = w / ar;
+    const maxH = innerHeight * .56; if (h > maxH) { h = maxH; w = h * ar; }
+    if (slot) slot.style.height = h + 'px';
+    dock.className = 'big'; dock.style.top = top + 'px';
+  } else {
+    w = 40; h = w / ar; dock.className = 'mini'; dock.style.top = '';
+  }
+  dock.style.width = w + 'px'; dock.style.height = h + 'px';
+  const ov = dock.querySelector('.cam-ov');
+  ov.width = Math.round(w * 2); ov.height = Math.round(h * 2);
+  camDraw();
+}
+
+/* ---------- Bildvergleich ---------- */
+function camGray() {
+  const v = CAM.video; if (!v || !v.videoWidth) return null;
+  const W = 320, H = Math.round(W * v.videoHeight / v.videoWidth);
+  if (!CAM.cv || CAM.w !== W || CAM.h !== H) {
+    CAM.cv = document.createElement('canvas'); CAM.cv.width = W; CAM.cv.height = H;
+    CAM.ctx = CAM.cv.getContext('2d', { willReadFrequently: true }); CAM.w = W; CAM.h = H; CAM.mask = null; CAM.prev = CAM.ref = null;
+  }
+  CAM.ctx.drawImage(v, 0, 0, W, H);
+  // Farbe behalten: eine silberne Spitze auf hellem Feld fällt nur im Farbton auf
+  const d = CAM.ctx.getImageData(0, 0, W, H).data, g = new Uint8Array(W * H * 3);
+  for (let i = 0, j = 0; j < g.length; i += 4, j += 3) { g[j] = d[i]; g[j + 1] = d[i + 1]; g[j + 2] = d[i + 2]; }
+  return g;
+}
+// nur das Board (etwas Rand) auswerten
+function camMask() {
+  const W = CAM.w, H = CAM.h, m = new Uint8Array(W * H);
+  let n = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const [u, v] = camMap(CAM.H, (x + .5) / W, (y + .5) / H);
+    if (u * u + v * v < 1.2 * 1.2) { m[y * W + x] = 1; n++; }
+  }
+  CAM.maskN = n;
+  return m;
+}
+function camDiff(a, b, thr) {
+  const N = CAM.mask.length, out = new Uint8Array(N); let n = 0;
+  for (let i = 0, j = 0; i < N; i++, j += 3) {
+    if (!CAM.mask[i]) continue;
+    const dr = Math.abs(a[j] - b[j]), dg = Math.abs(a[j + 1] - b[j + 1]), db = Math.abs(a[j + 2] - b[j + 2]);
+    if ((dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db)) > thr) { out[i] = 1; n++; }
+  }
+  return { m: out, n };
+}
+function camTick() {
+  if (!CAM.on || !CAM.H || document.hidden) return;
+  if (!CAM.page && (typeof AM === 'undefined' || !AM || !AM.M || !document.querySelector('#app .match'))) return camStop();   // Match verlassen
+  const g = camGray(); if (!g) return;
+  if (!CAM.mask) CAM.mask = camMask();
+  if (!CAM.prev || !CAM.ref) { CAM.prev = CAM.ref = CAM.clean = g; return; }
+  const mot = camDiff(g, CAM.prev, 22).n;
+  CAM.prev = g;
+  if (mot > Math.max(8, CAM.maskN * .0015)) { CAM.moving = true; CAM.still = 0; return; }
+  if (!CAM.moving) return;
+  if (++CAM.still < 4) return;
+  CAM.moving = false;
+  camChange(g);
+}
+// Bild hat sich beruhigt: was ist seit dem letzten Stand dazugekommen?
+function camChange(g) {
+  const W = CAM.w, d = camDiff(g, CAM.ref, 28), ref = CAM.ref;
+  CAM.ref = g;
+  const minPx = Math.max(10, CAM.maskN * .0006), maxPx = CAM.maskN * .09;
+  if (d.n < minPx) return;
+  if (d.n > maxPx) { CAM.clean = g; return camEvent({ reset: true }); }   // Hand, Person oder Licht – neu anfangen
+  const blobs = camBlobs(d.m, W, CAM.h).filter(b => b.length >= minPx * .6);
+  if (!blobs.length) return;
+  // sieht die Stelle wieder aus wie das leere Board? Dann wurde gezogen, nicht geworfen
+  const back = camLikeClean(blobs[0], g);
+  if (blobs.length > 1 && blobs[1].length > blobs[0].length * .45) {
+    if (back) { CAM.clean = g; return camEvent({ reset: true }); }   // mehrere Darts gezogen
+  }
+  const tip = camTip(blobs[0], W);
+  const nx = (tip[0] + .5) / W, ny = (tip[1] + .5) / CAM.h;
+  if (back) {
+    let k = -1, best = Infinity;
+    CAM.onBoard.forEach((p, i) => { const e = Math.hypot(p[0] - nx, p[1] - ny); if (e < best) { best = e; k = i; } });
+    if (k >= 0) CAM.onBoard.splice(k, 1);
+    if (!CAM.onBoard.length) CAM.clean = g;
+    return camEvent({ pulled: true });
+  }
+  const [bx, by] = camMap(CAM.H, nx, ny);
+  const seg = camSeg(bx, by);
+  CAM.onBoard.push([nx, ny]);
+  camEvent({ dart: seg, at: [nx, ny], board: [bx, by], size: blobs[0].length, ref });
+}
+function camLikeClean(px, g) {
+  const c = CAM.clean; if (!c) return false;
+  let same = 0;
+  for (const k of px) {
+    const j = k * 3;
+    if (Math.abs(g[j] - c[j]) < 26 && Math.abs(g[j + 1] - c[j + 1]) < 26 && Math.abs(g[j + 2] - c[j + 2]) < 26) same++;
+  }
+  return same > px.length * .6;
+}
+// zusammenhängende Flächen, größte zuerst
+function camBlobs(m, W, H) {
+  const seen = new Uint8Array(m.length), out = [], st = [];
+  for (let i = 0; i < m.length; i++) {
+    if (!m[i] || seen[i]) continue;
+    const px = []; st.push(i); seen[i] = 1;
+    while (st.length) {
+      const k = st.pop(); px.push(k);
+      const x = k % W, y = (k / W) | 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {   // kleine Lücken überbrücken
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const j = yy * W + xx; if (m[j] && !seen[j]) { seen[j] = 1; st.push(j); }
+      }
+    }
+    out.push(px);
+  }
+  return out.sort((a, b) => b.length - a.length);
+}
+// Dart-Spitze: Hauptachse der Fläche, das schmalere Ende ist die Spitze (der Flight ist breit)
+function camTip(px, W) {
+  let mx = 0, my = 0;
+  for (const k of px) { mx += k % W; my += (k / W) | 0; }
+  mx /= px.length; my /= px.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const k of px) { const dx = k % W - mx, dy = ((k / W) | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  const ang = .5 * Math.atan2(2 * sxy, sxx - syy), ax = Math.cos(ang), ay = Math.sin(ang);
+  const pr = px.map(k => { const dx = k % W - mx, dy = ((k / W) | 0) - my; return [dx * ax + dy * ay, -dx * ay + dy * ax]; });
+  let lo = Infinity, hi = -Infinity; for (const p of pr) { if (p[0] < lo) lo = p[0]; if (p[0] > hi) hi = p[0]; }
+  const len = hi - lo;
+  if (len < 4) return [mx, my];   // Dart frontal von vorn – Mitte nehmen
+  // Fläche je Ende zählen – robuster gegen Bildrauschen als die äußersten Pixel
+  const band = len * .3, spread = end => pr.reduce((n, p) => n + (end ? p[0] > hi - band : p[0] < lo + band), 0);
+  const tipHi = spread(true) <= spread(false);
+  // Mittel der äußersten 4 % – robuster als ein einzelnes Pixel
+  const cut = len * .04;
+  const sel = pr.filter(p => tipHi ? p[0] >= hi - cut : p[0] <= lo + cut);
+  let tx = 0, ty = 0; for (const p of sel) { tx += p[0]; ty += p[1]; } tx /= sel.length; ty /= sel.length;
+  return [mx + tx * ax - ty * ay, my + tx * ay + ty * ax];
+}
+
+/* ---------- Ereignisse ---------- */
+function camEvent(ev) {
+  if (ev.reset || ev.pulled) {
+    if (ev.reset) { CAM.onBoard = []; CAM.visit = []; }
+    if (CAM.page) { camPageInfo(ev.reset ? 'Board geleert – bereit' : 'Dart gezogen'); camDraw(); }
+    return;
+  }
+  CAM.last = segLabel(ev.dart);
+  if (CAM.page) {
+    if (CAM.visit.length >= 3) CAM.visit = [];
+    CAM.visit.push({ ...ev.dart, at: ev.at });
+    sfx('dart'); camPageInfo('Erkannt: ' + (ev.dart.m ? segLabel(ev.dart) : 'daneben'));
+    camPageSlots(); camDraw();
+    return;
+  }
+  camToMatch(ev.dart);
+}
+// im Match: als Einzeldart eintragen – du bestätigst mit OK oder korrigierst
+function camToMatch(d) {
+  if (typeof AM === 'undefined' || !AM || !AM.M || AM.M.done || typeof isHumanTurn !== 'function' || !isHumanTurn()) return;
+  if (!setting('dartInput')) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; }
+  if (AM.dIn.length >= 3) return;
+  dMult = d.m || 1; dTap(d.m ? d.n : 0);
+  toast(`Kamera: ${d.m ? segLabel(d) : 'daneben'}`);
+}
+function camBtn() {
+  if (!camSupported() || !APP.settings.camCal) return '';
+  return `<button class="cambtn ${CAM.on ? 'on' : ''}" onclick="camToggle()" title="Kamera-Erkennung">${ic('photo')}</button>`;
+}
+async function camToggle() {
+  if (CAM.on) { camStop(); toast('Kamera aus'); return; }
+  CAM.page = false;
+  if (await camStart()) {
+    toast('Kamera an – Darts werden vorgeschlagen, mit OK bestätigen');
+    document.querySelectorAll('.cambtn').forEach(b => b.classList.add('on'));
+    if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
+  }
+}
+
+/* ---------- Seite: einrichten und testen ---------- */
+async function camPage() {
+  CAM.page = true; CAM.visit = []; CAM.calPts = [];
+  show(`<div class="page cam-page">
+    <div class="pagehead"><button class="iconbtn" onclick="camLeave()">${ic('back')}</button><div class="t"><span class="kicker">Beta</span><h1>Kamera-Erkennung</h1></div></div>
+    <div class="cam-slot"></div>
+    <div class="cam-info" id="cam-info">Kamera wird gestartet …</div>
+    <div class="cam-darts" id="cam-darts"></div>
+    <div class="cam-act">
+      <button class="btn" onclick="camCalStart()">${ic('target', 16)} Kalibrieren</button>
+      <button class="btn ghost" onclick="camClear()">Board ist leer</button>
+    </div>
+    <p class="small mut cam-help">Handy aufs Stativ, seitlich vor dem Board, das ganze Board im Bild. Nach dem Kalibrieren einfach werfen – die erkannten Darts erscheinen hier. Im Match startest du die Kamera mit dem Kamera-Knopf oben (Einzeldart-Eingabe). Die Bilder bleiben auf deinem Gerät.</p>
+  </div>`);
+  camPageSlots();
+  if (!camSupported()) return camPageInfo('Dieses Gerät erlaubt hier keine Kamera.');
+  if (!(await camStart())) return camPageInfo('Kamera nicht verfügbar – erlaube den Zugriff (iPhone: Einstellungen → Darts Career bzw. Safari → Kamera) und öffne die Seite neu.');
+  CAM.page = true; camLayout(); setTimeout(camLayout, 600);   // nach dem Einblenden der Seite neu ausrichten
+  camPageInfo(CAM.H ? 'Bereit – wirf einen Dart' : 'Tippe auf „Kalibrieren“');
+  if (!CAM.H) camCalStart();
+}
+function camLeave() { CAM.page = false; camStop(); go('profile'); }
+function camPageInfo(t) { const e = document.getElementById('cam-info'); if (e) e.innerHTML = t; }
+function camPageSlots() {
+  const e = document.getElementById('cam-darts'); if (!e) return;
+  const sum = CAM.visit.reduce((a, d) => a + (d.m ? (d.n === 25 ? (d.m === 2 ? 50 : 25) : d.n * d.m) : 0), 0);
+  e.innerHTML = [0, 1, 2].map(k => { const d = CAM.visit[k]; return `<span class="${d ? '' : 'e'}">${d ? (d.m ? segLabel(d) : '0') : ''}</span>`; }).join('')
+    + `<b>${sum}</b>`;
+}
+function camClear() {
+  CAM.ref = null; CAM.clean = null; CAM.prev = null; CAM.onBoard = []; CAM.visit = [];
+  camPageSlots(); camDraw(); camPageInfo('Bereit – wirf einen Dart');
+}
+function camCalStart() {
+  if (!CAM.on) return;
+  CAM.calPts = []; CAM.calibrating = true;
+  camCalHint(); camDraw();
+}
+function camCalHint() {
+  const c = CAM_CAL[CAM.calPts.length];
+  camPageInfo(`<b>Punkt ${CAM.calPts.length + 1}/4:</b> Tippe ${c[1]} auf die <b>Außenkante des Doppelrings</b> mitten über der <b>${c[0]}</b>.`);
+}
+function camTap(e) {
+  if (!CAM.calibrating) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  CAM.calPts.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]);
+  if (typeof haptic === 'function') haptic('tap');
+  if (CAM.calPts.length < 4) { camCalHint(); camDraw(); return; }
+  CAM.calibrating = false;
+  APP.settings.camCal = CAM.calPts.slice(); saveApp();
+  camSetCal(APP.settings.camCal);
+  if (!CAM.H) { APP.settings.camCal = null; saveApp(); camPageInfo('Das hat nicht geklappt – bitte nochmal kalibrieren.'); return; }
+  camPageInfo('Kalibriert. Liegt das Netz auf dem Board? Dann wirf einen Dart.');
+  camDraw();
+}
+// Netz des Boards und erkannte Darts über das Kamerabild legen
+function camDraw() {
+  const dock = document.getElementById('cam-dock'); if (!dock) return;
+  const cv = dock.querySelector('.cam-ov'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  if (!CAM.page) return;
+  if (CAM.calibrating) {
+    for (const [x, y] of CAM.calPts) { g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x * W, y * H, 9, 0, 7); g.fill(); }
+    return;
+  }
+  if (!CAM.Hi) return;
+  const P = (x, y) => { const [u, v] = camMap(CAM.Hi, x, y); return [u * W, v * H]; };
+  g.lineWidth = 2; g.strokeStyle = 'rgba(80,230,140,.8)';
+  for (const r of [CAM_R.obull, CAM_R.t1, CAM_R.t2, CAM_R.d1, 1]) {
+    g.beginPath();
+    for (let a = 0; a <= 72; a++) { const t = a / 72 * Math.PI * 2, [x, y] = P(r * Math.cos(t), r * Math.sin(t)); a ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  g.lineWidth = 1;
+  for (let i = 0; i < 20; i++) {
+    const t = (i * 18 + 9) * Math.PI / 180, [x1, y1] = P(CAM_R.obull * Math.cos(t), CAM_R.obull * Math.sin(t)), [x2, y2] = P(Math.cos(t), Math.sin(t));
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  }
+  const [tx, ty] = P(0, -1.1); g.fillStyle = '#50e68c'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'; g.fillText('20', tx, ty);
+  for (const d of CAM.visit) {
+    const x = d.at[0] * W, y = d.at[1] * H;
+    g.fillStyle = '#ff3d2e'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 24px system-ui'; g.fillText(d.m ? segLabel(d) : '0', x, y - 14);
+  }
+}
+if (typeof addEventListener === 'function') addEventListener('resize', () => { if (CAM.on) camLayout(); });

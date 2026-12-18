@@ -50,7 +50,7 @@ function setKey(key, value) {
 const str = s => `<string>${xmlEsc(s)}</string>`;
 setKey('NSMicrophoneUsageDescription', str('Für die Spracheingabe deiner Scores und für eigene Ansagen.'));
 setKey('NSSpeechRecognitionUsageDescription', str('Damit du deine Scores ansagen kannst, statt sie einzutippen.'));
-setKey('NSCameraUsageDescription', str('Für ein Profilfoto direkt mit der Kamera.'));
+setKey('NSCameraUsageDescription', str('Für ein Profilfoto und die Kamera-Erkennung deiner Darts am Board (Bilder bleiben auf dem Gerät).'));
 setKey('UISupportedInterfaceOrientations', '<array>\n\t\t<string>UIInterfaceOrientationPortrait</string>\n\t</array>');
 fs.writeFileSync(PL, plist);
 ok('Info.plist: Mikrofon, Spracherkennung, Kamera, nur Hochformat');

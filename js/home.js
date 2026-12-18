@@ -348,6 +348,7 @@ function matchSettingsHTML() {
     + sgGroup('Eingabe', [
       sgSwitch('target', 'c-green', 'Darts aufs Doppel erfassen', 'Aufnahme-Eingabe: Nachfrage für eine echte Checkout-Quote', st.dblTrack, set('dblTrack')),
       sgSwitch('grid', 'c-blue', 'Einzeldart-Eingabe als Standard', 'jeden Dart einzeln eintippen – genaue Doppel- und Triple-Statistik', st.dartInput, set('dartInput')),
+      ...(typeof camPage === 'function' && typeof camSupported === 'function' && camSupported() ? [sgLink('photo', 'c-blue', 'Kamera-Erkennung (Beta)', APP.settings.camCal ? 'Kalibriert – im Match über den Kamera-Knopf' : 'Handy aufs Stativ, Darts werden erkannt', 'camPage()')] : []),
       sgSeg('mic', 'c-red', 'Sprache der Spracheingabe', [['de', 'Deutsch'], ['en', 'English']], st.voiceLang === 'en' ? 'en' : 'de', v => `APP.settings.voiceLang='${v}';saveApp();if(VOICE.on){voiceStop();voiceStart()}go('profile')`)])
     + sgGroup('Anzeige im Match', [
       sgSwitch('expand', 'c-purple', 'Großanzeige', 'Restpunkte riesig – gut lesbar vom Oche', st.bigView, set('bigView')),
