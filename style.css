@@ -4442,3 +4442,13 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .cambtn.on { background: var(--accent) !important; color: #fff !important; }
 .cam-act + .cam-act { margin-top: 10px; }
 #cam-dock.big .cam-ov { touch-action: none; cursor: crosshair; }
+/* Ring-Kameras (USB) */
+#mc-dock { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; overflow: hidden; opacity: .01; pointer-events: none; }
+.mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.mc-tile { position: relative; background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.mc-tile video, .mc-tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+.mc-lab { position: absolute; left: 8px; top: 6px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: rgba(0,0,0,.55); color: #fff; }
+.cam-ring { grid-template-columns: 1fr; }
+.mc-pick { display: grid; gap: 8px; text-align: left; max-width: 520px; margin: 0 auto; }
+.mc-pick label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.mc-pick .btn { justify-self: center; margin-top: 4px; }

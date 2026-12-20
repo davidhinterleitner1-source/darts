@@ -70,19 +70,59 @@ function camSeg(x, y) {
   const m = r >= CAM_R.d1 ? 2 : r >= CAM_R.t1 && r <= CAM_R.t2 ? 3 : 1;
   return { m, n };
 }
-function camSetCal(pts) {
+/* Weitwinkel-Verzerrung (Ring-Kameras): eine radiale Stufe k1 um die Bildmitte, in Einheiten der halben
+   längeren Bildseite. Die Homographie gilt im entzerrten Bild; k1 = 0 (Handy) ändert nichts. */
+function camDist(x, y) {
+  const k = CAM.k1; if (!k) return [x, y];
+  const dx = (x - .5) * CAM.dsx, dy = (y - .5) * CAM.dsy, f = 1 + k * (dx * dx + dy * dy);
+  return [.5 + (x - .5) * f, .5 + (y - .5) * f];
+}
+function camUndist(x, y) {
+  const k = CAM.k1; if (!k) return [x, y];
+  let ux = x, uy = y;
+  for (let i = 0; i < 12; i++) { const dx = (ux - .5) * CAM.dsx, dy = (uy - .5) * CAM.dsy, f = 1 + k * (dx * dx + dy * dy); ux = .5 + (x - .5) / f; uy = .5 + (y - .5) / f; }
+  return [ux, uy];
+}
+// Bild (0…1, wie die Kamera es liefert) ↔ Board (Radius 1 = Außenkante Doppel)
+function camI2B(x, y) { const [u, v] = camUndist(x, y); return camMap(CAM.H, u, v); }
+function camB2I(u, v) { const [x, y] = camMap(CAM.Hi, u, v); return camDist(x, y); }
+function camSetCal(pts, k1, vw, vh) {
   CAM.cal = pts && pts.length === 4 ? pts : null;
   CAM.H = CAM.cal ? camHomog(CAM.cal, CAM_CAL.map(c => c[2])) : null;
   CAM.Hi = CAM.cal ? camHomog(CAM_CAL.map(c => c[2]), CAM.cal) : null;
-  CAM.mask = null; CAM.ref = null; CAM.hiRef = null; CAM.onBoard = []; CAM.pose = undefined;
+  CAM.k1 = CAM.cal && k1 ? k1 : 0;
+  if (vw && vh) { CAM.vw = vw; CAM.vh = vh; }
+  const mx = Math.max(CAM.vw || 1, CAM.vh || 1); CAM.dsx = 2 * (CAM.vw || 1) / mx; CAM.dsy = 2 * (CAM.vh || 1) / mx;
+  CAM.mask = null; CAM.ref = null; CAM.hiRef = null; CAM.onBoard = []; CAM.pose = undefined; CAM.hull = null;
   // nur den Bereich ums Board auswerten – mehr Pixel pro Segment
   CAM.crop = null;
-  if (CAM.Hi) {
+  if (CAM.Hi && CAM.flat) {
+    /* Ring-Kamera schaut flach übers Board: die Darts ragen weit aus der Board-Ebene heraus.
+       Ausgewertet wird der ganze Raum vor dem Board (Zylinder bis ≈ 17 cm Höhe), nicht nur die Scheibe. */
+    const P = camPoseFrom(CAM.Hi, CAM.vw, CAM.vh), pts = [];
+    if (P) for (const z of [0, .35, .7, 1.05]) for (let a = 0; a < 48; a++) {
+      const t = a / 48 * Math.PI * 2, X = [0, 1, 2].map(i => 1.2 * Math.cos(t) * P.r1[i] + 1.2 * Math.sin(t) * P.r2[i] + z * P.r3[i] + P.t[i]);
+      if (X[2] > .05) pts.push(camDist(...camProj(P, X)));
+    }
+    const hull = camHull(pts.map(([x, y]) => [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]));
+    if (hull.length >= 3) {
+      let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [x, y] of hull) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      if (x1 - x0 > .05 && y1 - y0 > .05) { CAM.crop = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; CAM.hull = hull; }
+    }
+  } else if (CAM.Hi) {
     let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
-    for (let a = 0; a < 48; a++) { const t = a / 48 * Math.PI * 2, [x, y] = camMap(CAM.Hi, 1.22 * Math.cos(t), 1.22 * Math.sin(t)); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    for (let a = 0; a < 48; a++) { const t = a / 48 * Math.PI * 2, [x, y] = camB2I(1.22 * Math.cos(t), 1.22 * Math.sin(t)); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
     if (x1 - x0 > .05 && y1 - y0 > .05) CAM.crop = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
+}
+// konvexe Hülle (gegen den Uhrzeigersinn im Bild gesehen egal – Test über gleiches Vorzeichen)
+function camHull(P) {
+  const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 // Kalibrierung aus einer Homographie Board → Bild (0…1) übernehmen: als die vier bekannten Punkte speichern
 function camCalFromH(Hn) { return CAM_CAL.map(c => camMap(Hn, c[2][0], c[2][1])); }
@@ -192,7 +232,7 @@ function camLayout() {
 function camGray() {
   const v = CAM.video; if (!v || !v.videoWidth) return null;
   const c = CAM.crop || { x: 0, y: 0, w: 1, h: 1 }, sw = c.w * v.videoWidth, sh = c.h * v.videoHeight;
-  let W = 480, H = Math.round(W * sh / sw);
+  let W = CAM.flat ? 640 : 480, H = Math.round(W * sh / sw);
   if (H > 560) { H = 560; W = Math.round(H * sw / sh); }
   if (!CAM.cv || CAM.w !== W || CAM.h !== H) {
     CAM.cv = document.createElement('canvas'); CAM.cv.width = W; CAM.cv.height = H;
@@ -231,8 +271,20 @@ function camHiGrab() {
 function camMask() {
   const W = CAM.w, H = CAM.h, m = new Uint8Array(W * H);
   let n = 0;
+  if (CAM.hull) {   // Ring-Kamera: der Raum vor dem Board (konvexe Hülle)
+    const hl = CAM.hull, L = hl.length; let sg = 0;
+    for (let i = 0; i < L; i++) { const a = hl[i], b = hl[(i + 1) % L]; sg += (b[0] - a[0]) * (b[1] + a[1]); }
+    sg = sg > 0 ? -1 : 1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const [u, v] = camN(x, y); let ins = true;
+      for (let i = 0; i < L && ins; i++) { const a = hl[i], b = hl[(i + 1) % L]; if (sg * ((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0])) < 0) ins = false; }
+      if (ins) { m[y * W + x] = 1; n++; }
+    }
+    CAM.maskN = n;
+    return m;
+  }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const [u, v] = camMap(CAM.H, ...camN(x, y));
+    const [u, v] = camI2B(...camN(x, y));
     if (u * u + v * v < 1.2 * 1.2) { m[y * W + x] = 1; n++; }
   }
   CAM.maskN = n;
@@ -302,13 +354,14 @@ function camTick() {
   if (CAM.moving || CAM.still % 5 === 0) { CAM.moving = false; camChange(g); }
 }
 // Bild hat sich beruhigt: was ist seit dem letzten Stand dazugekommen?
-function camChange(g) {
+function camChange(g, emit = camEvent) {
   const W = CAM.w, d = camDiff(g, CAM.ref, 26, true), hiOld = CAM.hiRef;
   CAM.ref = g;
-  const minPx = Math.max(12, CAM.maskN * .0004), maxPx = CAM.maskN * .09;
+  // Ring-Kamera: ein Dart direkt vor der Kamera füllt viel vom Bild – erst eine sehr große Änderung ist eine Hand
+  const minPx = Math.max(12, CAM.maskN * .0004), maxPx = CAM.maskN * (CAM.flat ? .3 : .09);
   if (d.n < minPx) { if (Date.now() - CAM.hiAt > 8000) CAM.hiRef = camHiGrab(); return; }
   CAM.hiRef = camHiGrab();
-  if (d.n > maxPx) { CAM.clean = g; return camEvent({ reset: true }); }   // Hand, Person oder Licht – neu anfangen
+  if (d.n > maxPx) { CAM.clean = g; return emit({ reset: true }); }   // Hand, Person oder Licht – neu anfangen
   const raw = camBlobs(d.m, W, CAM.h).filter(b => b.length >= minPx * .3);
   // ein Dart hat immer einen länglichen Teil (Barrel/Spitze) – außer der Flight steht breit im Bild, dann ist die Fläche aber groß
   const blobs = camMerge(raw, W).filter(g => g.b.length >= minPx * .6 && (g.el >= 1.5 || g.b.length > 10 * minPx)).map(g => g.b);
@@ -317,7 +370,7 @@ function camChange(g) {
   // sieht die Stelle wieder aus wie das leere Board? Dann wurde gezogen, nicht geworfen
   const back = camLikeClean(blobs[0], g);
   if (blobs.length > 1 && blobs[1].length > blobs[0].length * .45) {
-    if (back) { CAM.clean = g; return camEvent({ reset: true }); }   // mehrere Darts gezogen
+    if (back) { CAM.clean = g; return emit({ reset: true }); }   // mehrere Darts gezogen
   }
   if (back) {
     const [nx, ny] = camN(...camTip(blobs[0], W));
@@ -325,18 +378,28 @@ function camChange(g) {
     CAM.onBoard.forEach((p, i) => { const e = Math.hypot(p[0] - nx, p[1] - ny); if (e < best) { best = e; k = i; } });
     if (k >= 0) CAM.onBoard.splice(k, 1);
     if (!CAM.onBoard.length) CAM.clean = g;
-    return camEvent({ pulled: true });
+    return emit({ pulled: true });
   }
   // mehrere neue Darts in einem Bild (schnell hintereinander geworfen): jeden einzeln melden
   const news = blobs.filter((b, i) => i === 0 || (i < 3 && b.length > blobs[0].length * .45 && !camLikeClean(b, g)));
   for (const b of news) {
     let r = null;
-    try { r = hiOld && CAM.hiRef ? camTipHi(b, CAM.hiRef, hiOld) : null; } catch (e) { console.warn('Kamera', e); }
+    let hint = CAM.flat ? camClampB(camI2B(...camN(...camTip(b, W)))) : null;   // Ring-Kamera: Stelle der Spitze grob vorgeben
+    try {
+      r = hiOld && CAM.hiRef ? camTipHi(b, CAM.hiRef, hiOld, hint) : null;
+      /* Ring-Kamera: die grobe Spitze liegt oft am Barrel (die dünne Spitze fehlt im kleinen Bild) – ein Punkt über dem
+         Board landet bei flachem Blick weit dahinter. Mit der gefundenen Spitze als neuem Startpunkt nochmal suchen. */
+      for (let k = 0; CAM.flat && r && k < 2; k++) {
+        const h2 = camClampB(camI2B(...r.tip)); if (Math.hypot(h2[0] - hint[0], h2[1] - hint[1]) < .02) break;
+        const r2 = camTipHi(b, CAM.hiRef, hiOld, h2); if (!r2) break;
+        r = r2; hint = h2;
+      }
+    } catch (e) { console.warn('Kamera', e); }
     const t = r ? r.tip : camN(...camTip(b, W));
-    const [bx, by] = camMap(CAM.H, t[0], t[1]);
+    const [bx, by] = camI2B(t[0], t[1]);
     CAM.onBoard.push(t);
     CAM.dbg = { tip: t, axis: r ? r.axis : null };
-    camEvent({ dart: camSeg(bx, by), at: t, board: [bx, by], unsure: !!(r && r.unsure) });
+    emit({ dart: camSeg(bx, by), at: t, board: [bx, by], unsure: !!(r && r.unsure), line: r ? r.line : null });
   }
 }
 function camLikeClean(px, g) {
@@ -372,7 +435,7 @@ function camBlobs(m, W, H) {
 function camMerge(blobs, W) {
   const out = [];
   for (const b of blobs) {   // größte zuerst
-    const sh = camShape(b, W), c = sh.c, [bx, by] = camMap(CAM.H, ...camN(c[0], c[1])), o = Math.hypot(bx, by) < 1.4 ? camOut(bx, by) : null;
+    const sh = camShape(b, W), c = sh.c, [bx, by] = camI2B(...camN(c[0], c[1])), o = CAM.flat ? camOut(0, 0) : Math.hypot(bx, by) < 1.4 ? camOut(bx, by) : null;
     let host = null;
     for (const h of out) {
       const oo = h.o || o, ol = oo ? Math.hypot(oo[0], oo[1]) : 0; if (ol < 2) continue;
@@ -395,8 +458,8 @@ function camTip(px, W) {
   mx /= px.length; my /= px.length;
   let sxx = 0, syy = 0, sxy = 0;
   for (const k of px) { const dx = k % W - mx, dy = ((k / W) | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
-  const [cx, cy] = camN(mx, my), [bx, by] = CAM.H ? camMap(CAM.H, cx, cy) : [0, 0];
-  const out = Math.hypot(bx, by) < 1.4 ? camOut(bx, by) : null;
+  const [cx, cy] = camN(mx, my), [bx, by] = CAM.H ? camI2B(cx, cy) : [0, 0];
+  const out = CAM.flat ? camOut(0, 0) : Math.hypot(bx, by) < 1.4 ? camOut(bx, by) : null;
   if (out && Math.hypot(out[0], out[1]) > 3) {
     const ol = Math.hypot(out[0], out[1]), ux = -out[0] / ol, uy = -out[1] / ol;
     let top = -Infinity, bot = Infinity;
@@ -419,7 +482,7 @@ function camTip(px, W) {
 }
 /* Spitze in voller Auflösung: Dart-Achse bestimmen (ohne Flight), dann entlang der Achse
    bis zum Ende der Stahlspitze verfolgen – dort steckt der Dart im Board. */
-function camTipHi(px, A, B) {
+function camTipHi(px, A, B, hint) {
   const W = CAM.w, sx = A.width / W, sy = A.height / CAM.h, c = CAM.crop || { x: 0, y: 0, w: 1, h: 1 };
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
   for (const k of px) { const x = k % W, y = (k / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -470,7 +533,7 @@ function camTipHi(px, A, B) {
   let [mx, my, ax, ay] = pca(P);
   const proj = Q => Q.map(k => (k % rw - mx) * ax + (((k / rw) | 0) - my) * ay);
   // Achse so drehen, dass sie zum Flight zeigt: aus der Kamera-Lage, sonst ist das breitere Ende der Flight
-  const nc = [c.x + (rx + mx + .5) / A.width * c.w, c.y + (ry + my + .5) / A.height * c.h], bc = camMap(CAM.H, nc[0], nc[1]);
+  const nc = [c.x + (rx + mx + .5) / A.width * c.w, c.y + (ry + my + .5) / A.height * c.h], bc = hint || camI2B(nc[0], nc[1]);
   const out = Math.hypot(bc[0], bc[1]) < 1.4 ? camOut(bc[0], bc[1]) : null;
   if (out && Math.hypot(out[0], out[1]) > 3) { if (ax * out[0] * sx + ay * out[1] * sy < 0) { ax = -ax; ay = -ay; } }
   else {
@@ -479,9 +542,14 @@ function camTipHi(px, A, B) {
     if (nLo > nHi) { ax = -ax; ay = -ay; }
   }
   // Maßstab an dieser Stelle: Pixel (volle Auflösung) pro Board-Einheit – Barrel- und Drahtbreite skalieren damit
-  const toHi = (u, v) => { const [x, y] = camMap(CAM.Hi, u, v); return [(x - c.x) / c.w * A.width, (y - c.y) / c.h * A.height]; };
+  const toHi = (u, v) => { const [x, y] = camB2I(u, v); return [(x - c.x) / c.w * A.width, (y - c.y) / c.h * A.height]; };
   const q0 = toHi(bc[0], bc[1]), q1 = toHi(bc[0] + .02, bc[1]), q2 = toHi(bc[0], bc[1] + .02);
-  const scl = Math.max(50, (Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) + Math.hypot(q2[0] - q0[0], q2[1] - q0[1])) / .04);
+  let scl = Math.max(50, (Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) + Math.hypot(q2[0] - q0[0], q2[1] - q0[1])) / .04);
+  if (CAM.flat) {   // Ring-Kamera: das Board ist in der Tiefe stark gestaucht – der Dart steht aber aufrecht: Maßstab aus dem Abstand
+    if (CAM.pose === undefined) CAM.pose = CAM.Hi ? camPoseFrom(CAM.Hi, CAM.vw, CAM.vh) : null;
+    const Q = CAM.pose, Z = Q && [0, 1, 2].map(i => bc[0] * Q.r1[i] + bc[1] * Q.r2[i] + Q.t[i])[2];
+    if (Z > 0) scl = Math.max(50, Q.f / Z * A.width / (c.w * Q.vw));
+  }
   /* Spitze grob = äußerstes Ende gegen die Richtung „aus dem Board“ (Kamera-Lage).
      Von dort den Strahl suchen, der in einem schmalen Band die meisten Pixel trifft: das ist Spitze + Barrel.
      So stört ein breiter Flight die Richtung nicht. */
@@ -566,7 +634,9 @@ function camTipHi(px, A, B) {
   const toN = (x, y) => [c.x + (rx + x + .5) / A.width * c.w, c.y + (ry + y + .5) / A.height * c.h];
   return {
     tip: toN(mx + Le * ax + oe * nx, my + Le * ay + oe * ny),
-    axis: [toN(mx + Le * ax + oe * nx, my + Le * ay + oe * ny), toN(mx + sMax * ax, my + sMax * ay)], unsure
+    axis: [toN(mx + Le * ax + oe * nx, my + Le * ay + oe * ny), toN(mx + sMax * ax, my + sMax * ay)], unsure,
+    // Achse (Spitze + Barrel) als Gerade im Bild – für die Mehrkamera-Rechnung
+    line: [toN(mx + Le * ax + oe * nx, my + Le * ay + oe * ny), toN(mx + oe * nx + ax * Math.max(sMax, 20), my + oe * ny + ay * Math.max(sMax, 20))]
   };
 }
 
@@ -597,6 +667,27 @@ function camConic(P) {
 function camConicDist(C, x, y) {
   const a = C[0] * x + C[1] * y + C[2], b = C[3] * x + C[4] * y + C[5], c = C[6] * x + C[7] * y + C[8];
   return Math.abs(x * a + y * b + c) / (2 * Math.hypot(a, b) || 1);
+}
+/* Bild der gemeinsamen Mitte zweier Kreise um dieselbe Mitte (Kegelschnitte C1, C2): im Büschel C1 − λ·C2 gibt es
+   ein Glied vom Rang 1 – das ist die Fluchtgerade l (doppelt). Die Mitte ist ihr Pol: C1⁻¹·l. */
+function camConicCenter(C1, C2) {
+  const Ci = camInv3(C2); if (!Ci) return null;
+  const A = camMul3(Ci, C1), tr = A[0] + A[4] + A[8];
+  const mn = A[0] * A[4] - A[1] * A[3] + A[0] * A[8] - A[2] * A[6] + A[4] * A[8] - A[5] * A[7];
+  const dt = A[0] * (A[4] * A[8] - A[5] * A[7]) - A[1] * (A[3] * A[8] - A[5] * A[6]) + A[2] * (A[3] * A[7] - A[4] * A[6]);
+  // Nullstellen von λ³ − tr·λ² + mn·λ − dt (komplex, Durand-Kerner)
+  const cm = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], cd = (a, b) => { const q = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / q, (a[1] * b[0] - a[0] * b[1]) / q]; };
+  const f = z => { const z2 = cm(z, z), z3 = cm(z2, z); return [z3[0] - tr * z2[0] + mn * z[0] - dt, z3[1] - tr * z2[1] + mn * z[1]]; };
+  const sc = Math.max(1e-12, Math.abs(tr), Math.sqrt(Math.abs(mn)), Math.cbrt(Math.abs(dt)));
+  let z = [[.4 * sc, .9 * sc], [-.65 * sc, .72 * sc], [.83 * sc, -.31 * sc]];
+  for (let it = 0; it < 200; it++) z = z.map((zi, i) => { let den = [1, 0]; z.forEach((zj, j) => { if (j !== i) den = cm(den, [zi[0] - zj[0], zi[1] - zj[1]]); }); const q = cd(f(zi), den); return [zi[0] - q[0], zi[1] - q[1]]; });
+  let bi = 0, bj = 1, bd = Infinity;
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { const d = Math.hypot(z[i][0] - z[j][0], z[i][1] - z[j][1]); if (d < bd) { bd = d; bi = i; bj = j; } }
+  const lam = (z[bi][0] + z[bj][0]) / 2, M = C1.map((v, i) => v - lam * C2[i]);
+  const col = [0, 1, 2].map(k => [M[k], M[3 + k], M[6 + k]]).sort((a, b) => Math.hypot(...b) - Math.hypot(...a))[0];
+  const C1i = camInv3(C1); if (!C1i) return null;
+  const c = [0, 1, 2].map(r => C1i[r * 3] * col[0] + C1i[r * 3 + 1] * col[1] + C1i[r * 3 + 2] * col[2]);
+  return Math.abs(c[2]) > 1e-12 ? [c[0] / c[2], c[1] / c[2]] : null;
 }
 /* Bild des Kreises r=1 (Kegelschnitt C) und Bild der Board-Mitte → Homographie Board → Bild (bis auf Drehung).
    Die Polare der Mitte ist das Bild der Fluchtgeraden; damit wird die Perspektive exakt herausgerechnet. */
@@ -669,43 +760,55 @@ function camEdge(F, qx, qy, dx, dy, S, ch, sg) {
 }
 /* Feinabgleich: an ~1000 Stellen (Ringkanten, Drähte) die echte Kante im Bild suchen und die
    Homographie so verschieben, dass alle passen (Gauß-Newton, robust gegen Ausreißer). */
-function camRefine(F, H0, ranges) {
-  let h = H0.map(v => v / H0[8]);
-  const feats = camFeatures();
+function camRefine(F, H0, ranges, fitK, k0) {
+  let h = H0.map(v => v / H0[8]), k = k0 || 0;
+  const feats = camFeatures(), cx = F.w / 2 - .5, cy = F.h / 2 - .5, s2 = Math.pow(Math.max(F.w, F.h) / 2, 2);
+  // Board → Bildpunkt (mit Weitwinkel-Verzerrung k um die Bildmitte)
+  const D = (X, Y) => { const dx = X - cx, dy = Y - cy, f = 1 + k * (dx * dx + dy * dy) / s2; return [cx + dx * f, cy + dy * f]; };
   const measure = S => {
     const obs = [];
     for (const f of feats) {
-      const [qx, qy] = camMap(h, f.x, f.y), [px, py] = camMap(h, f.x + f.nx * .01, f.y + f.ny * .01);
+      const [qx, qy] = D(...camMap(h, f.x, f.y)), [px, py] = D(...camMap(h, f.x + f.nx * .01, f.y + f.ny * .01));
       let dx = px - qx, dy = py - qy; const dl = Math.hypot(dx, dy); if (!(dl > 0)) continue; dx /= dl; dy /= dl;
       const e = camEdge(F, qx, qy, dx, dy, S, f.ch, f.sg);
       if (e != null && Math.abs(e) < S - .25) obs.push([f.x, f.y, dx, dy, e]);
     }
     return obs;
   };
+  const NP = fitK ? 9 : 8;
   for (const S of ranges) for (let it = 0; it < 2; it++) {
     const obs = measure(S); if (obs.length < 40) return null;
     const ae = obs.map(o => Math.abs(o[4])).sort((a, b) => a - b), sc = Math.max(.5, 1.5 * ae[ae.length >> 1]);
-    const A = Array.from({ length: 8 }, () => new Array(9).fill(0));
+    const A = Array.from({ length: NP }, () => new Array(NP + 1).fill(0));
     for (const [x, y, nx, ny, e] of obs) {
-      const u = h[0] * x + h[1] * y + h[2], v = h[3] * x + h[4] * y + h[5], w = h[6] * x + h[7] * y + 1, X = u / w, Y = v / w, q = nx * X + ny * Y;
-      const J = [nx * x / w, nx * y / w, nx / w, ny * x / w, ny * y / w, ny / w, -q * x / w, -q * y / w];
+      const u = h[0] * x + h[1] * y + h[2], v = h[3] * x + h[4] * y + h[5], w = h[6] * x + h[7] * y + 1, X = u / w, Y = v / w;
+      const Jx = [x / w, y / w, 1 / w, 0, 0, 0, -X * x / w, -X * y / w], Jy = [0, 0, 0, x / w, y / w, 1 / w, -Y * x / w, -Y * y / w];
+      // Ableitung der Verzerrung: Bildpunkt (verzerrt) nach entzerrtem Punkt und nach k
+      const dx = X - cx, dy = Y - cy, r2 = (dx * dx + dy * dy) / s2, f = 1 + k * r2;
+      const a11 = f + 2 * k * dx * dx / s2, a12 = 2 * k * dx * dy / s2, a22 = f + 2 * k * dy * dy / s2;
+      const gx = nx * a11 + ny * a12, gy = nx * a12 + ny * a22;
+      const J = Jx.map((jx, i) => gx * jx + gy * Jy[i]);
+      if (fitK) J.push((nx * dx + ny * dy) * r2);
       const r = -e, wt = Math.abs(r) <= sc ? 1 : sc / Math.abs(r);
-      for (let i = 0; i < 8; i++) { for (let j = 0; j < 8; j++) A[i][j] += wt * J[i] * J[j]; A[i][8] -= wt * J[i] * r; }
+      for (let i = 0; i < NP; i++) { for (let j = 0; j < NP; j++) A[i][j] += wt * J[i] * J[j]; A[i][NP] -= wt * J[i] * r; }
     }
-    for (let i = 0; i < 8; i++) A[i][i] *= 1.001;
+    for (let i = 0; i < NP; i++) A[i][i] *= 1.001;
     const dl = camSolve(A); if (!dl) return null;
     h = h.map((v, i) => i < 8 ? v + dl[i] : v);
+    if (fitK) k = Math.max(-.6, Math.min(.5, k + dl[8]));
   }
   // Ergebnis prüfen: wie viele Kanten passen, wie genau
   const obs = measure(2.5), ok = obs.filter(o => Math.abs(o[4]) < 1.5);
   const rms = ok.length ? Math.sqrt(ok.reduce((s, o) => s + o[4] * o[4], 0) / ok.length) : 99;
-  return { h, rms, fit: ok.length / feats.length };
+  return { h, k1: k, rms, fit: ok.length / feats.length };
 }
 // Board im Bild suchen: Doppelring als größter rot-grüner Ring, Bull als Mitte, dann Feinabgleich
-function camFindBoard(I, F) {
+function camFindBoard(I, F, opt = {}) {
   const { d, w, h } = I, N = w * h, cls = new Uint8Array(N);
   for (let i = 0, j = 0; i < N; i++, j += 4) cls[i] = camHue(d[j], d[j + 1], d[j + 2]);
-  const on = i => cls[i] || cls[i - 1] || cls[i + 1] || cls[i - w] || cls[i + w];   // überbrückt die dünnen Drähte
+  // überbrückt die dünnen Drähte (Ring-Kamera: höhere Auflösung → Drähte sind breiter)
+  const on = opt.flat ? i => cls[i] || cls[i - 1] || cls[i + 1] || cls[i - w] || cls[i + w] || cls[i - 2] || cls[i + 2] || cls[i - 2 * w] || cls[i + 2 * w]
+    : i => cls[i] || cls[i - 1] || cls[i + 1] || cls[i - w] || cls[i + w];
   const lab = new Int32Array(N), comps = [], st = [];
   for (let i0 = w + 1; i0 < N - w - 1; i0++) {
     if (lab[i0] || !on(i0)) continue;
@@ -723,31 +826,91 @@ function camFindBoard(I, F) {
   }
   let R = null;
   for (const c of comps) {
-    if (c.n < 80 || c.bw < 24 || c.bh < 24 || c.bw > 4 * c.bh || c.bh > 4 * c.bw || c.n > .45 * c.bw * c.bh) continue;
-    if (lab[Math.round(c.cy) * w + Math.round(c.cx)] === c.id) continue;   // ein Ring hat in der Mitte ein Loch
+    const lim = opt.flat ? 9 : 4;   // Ring-Kamera: Board sehr flach im Bild
+    if (c.n < 80 || c.bw < 24 || c.bh < 12 || c.bw > lim * c.bh || c.bh > lim * c.bw || c.n > .45 * c.bw * c.bh) continue;
+    if (lab[Math.round(opt.flat ? (c.y0 + c.y1) / 2 : c.cy) * w + Math.round(opt.flat ? (c.x0 + c.x1) / 2 : c.cx)] === c.id) continue;   // ein Ring hat in der Mitte ein Loch
     if (!R || c.bw * c.bh > R.bw * R.bh) R = c;
   }
-  const fail = { err: 'Board nicht gefunden. Ist das ganze Board im Bild, leer und gut beleuchtet?' };
-  if (!R) return fail;
+  const fail = { err: 'Board nicht gefunden. Ist das ganze Board im Bild, leer und gut beleuchtet?' }, dbg = x => { if (CAM.debug) CAM.debug.push(x); return fail; };
+  if (!R) return dbg('kein Ring');
   // Außenkante des Rings entlang von Strahlen aus seiner Mitte
-  const P = [], rmax = Math.hypot(R.bw, R.bh);
-  for (let k = 0; k < 360; k++) {
-    const a = k / 360 * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
-    let last = -1;
-    for (let r = 2; r < rmax; r += .5) {
-      const x = Math.round(R.cx + r * ux), y = Math.round(R.cy + r * uy); if (x < 0 || y < 0 || x >= w || y >= h) break;
-      const i = y * w + x; if (lab[i] === R.id && cls[i]) last = r;
+  const sat = (x, y) => {   // Farbsättigung, weich zwischen den Bildpunkten
+    const x0 = Math.floor(x), y0 = Math.floor(y); if (x0 < 0 || y0 < 0 || x0 >= w - 1 || y0 >= h - 1) return 0;
+    const fx = x - x0, fy = y - y0, v = i => { const j = i * 4, r = d[j], g = d[j + 1], b = d[j + 2]; return Math.max(r, g, b) - Math.min(r, g, b); }, i = y0 * w + x0;
+    return (v(i) * (1 - fx) + v(i + 1) * fx) * (1 - fy) + (v(i + w) * (1 - fx) + v(i + w + 1) * fx) * fy;
+  };
+  // Außenkante eines Rings: Strahlen von innen (Ring-Kamera: Mitte des Rahmens – der Schwerpunkt liegt bei starker Perspektive fast auf dem Ring)
+  const edge = Rc => {
+    const P = [], rmax = Math.hypot(Rc.bw, Rc.bh), ox = opt.flat ? (Rc.x0 + Rc.x1) / 2 : Rc.cx, oy = opt.flat ? (Rc.y0 + Rc.y1) / 2 : Rc.cy;
+    for (let k = 0; k < 360; k++) {
+      const a = k / 360 * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
+      let last = -1;
+      for (let r = 2; r < rmax; r += .5) {
+        const x = Math.round(ox + r * ux), y = Math.round(oy + r * uy); if (x < 0 || y < 0 || x >= w || y >= h) break;
+        const i = y * w + x; if (lab[i] === Rc.id && cls[i]) last = r;
+      }
+      if (last <= 0) continue;
+      if (!opt.flat) { P.push([ox + (last + .5) * ux, oy + (last + .5) * uy]); continue; }
+      // Ring-Kamera: Kante genauer als ein Bildpunkt – wo die Farbsättigung auf die Hälfte fällt
+      const pr = []; for (let t = last - 3; t <= last + 3.01; t += .25) pr.push([t, sat(ox + t * ux, oy + t * uy)]);
+      let hv = 0, lv = 1e9; for (const [t, v] of pr) { if (t <= last && v > hv) hv = v; if (t > last + .5 && v < lv) lv = v; }
+      const mid = (hv + lv) / 2; let te = last + .5, bd = 9;
+      for (let i = 0; i < pr.length - 1; i++) if (pr[i][1] >= mid && pr[i + 1][1] < mid) {
+        const t = pr[i][0] + .25 * (pr[i][1] - mid) / (pr[i][1] - pr[i + 1][1]); if (Math.abs(t - last - .5) < bd) { bd = Math.abs(t - last - .5); te = t; }
+      }
+      if (hv - lv > 30) P.push([ox + te * ux, oy + te * uy]);
     }
-    if (last > 0) P.push([R.cx + (last + .5) * ux, R.cy + (last + .5) * uy]);
+    return P;
+  };
+  const fitC = P => {
+    let C = camConic(P);
+    for (let it = 0; it < 3 && C; it++) {
+      const ds = P.map(p => camConicDist(C, p[0], p[1])), md = [...ds].sort((a, b) => a - b)[ds.length >> 1];
+      const Q = P.filter((p, i) => ds[i] < Math.max(.8, 2.5 * md)); if (Q.length < 80) break;
+      C = camConic(Q);
+    }
+    return C;
+  };
+  const P0 = edge(R);
+  if (P0.length < 120) return dbg('Rand ' + P0.length);
+  /* Ring-Kamera: Weitwinkel-Verzerrung zuerst schätzen – ein Kreis im Raum ist im (entzerrten) Bild genau eine Ellipse.
+     Gesucht ist das k1, bei dem Doppel- und Triple-Ring am besten auf Ellipsen liegen. */
+  const cxI = w / 2 - .5, cyI = h / 2 - .5, sI2 = Math.pow(Math.max(w, h) / 2, 2);
+  const und = (Q, k) => !k ? Q : Q.map(([x, y]) => {
+    let ux = x, uy = y;
+    for (let i = 0; i < 12; i++) { const dx = ux - cxI, dy = uy - cyI, f = 1 + k * (dx * dx + dy * dy) / sI2; ux = cxI + (x - cxI) / f; uy = cyI + (y - cyI) / f; }
+    return [ux, uy];
+  });
+  const DI = (x, y) => { if (!kI) return [x, y]; const dx = x - cxI, dy = y - cyI, f = 1 + kI * (dx * dx + dy * dy) / sI2; return [cxI + dx * f, cyI + dy * f]; };
+  let T = null, PT0 = [], kI = 0;
+  if (opt.flat) {
+    for (const c of comps) {
+      if (c === R || c.n < 60 || c.x0 <= R.x0 || c.x1 >= R.x1 || c.y0 <= R.y0 || c.y1 >= R.y1 || c.bw < .35 * R.bw || c.bw > .85 * R.bw) continue;
+      if (lab[Math.round((c.y0 + c.y1) / 2) * w + Math.round((c.x0 + c.x1) / 2)] === c.id) continue;
+      if (!T || c.n > T.n) T = c;
+    }
+    if (T) PT0 = edge(T);
+    const bad = k => {
+      let s = 0;
+      for (const Q0 of PT0.length >= 120 ? [P0, PT0] : [P0]) {
+        const Q = und(Q0, k), C_ = camConic(Q); if (!C_) return Infinity;
+        // mittlerer quadratischer Abstand (ohne grobe Ausreißer) – glatt in k, damit sich das Minimum genau finden lässt
+        const ds = Q.map(p => camConicDist(C_, p[0], p[1])), md = [...ds].sort((a, b) => a - b)[ds.length >> 1];
+        let n = 0, q = 0; for (const d of ds) if (d < 3 * md + .5) { n++; q += d * d; }
+        s += q / Math.max(1, n);
+      }
+      return s;
+    };
+    let bk = 0, bv = bad(0);
+    for (let k = -.5; k <= .3001; k += .02) { const v = bad(k); if (v < bv) { bv = v; bk = k; } }
+    // goldener Schnitt im Bereich um das grobe Minimum
+    let lo = bk - .02, hi = bk + .02;
+    for (let it = 0; it < 24; it++) { const m1 = hi - .618 * (hi - lo), m2 = lo + .618 * (hi - lo); if (bad(m1) < bad(m2)) hi = m2; else lo = m1; }
+    kI = (lo + hi) / 2;
   }
-  if (P.length < 120) return fail;
-  let C = camConic(P);
-  for (let it = 0; it < 3 && C; it++) {
-    const ds = P.map(p => camConicDist(C, p[0], p[1])), md = [...ds].sort((a, b) => a - b)[ds.length >> 1];
-    const Q = P.filter((p, i) => ds[i] < Math.max(.8, 2.5 * md)); if (Q.length < 80) break;
-    C = camConic(Q);
-  }
-  if (!C) return fail;
+  const P = und(P0, kI);
+  const C = fitC(P);
+  if (!C) return dbg('Ellipse');
   // Mitte = Bull (rot-grüner Fleck nahe der Ellipsenmitte)
   const det = C[0] * C[4] - C[1] * C[3];
   if (!det) return fail;
@@ -759,15 +922,23 @@ function camFindBoard(I, F) {
     const c = comps[lab[i] - 1]; if (c && Math.max(c.bw, c.bh) > .5 * Re) continue;
     bn++; bx += x; by += y;
   }
-  const [mx, my] = bn > .004 * Re * Re ? [bx / bn, by / bn] : [ex, ey];
-  const H0 = camFromConic(C, mx, my); if (!H0) return fail;
+  let [mx, my] = bn > .004 * Re * Re ? [bx / bn, by / bn] : [ex, ey];
+  /* Ring-Kamera: bei flachem Blick liegt die Board-Mitte weit neben der Ellipsenmitte. Exakt: Doppel- und Triple-Ring
+     sind zwei Kreise um dieselbe Mitte – aus ihren beiden Ellipsen folgt die Fluchtgerade und daraus die Mitte. */
+  if (opt.flat) {
+    const C2 = PT0.length >= 120 ? fitC(und(PT0, kI)) : null, cc = C2 ? camConicCenter(C, C2) : null;
+    if (CAM.debug) CAM.debug.push({ T: T && [T.bw, T.bh], cc, kI });
+    if (cc && cc[0] > R.x0 && cc[0] < R.x1 && cc[1] > R.y0 - .2 * R.bh && cc[1] < R.y1) [mx, my] = cc;
+  }
+  if (CAM.debug) CAM.debug.push({ R: [R.cx, R.cy, R.bw, R.bh], e: [ex, ey], m: [mx, my], bn, Re });
+  const H0 = camFromConic(C, mx, my); if (!H0) return dbg('Perspektive');
   // Drehung: Farbmuster der Doppel- und Triple-Felder; war der Ring vielleicht das Triple?
   const score = H => {
     let s = 0;
     for (let k = 0; k < 20; k++) {
       const dk = CAM_DARK.includes(CAM_ORDER[k]), a = k * Math.PI / 10;
       for (const r of [(CAM_R.d1 + 1) / 2, (CAM_R.t1 + CAM_R.t2) / 2]) {
-        const [x, y] = camMap(H, r * Math.cos(a), -r * Math.sin(a)), xi = Math.round(x), yi = Math.round(y);
+        const [x, y] = DI(...camMap(H, r * Math.cos(a), -r * Math.sin(a))), xi = Math.round(x), yi = Math.round(y);
         if (xi < 0 || yi < 0 || xi >= w || yi >= h) continue;
         const v = cls[yi * w + xi]; if (v) s += (v === 1) === dk ? 1 : -1;
       }
@@ -786,7 +957,8 @@ function camFindBoard(I, F) {
     const pc = (Math.atan2(uy, ux) / (2 * Math.PI) * 36 + 36) % 36;
     if (!best || M > best.v) best = { v: M, p: pc, Hs, raw: fold[Math.round(pc) % 36] / 10 };
   }
-  if (best.raw < 24) return fail;
+  if (CAM.debug) CAM.debug.push({ rot: best.raw, p: best.p });
+  if (best.raw < 24) return dbg('Farbmuster');
   /* von den 10 gleich aussehenden Lagen die mit der 20 oben nehmen. „Oben“ im Raum: senkrecht zur Board-Normalen
      und zur Bild-Waagrechten (das Handy steht aufrecht) – so stört die Perspektive einer schrägen Kamera nicht. */
   const toN = [1 / w, 0, .5 / w, 0, 1 / h, .5 / h, 0, 0, 1];
@@ -794,7 +966,10 @@ function camFindBoard(I, F) {
   for (let j = 0; j < 10; j++) {
     const Hr = camMul3(best.Hs, camRot((best.p + 36 * j) * Math.PI / 180)), Q = camPoseFrom(camMul3(toN, Hr), w, h);
     let v;
-    if (Q) {
+    if (opt.prev) {   // neu kalibriert: die Lage nehmen, die der bisherigen am nächsten ist (Kameras bleiben zueinander ausgerichtet)
+      const Hn = camMul3(toN, Hr), d = H => { const [x0, y0] = camMap(H, 0, 0), [x1, y1] = camMap(H, 0, -.8); return Math.atan2(y1 - y0, x1 - x0); };
+      v = Math.cos(d(Hn) - d(opt.prev));
+    } else if (Q && !opt.flat) {
       let g = [0, Q.r3[2], -Q.r3[1]]; if (g[1] > 0) g = g.map(x => -x);
       v = -(Q.r2[0] * g[0] + Q.r2[1] * g[1] + Q.r2[2] * g[2]) / (Math.hypot(...Q.r2) * Math.hypot(...g) || 1);
     } else {
@@ -806,11 +981,12 @@ function camFindBoard(I, F) {
   // auf volle Auflösung umrechnen und an allen Kanten fein abgleichen
   const kx = F.w / w, ky = F.h / h;
   let Hf = camMul3([kx, 0, .5 * kx - .5, 0, ky, .5 * ky - .5, 0, 0, 1], pick.Hr);
-  const Rf = Re * kx, ref = camRefine(F, Hf, [Math.max(6, .04 * Rf), Math.max(4, .02 * Rf), 3, 2]);
-  if (!ref || ref.fit < .4 || ref.rms > 2.2) return { err: 'Board gefunden, aber das Netz passt nicht genau. Licht verbessern oder „Von Hand“ kalibrieren.' };
+  const Rf = Re * kx, ref = camRefine(F, Hf, [Math.max(6, .04 * Rf), Math.max(4, .02 * Rf), 3, 2], !!opt.flat, kI);
+  if (CAM.debug) CAM.debug.push({ ref: ref && { fit: ref.fit, rms: ref.rms, k1: ref.k1 } });
+  if (!ref || ref.fit < (opt.flat ? .25 : .4) || ref.rms > (opt.flat ? 2.5 : 2.2)) return { err: 'Board gefunden, aber das Netz passt nicht genau. Licht verbessern oder „Von Hand“ kalibrieren.' };
   Hf = ref.h;
   const Hn = camMul3([1 / F.w, 0, .5 / F.w, 0, 1 / F.h, .5 / F.h, 0, 0, 1], Hf);
-  return { Hn, rms: ref.rms, fit: ref.fit, mm: ref.rms * 170 / Rf, tilt: Math.acos(Math.max(-1, Math.min(1, pick.v))) * 180 / Math.PI };
+  return { Hn, k1: ref.k1, rms: ref.rms, fit: ref.fit, mm: ref.rms * 170 / Rf, tilt: opt.flat ? 0 : Math.acos(Math.max(-1, Math.min(1, pick.v))) * 180 / Math.PI };
 }
 // Board-Lage → Text für die Anzeige
 function camCalMsg(r) {
@@ -856,15 +1032,15 @@ function camEvent(ev) {
   if (CAMLINK.role === 'cam') camLinkSend({ ev: { dart: ev.dart, at: ev.at, board: ev.board, unsure: ev.unsure, reset: ev.reset, pulled: ev.pulled }, dbg: CAM.dbg || null });
   if (ev.reset || ev.pulled) {
     if (ev.reset) { CAM.onBoard = []; CAM.visit = []; }
-    if (CAM.page) { camPageInfo(ev.reset ? 'Board geleert – bereit' : 'Dart gezogen'); camPageSlots(); camDraw(); }
+    if (CAM.page) { camPageInfo(ev.reset ? 'Board geleert – bereit' : 'Dart gezogen'); camPageSlots(); camDraw(); if (MC.on) mcDraw(); }
     return;
   }
   CAM.last = segLabel(ev.dart);
   if (CAM.page) {
     if (CAM.visit.length >= 3) CAM.visit = [];
-    CAM.visit.push({ ...ev.dart, at: ev.at, unsure: ev.unsure });
+    CAM.visit.push({ ...ev.dart, at: ev.at, board: ev.board, unsure: ev.unsure });
     sfx('dart'); camPageInfo('Erkannt: ' + (ev.dart.m ? segLabel(ev.dart) : 'daneben') + (ev.unsure ? ' – <b>Spitze verdeckt, bitte prüfen</b>' : ''));
-    camPageSlots(); camDraw();
+    camPageSlots(); camDraw(); if (MC.on) mcDraw();
     return;
   }
   camToMatch(ev.dart, ev.unsure);
@@ -878,12 +1054,21 @@ function camToMatch(d, unsure) {
   toast(`Kamera: ${d.m ? segLabel(d) : 'daneben'}${unsure ? ' – Spitze verdeckt, bitte prüfen' : ''}`);
 }
 function camBtn() {
-  if (!camSupported() || !APP.settings.camCal) return '';
-  return `<button class="cambtn ${CAM.on ? 'on' : ''}" onclick="camToggle()" title="Kamera-Erkennung">${ic('photo')}</button>`;
+  if (!camSupported() || !(APP.settings.camCal || (camDesk() && mcHas()))) return '';
+  return `<button class="cambtn ${CAM.on || MC.on ? 'on' : ''}" onclick="camToggle()" title="Kamera-Erkennung">${ic('photo')}</button>`;
 }
 async function camToggle() {
-  if (CAM.on || CAMLINK.role === 'view') { camLinkClose(); camStop(); toast('Kamera aus'); return; }
+  if (CAM.on || CAMLINK.role === 'view' || MC.on) { camLinkClose(); camStop(); mcStop(); toast('Kamera aus'); return; }
   CAM.page = false;
+  // am PC mit eingerichteten Ring-Kameras (USB): die übernehmen
+  if (camDesk() && mcHas()) {
+    MC.page = false;
+    if (!(await mcStart())) return;
+    toast(`Ring-Kameras an (${MC.cams.length}) – Darts werden eingetragen, mit OK bestätigen`);
+    document.querySelectorAll('.cambtn').forEach(b => b.classList.add('on'));
+    if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
+    return;
+  }
   // am PC: das Bild und die Treffer kommen vom Handy am Board
   if (camDesk()) { toast('Verbinde mit dem Handy …'); return camLinkView(true); }
   if (await camStart()) {
@@ -913,11 +1098,12 @@ async function camPage() {
       <button class="btn ghost" onclick="camLinkCam()">${ic('photo', 16)} Handy ist die Kamera</button>
       <button class="btn ghost" onclick="camLinkView()">${ic('expand', 16)} Bild vom Handy</button>
     </div>
+    ${camDesk() ? `<div class="cam-act cam-ring"><button class="btn" onclick="mcPage()">${ic('target', 16)} Ring-Kameras (USB, 3 Kameras)${mcHas() ? ' – eingerichtet' : ''}</button></div>` : ''}
     <p class="small mut cam-help">Handy aufrecht aufs Stativ, schräg seitlich vom Board (etwa 30–45° von der Seite, nicht genau von vorne – sonst verdecken die Flights die Spitzen), das ganze Board im Bild. Board leer machen und „Automatisch kalibrieren“ – die App findet das Board selbst und gleicht das Netz an allen Drähten ab. Bequem einrichten: am Handy „Handy ist die Kamera“, am PC „Bild vom Handy“ (gleiches Konto, gleiches WLAN). Erkannt wird immer am Handy in voller Bildqualität, der PC zeigt die Treffer. Im Match startest du die Kamera mit dem Kamera-Knopf oben (Einzeldart-Eingabe) – am PC verbindet er sich mit dem Handy. Die Bilder bleiben auf deinen Geräten.</p>
   </div>`);
   camPageSlots();
   // am PC (Maus statt Finger) nicht die eigene Webcam starten – dort holt man sich das Bild vom Handy
-  if (camDesk()) return camPageInfo('<b>Am PC:</b> Stell das Handy ans Board, tippe dort „Handy ist die Kamera“ und klick hier auf <b>„Bild vom Handy“</b>.');
+  if (camDesk()) return camPageInfo('<b>Am PC:</b> Stell das Handy ans Board, tippe dort „Handy ist die Kamera“ und klick hier auf <b>„Bild vom Handy“</b>. Hast du einen Kamera-Ring mit USB-Kameras: <b>„Ring-Kameras“</b>.');
   if (!camSupported()) return camPageInfo('Dieses Gerät erlaubt hier keine Kamera.');
   if (!(await camStart())) return camPageInfo('Keine Kamera hier. Am PC: „Bild vom Handy“ antippen. Am Handy: Zugriff erlauben (Einstellungen → Darts Career bzw. Safari → Kamera) und die Seite neu öffnen.');
   CAM.page = true; camLayout(); setTimeout(camLayout, 600);   // nach dem Einblenden der Seite neu ausrichten
@@ -933,11 +1119,13 @@ function camPageSlots() {
     + `<b>${sum}</b>`;
 }
 function camClear() {
+  if (MC.on) return mcClear();
   if (CAMLINK.role === 'view') camLinkSend({ clear: 1 });
   CAM.ref = null; CAM.clean = null; CAM.prev = null; CAM.hiRef = null; CAM.onBoard = []; CAM.visit = []; CAM.dbg = null;
   camPageSlots(); camDraw(); camPageInfo('Bereit – wirf einen Dart');
 }
 function camAutoCal() {
+  if (MC.on) return mcCalAuto();
   if (CAMLINK.role === 'view') {
     if (camLinkSend({ autocal: 1 })) camPageInfo('Das Handy sucht das Board …');
     else camPageInfo('Noch keine Verbindung zum Handy.');
@@ -947,6 +1135,7 @@ function camAutoCal() {
 }
 // Netz um ein rotes Feld (36°) weiterdrehen – falls die App die 20 an der falschen Stelle sieht
 function camRotate() {
+  if (MC.on) return mcRotateAll();
   if (!CAM.Hi) return camPageInfo('Erst kalibrieren.');
   camCalSave(camCalFromH(camMul3(CAM.Hi, camRot(36 * Math.PI / 180))));
   camLinkSend({ cal: APP.settings.camCal });
@@ -999,18 +1188,9 @@ function camTap(e) {
   const s = camCalSnap();
   camPageInfo(s ? camCalMsg(s) : 'Kalibriert. Liegt das Netz nicht genau auf den Drähten, zieh die gelben Punkte zurecht. Dann wirf einen Dart.');
 }
-// Netz des Boards und erkannte Darts über das Kamerabild legen
-function camDraw() {
-  const dock = document.getElementById('cam-dock'); if (!dock) return;
-  const cv = dock.querySelector('.cam-ov'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
-  g.clearRect(0, 0, W, H);
-  if (!CAM.page) return;
-  if (CAM.calibrating) {
-    for (const [x, y] of CAM.calPts) { g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x * W, y * H, 9, 0, 7); g.fill(); }
-    return;
-  }
-  if (!CAM.Hi) return;
-  const P = (x, y) => { const [u, v] = camMap(CAM.Hi, x, y); return [u * W, v * H]; };
+// Netz des Boards (aktuelle Kamera) auf eine Zeichenfläche W × H legen
+function camNet(g, W, H) {
+  const P = (x, y) => { const [u, v] = camB2I(x, y); return [u * W, v * H]; };
   // Netz mit dunklem Rand – auf hellen und dunklen Feldern gut zu sehen
   const path = () => {
     g.beginPath();
@@ -1023,8 +1203,21 @@ function camDraw() {
   };
   path(); g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.5)'; g.stroke();
   path(); g.lineWidth = 1.6; g.strokeStyle = '#4dffa0'; g.stroke();
-  for (const [x, y] of CAM.cal || []) { g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.beginPath(); g.arc(x * W, y * H, 11, 0, 7); g.stroke(); }
+  if (!CAM.flat) for (const [x, y] of CAM.cal || []) { g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.beginPath(); g.arc(x * W, y * H, 11, 0, 7); g.stroke(); }
   const [tx, ty] = P(0, -1.1); g.fillStyle = '#50e68c'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'; g.fillText('20', tx, ty);
+}
+// Netz des Boards und erkannte Darts über das Kamerabild legen
+function camDraw() {
+  const dock = document.getElementById('cam-dock'); if (!dock) return;
+  const cv = dock.querySelector('.cam-ov'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  if (!CAM.page) return;
+  if (CAM.calibrating) {
+    for (const [x, y] of CAM.calPts) { g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x * W, y * H, 9, 0, 7); g.fill(); }
+    return;
+  }
+  if (!CAM.Hi) return;
+  camNet(g, W, H);
   // was die App zuletzt gesehen hat: Dart-Achse türkis, Spitze als Kreuz
   const D = CAM.dbg;
   if (D && D.axis) {
@@ -1172,3 +1365,422 @@ async function camLinkView(match) {
     } catch (e) { console.warn('Kamera-Verbindung', e); camSay('Verbindung hat nicht geklappt – nochmal „Bild vom Handy“ antippen.'); }
   });
 }
+
+/* =========================================================
+   Ring-Kameras (USB, am PC): drei Kameras am Lichtring schauen flach übers Board – wie bei den
+   bekannten Autoscoring-Ringen. Jede Kamera erkennt den Dart für sich; die App rechnet die Ansichten
+   zu einem Punkt zusammen. Jede Kamera liefert
+     • die Spitze (sehr genau quer zur Blickrichtung, ungenau in der Tiefe) und
+     • die Dart-Achse: Kamera + Achse spannen eine Ebene auf, die das Board in einer Geraden schneidet –
+       auf ihr muss die Spitze liegen, auch wenn sie selbst verdeckt ist.
+   Aus allen Beobachtungen zusammen (gewichtet nach Genauigkeit, Ausreißer raus) entsteht der Treffer.
+   ========================================================= */
+const MC = { on: false, cams: [], cur: null, timer: 0, pend: [], page: false, lastReset: 0, devs: [], aligned: false };
+// Zustand, den jede Kamera für sich hat – vor der Arbeit mit einer Kamera in CAM eingesetzt (camUse)
+const CAM_KEYS = ['video', 'stream', 'cv', 'ctx', 'w', 'h', 'prev', 'ref', 'clean', 'mask', 'maskN', 'H', 'Hi', 'k1', 'dsx', 'dsy', 'crop', 'hull',
+  'pose', 'hi', 'hiK', 'hiRef', 'hiAt', 'onBoard', 'cal', 'dbg', 'still', 'moving', 'flat', 'vw', 'vh'];
+function camUse(c) {
+  if (MC.cur === c) return;
+  if (MC.cur) for (const k of CAM_KEYS) MC.cur[k] = CAM[k];
+  for (const k of CAM_KEYS) CAM[k] = c[k];
+  MC.cur = c;
+}
+const mcHas = () => !!(APP.settings.camMulti && (APP.settings.camMulti.cams || []).some(c => c.cal));
+function mcSave() {
+  if (MC.cur) camUse(MC.cur);
+  APP.settings.camMulti = { aligned: !!MC.aligned, cams: MC.cams.map(c => ({ id: c.id, label: c.label, cal: c.calRec || null })) };
+  saveApp();
+}
+async function mcDevices() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); s.getTracks().forEach(t => t.stop()); }
+  catch (e) { return null; }
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+}
+// Laptop-Webcam & Co. auslassen, wenn genug andere Kameras da sind
+function mcAutoPick(devs) {
+  const ext = devs.filter(d => !/integr|facetime|built.?in|front|virtual|obs|droidcam|ir camera|hello/i.test(d.label));
+  return (ext.length >= 2 ? ext : devs).slice(0, 3).map(d => d.deviceId);
+}
+async function mcOpen(id) {
+  // so hoch wie möglich; drei Kameras an einem USB-Anschluss schaffen das nicht immer → kleiner versuchen
+  for (const [w, h] of [[1920, 1080], [1280, 720], [640, 480]]) {
+    try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: id }, width: { ideal: w }, height: { ideal: h } } }); }
+    catch (e) { if (e && e.name === 'NotAllowedError') return null; }
+  }
+  return null;
+}
+async function mcStart(o = {}) {
+  if (MC.on) mcStop();
+  camLinkClose(); if (CAM.on) camStop();
+  let src = o.streams ? o.streams.map((s, i) => ({ stream: s, id: 'sim' + i, label: 'Test ' + (i + 1) })) : null;
+  if (!src) {
+    const devs = MC.devs = await mcDevices();
+    if (!devs) { camSay('Kamera nicht erlaubt – im Browser (Schloss neben der Adresse) freigeben'); return false; }
+    if (!devs.length) { camSay('Keine USB-Kameras gefunden – sind sie eingesteckt?'); return false; }
+    const want = o.ids || ((APP.settings.camMulti && APP.settings.camMulti.cams) || []).map(c => c.id).filter(id => devs.some(d => d.deviceId === id));
+    const ids = want.length ? want : mcAutoPick(devs);
+    src = [];
+    for (const id of ids.slice(0, 3)) {
+      const st = await mcOpen(id), d = devs.find(x => x.deviceId === id);
+      if (st) src.push({ stream: st, id, label: (d && d.label || 'Kamera').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '') });
+    }
+    if (!src.length) { camSay('Die Kameras lassen sich nicht öffnen – USB-Kabel prüfen und andere Programme mit Kamera schließen.'); return false; }
+  }
+  let dock = document.getElementById('mc-dock');
+  if (!dock) { dock = document.createElement('div'); dock.id = 'mc-dock'; document.body.appendChild(dock); }
+  MC.cams = []; MC.cur = null;
+  for (const s of src) {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = s.stream;
+    dock.appendChild(v);
+    try { await v.play(); } catch (e) { }
+    await new Promise(r => { if (v.videoWidth) r(); else v.onloadedmetadata = () => r(); setTimeout(r, 3000); });
+    MC.cams.push({ id: s.id, label: s.label, stream: s.stream, video: v, flat: true, onBoard: [], hi: [], hiK: 0, vw: v.videoWidth || 1280, vh: v.videoHeight || 720 });
+  }
+  const saved = (APP.settings.camMulti && APP.settings.camMulti.cams) || [];
+  MC.cams.forEach((c, i) => {
+    const r = (saved.find(x => x.id === c.id) || (o.streams ? saved[i] : null) || {}).cal || null;
+    c.calRec = r; camUse(c); camSetCal(r ? r.pts : null, r && r.k1, c.vw, c.vh);
+  });
+  MC.aligned = MC.cams.some(c => c.H) && MC.cams.filter(c => c.H).every(mcAl);
+  MC.on = true; MC.pend = [];
+  clearInterval(MC.timer); MC.timer = setInterval(mcTick, 110);
+  return true;
+}
+function mcStop() {
+  clearInterval(MC.timer); MC.timer = 0;
+  if (MC.cur) for (const k of CAM_KEYS) MC.cur[k] = CAM[k];
+  for (const c of MC.cams) { if (c.stream) c.stream.getTracks().forEach(t => t.stop()); if (c.video) c.video.remove(); }
+  const was = MC.on;
+  MC.cams = []; MC.cur = null; MC.on = false; MC.pend = [];
+  if (was) {
+    for (const k of CAM_KEYS) CAM[k] = null;
+    Object.assign(CAM, { onBoard: [], hi: [], hiK: 0, w: 0, h: 0, k1: 0, flat: false, still: 0, moving: false });
+  }
+  const d = document.getElementById('mc-dock'); if (d) d.remove();
+  document.querySelectorAll('.cambtn').forEach(b => b.classList.remove('on'));
+}
+function mcTick() {
+  if (!MC.on) return;
+  if (MC.page ? !document.querySelector('#app .mc-page') : (typeof AM === 'undefined' || !AM || !AM.M || !document.querySelector('#app .match'))) return mcStop();
+  if (document.hidden || CAM.busy) return;
+  let moved = false;
+  for (const c of MC.cams) {
+    camUse(c);
+    if (!CAM.H || !CAM.video || !CAM.video.videoWidth) continue;
+    const g = camGray(); if (!g) continue;
+    if (!CAM.mask) CAM.mask = camMask();
+    if (!CAM.prev || !CAM.ref) { CAM.prev = CAM.ref = CAM.clean = g; CAM.hiRef = camHiGrab(); continue; }
+    const mot = camDiff(g, CAM.prev, 22).n;
+    CAM.prev = g;
+    if (mot > Math.max(6, CAM.maskN * .0004)) { CAM.moving = true; CAM.still = 0; c.moveAt = Date.now(); moved = true; continue; }
+    if (++CAM.still < 3) continue;
+    if (CAM.moving || CAM.still % 5 === 0) { CAM.moving = false; camChange(g, ev => mcObs(c, ev)); }
+  }
+  // hat eine Kamera Bewegung gesehen, schauen alle nach, sobald ihr Bild ruhig ist (ein Dart ist für manche zu klein für „Bewegung“)
+  if (moved) for (const c of MC.cams) { if (c === MC.cur) CAM.moving = true; else c.moving = true; }
+  // warten, bis alle Kameras den Wurf gemeldet haben (höchstens ~1 s), dann zusammenrechnen
+  if (MC.pend.length) {
+    const age = Date.now() - MC.pend[0].t, act = MC.cams.filter(c => c.H).length, got = new Set(MC.pend.filter(o => o.p).map(o => o.c)).size;
+    if (MC.cams.every(c => !c.moveAt || Date.now() - c.moveAt > 300) && (age > 1000 || (age > 250 && got >= act))) mcFuse();
+  }
+}
+// Ring-Kamera: ein Punkt über dem Board landet (auf die Board-Ebene gerechnet) weit hinter der Spitze, in Blickrichtung.
+// Auf der Linie zum Fußpunkt der Kamera bis an den Board-Rand zurückholen.
+function camClampB(h) {
+  if (!h || Math.hypot(h[0], h[1]) <= 1.05) return h;
+  if (CAM.pose === undefined) CAM.pose = CAM.Hi ? camPoseFrom(CAM.Hi, CAM.vw, CAM.vh) : null;
+  const P = CAM.pose; if (!P) return h;
+  const M = [P.r1[0], P.r2[0], P.r3[0], P.r1[1], P.r2[1], P.r3[1], P.r1[2], P.r2[2], P.r3[2]], Mi = camInv3(M); if (!Mi) return h;
+  const F = [0, 1].map(r => -(Mi[r * 3] * P.t[0] + Mi[r * 3 + 1] * P.t[1] + Mi[r * 3 + 2] * P.t[2]));   // Fußpunkt der Kamera
+  const dx = h[0] - F[0], dy = h[1] - F[1], a = dx * dx + dy * dy, b = 2 * (F[0] * dx + F[1] * dy), c = F[0] * F[0] + F[1] * F[1] - 1;
+  const D = b * b - 4 * a * c; if (!(D >= 0) || !a) return h;
+  const t = (-b + Math.sqrt(D)) / (2 * a);   // weiter entfernter Schnitt mit dem Rand (die Spitze liegt jenseits der Mitte)
+  return t > 0 && t < 1 ? [F[0] + t * dx, F[1] + t * dy] : h;
+}
+// Gerade auf dem Board, in der die Spitze liegt: Ebene durch die Kamera und die Dart-Achse (zwei Bildpunkte)
+function camBoardLine(a, b) {
+  if (CAM.pose === undefined) CAM.pose = CAM.Hi ? camPoseFrom(CAM.Hi, CAM.vw, CAM.vh) : null;
+  const P = CAM.pose; if (!P) return null;
+  const M = [P.r1[0], P.r2[0], P.r3[0], P.r1[1], P.r2[1], P.r3[1], P.r1[2], P.r2[2], P.r3[2]], Mi = camInv3(M); if (!Mi) return null;
+  const mv = v => [Mi[0] * v[0] + Mi[1] * v[1] + Mi[2] * v[2], Mi[3] * v[0] + Mi[4] * v[1] + Mi[5] * v[2], Mi[6] * v[0] + Mi[7] * v[1] + Mi[8] * v[2]];
+  const ray = q => { const [x, y] = camUndist(q[0], q[1]); return mv([(x * P.vw - P.cx) / P.f, (y * P.vh - P.cy) / P.f, 1]); };
+  const C = mv(P.t).map(v => -v), da = ray(a), db = ray(b);
+  const N = [da[1] * db[2] - da[2] * db[1], da[2] * db[0] - da[0] * db[2], da[0] * db[1] - da[1] * db[0]], l = Math.hypot(N[0], N[1]);
+  if (!(l > 1e-9)) return null;
+  return { n: [N[0] / l, N[1] / l], c: (N[0] * C[0] + N[1] * C[1] + N[2] * C[2]) / l };
+}
+// Beobachtung einer Kamera: Spitze mit Unsicherheit (aus der örtlichen Abbildung) und Achsen-Gerade
+function mcObs(c, ev) {
+  const o = { c, t: Date.now(), ev };
+  if (ev.dart && ev.board) {
+    const [x, y] = ev.at, p = ev.board, ex = 1 / CAM.vw, ey = 1 / CAM.vh;
+    const qx = camI2B(x + ex, y), qy = camI2B(x, y + ey), j = [qx[0] - p[0], qy[0] - p[0], qx[1] - p[1], qy[1] - p[1]];
+    const sg = ev.unsure ? 7 : 1.5, s2 = sg * sg;   // Bildpunkte
+    const S = [s2 * (j[0] * j[0] + j[1] * j[1]) + 1e-8, s2 * (j[0] * j[2] + j[1] * j[3]), s2 * (j[2] * j[2] + j[3] * j[3]) + 1e-8];
+    const det = S[0] * S[2] - S[1] * S[1];
+    o.p = p.slice(); o.W = [S[2] / det, -S[1] / det, S[0] / det];
+    // Spitze weit neben dem Board: verdeckt (z. B. hinter einem näheren Dart) – dann zählt nur die Achse
+    o.pBad = Math.hypot(p[0], p[1]) > 1.3;
+    if (ev.line) {
+      const L = camBoardLine(ev.line[0], ev.line[1]);
+      if (L) {
+        // wie stark wandert die Gerade an der Spitze, wenn ein Achsen-Ende um 0,7 Bildpunkte daneben liegt?
+        const [a, b] = ev.line, dx = (b[0] - a[0]) * CAM.vw, dy = (b[1] - a[1]) * CAM.vh, dl = Math.hypot(dx, dy) || 1;
+        const px = -dy / dl * .7 / CAM.vw, py = dx / dl * .7 / CAM.vh;
+        const sh = L2 => L2 ? Math.abs(L2.n[0] * p[0] + L2.n[1] * p[1] - L2.c) : .05;
+        const s = Math.hypot(sh(camBoardLine([a[0] + px, a[1] + py], b)), sh(camBoardLine(a, [b[0] + px, b[1] + py]))) + .3 / 170;
+        o.L = { n: L.n, c: L.c, w: 1 / (s * s) };
+      }
+    }
+  }
+  MC.pend.push(o);
+  if (MC.log) MC.log.push({ t: o.t % 100000, cam: MC.cams.indexOf(c), ev: ev.dart ? 'dart ' + segLabel(ev.dart) + (ev.unsure ? '?' : '') : ev.reset ? 'reset' : ev.pulled ? 'pulled' : '?', p: o.p && o.p.map(v => +v.toFixed(3)), line: !!o.L });
+}
+// Beobachtung in die gemeinsame Board-Lage drehen (Netz der Kamera um deg weitergedreht)
+function mcTerms(o, deg) {
+  const a = (deg || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), Q = v => [cs * v[0] - sn * v[1], sn * v[0] + cs * v[1]];
+  const out = [];
+  if (o.p && !o.pBad) {
+    const [A, B, C] = o.W;   // Q W Qᵀ
+    const m00 = cs * A - sn * B, m01 = cs * B - sn * C, m10 = sn * A + cs * B, m11 = sn * B + cs * C;
+    out.push({ o, p: Q(o.p), W: [m00 * cs - m01 * sn, m00 * sn + m01 * cs, m10 * sn + m11 * cs] });
+  }
+  if (o.L) out.push({ o, n: Q(o.L.n), c: o.L.c, w: o.L.w });
+  return out;
+}
+// gewichteter Ausgleich aller Beobachtungen; Ausreißer (verdeckte Spitze, Fehlerkennung) fliegen raus
+function mcSolve(terms0, plain) {
+  let terms = terms0.slice();
+  const solve = T => {
+    let a = 0, b = 0, c = 0, u = 0, v = 0;
+    for (const t of T) {
+      if (t.p) { a += t.W[0]; b += t.W[1]; c += t.W[2]; u += t.W[0] * t.p[0] + t.W[1] * t.p[1]; v += t.W[1] * t.p[0] + t.W[2] * t.p[1]; }
+      else { a += t.w * t.n[0] * t.n[0]; b += t.w * t.n[0] * t.n[1]; c += t.w * t.n[1] * t.n[1]; u += t.w * t.c * t.n[0]; v += t.w * t.c * t.n[1]; }
+    }
+    const det = a * c - b * b; if (!(det > 0) || det < 1e-6 * (a * c + 1e-30)) return null;
+    const p = [(c * u - b * v) / det, (a * v - b * u) / det];
+    const chi = T.map(t => {
+      if (t.p) { const dx = p[0] - t.p[0], dy = p[1] - t.p[1]; return t.W[0] * dx * dx + 2 * t.W[1] * dx * dy + t.W[2] * dy * dy; }
+      const d = t.n[0] * p[0] + t.n[1] * p[1] - t.c; return t.w * d * d;
+    });
+    // größte Unsicherheit (mm) aus der Kovarianz
+    const tr = (a + c) / 2, q = Math.sqrt(Math.max(0, tr * tr - det)), sd = Math.sqrt(1 / Math.max(1e-30, tr - q)) * 170;
+    return { p, chi, sd, sum: chi.reduce((x, y) => x + y, 0) };
+  };
+  let r = solve(terms);
+  /* Ausreißer: nicht einfach den größten Rest streichen – eine falsche, aber „sichere“ Beobachtung zieht die Lösung
+     zu sich und lässt die richtigen schlecht aussehen. Stattdessen probeweise einzelne Beobachtungen oder ganze Kameras
+     weglassen und die stimmigste Lösung nehmen (jede weggelassene Beobachtung kostet etwas). */
+  const cost = (R_, T_) => R_.chi.reduce((x, y) => x + Math.min(y, 30), 0) + 12 * (terms0.length - T_.length);
+  while (r && !plain && terms.length > 2 && Math.max(...r.chi) > 12) {
+    const cands = terms.map((t, i) => terms.filter((_, j) => j !== i));
+    for (const c of new Set(terms.map(t => t.o.c))) { const T_ = terms.filter(t => t.o.c !== c); if (T_.length >= 2 && T_.length < terms.length - 1) cands.push(T_); }
+    let best = null;
+    for (const T_ of cands) { const R_ = solve(T_); if (R_) { const v = cost(R_, T_); if (!best || v < best.v) best = { v, T_, R_ }; } }
+    if (!best || best.v >= cost(r, terms)) break;
+    terms = best.T_; r = best.R_;
+  }
+  if (r) { r.terms = terms; r.cams = new Set(terms.map(t => t.o.c)).size; }
+  return r;
+}
+// Netz einer Kamera um φ weiterdrehen, ohne den Erkennungs-Stand (Referenzbilder) zu verlieren
+function mcRotCam(c, deg) {
+  camUse(c); if (!CAM.Hi || !c.calRec) return;
+  const keep = {}; for (const k of ['cv', 'ctx', 'w', 'h', 'prev', 'ref', 'clean', 'mask', 'maskN', 'hi', 'hiK', 'hiRef', 'hiAt', 'onBoard', 'still', 'moving']) keep[k] = CAM[k];
+  const Hn = camMul3(CAM.Hi, camRot(deg * Math.PI / 180));
+  c.calRec = { ...c.calRec, pts: camCalFromH(Hn) };
+  camSetCal(c.calRec.pts, c.calRec.k1, c.vw, c.vh);
+  Object.assign(CAM, keep);
+}
+/* Kameras aufeinander ausrichten: das Farbmuster wiederholt sich alle 36°, jede Kamera kennt die 20 nur bis auf
+   diese Stufe. Ein Dart, den mehrere sehen, muss in allen Netzen an derselben Stelle stecken → passende Stufe wählen.
+   Schrittweise: die erste Kamera ist der Bezug, jede weitere wird angehängt, sobald ein Wurf sie eindeutig festlegt
+   (über ihre Spitze, oder – ist die verdeckt – über ihre Dart-Achse). */
+const mcAl = c => !!(c.calRec && c.calRec.al);
+function mcAlign(D) {
+  const good = o => o.p && !o.pBad;
+  if (!MC.cams.some(mcAl)) {   // noch kein Bezug: die genaueste Kamera mit sauberer Spitze
+    const ref = D.filter(good).sort((a, b) => (b.W[0] + b.W[2]) - (a.W[0] + a.W[2]))[0];
+    if (!ref || Math.hypot(...ref.p) < .3) return false;
+    ref.c.calRec.al = true;
+  }
+  let changed = true, any = false;
+  while (changed) {
+    changed = false;
+    const base = D.filter(o => mcAl(o.c)), T0 = base.flatMap(o => mcTerms(o));
+    const r0 = T0.length ? mcSolve(T0) : null;
+    if (!r0 || Math.hypot(...r0.p) < .3) break;   // im Bull ist jede Drehung gleich
+    for (const o of D) {
+      if (mcAl(o.c) || base.some(b => b.c === o.c)) continue;
+      const res = [];
+      for (let k = 0; k < 10; k++) { const r = mcSolve(T0.concat(mcTerms(o, k * 36)), true); if (r) res.push({ k, s: r.sum / r.terms.length }); }
+      res.sort((a, b) => a.s - b.s);
+      if (MC.log) MC.log.push({ align: MC.cams.indexOf(o.c), res: res.slice(0, 3).map(r => r.k + ':' + r.s.toFixed(1)) });
+      const best = res[0], next = res[1];
+      if (!best || best.s > 12 || (next && next.s < 4 * best.s + 2)) continue;
+      if (best.k) { mcRotCam(o.c, best.k * 36); Object.assign(o, mcTerms(o, best.k * 36).reduce((a, t) => t.p ? { ...a, p: t.p, W: t.W } : { ...a, L: { n: t.n, c: t.c, w: t.w } }, {})); }
+      o.c.calRec.al = true; changed = any = true;
+      break;   // Bezug neu rechnen (jetzt mit dieser Kamera)
+    }
+  }
+  MC.aligned = MC.cams.filter(c => c.H).every(mcAl);
+  mcSave();
+  return any;
+}
+function mcFuse() {
+  const P = MC.pend; MC.pend = [];
+  if (MC.log) MC.log.push({ t: Date.now() % 100000, fuse: P.length });
+  const D = P.filter(o => o.ev.dart && o.p);
+  // Hand am Board (Darts ziehen) – außer die meisten Kameras sehen einen neuen Dart (der steckt dann nur nah vor einer Kamera)
+  const nR = new Set(P.filter(o => o.ev.reset).map(o => o.c)).size, nD = new Set(D.map(o => o.c)).size;
+  if (nR && nR >= nD) {
+    if (Date.now() - MC.lastReset > 1500) { MC.lastReset = Date.now(); camEvent({ reset: true }); }
+    return mcDraw();
+  }
+  if (!D.length) { if (P.some(o => o.ev.pulled)) camEvent({ pulled: true }); return mcDraw(); }
+  let note = '';
+  if (!MC.aligned && MC.cams.filter(c => c.H).length > 1) {
+    mcAlign(D);
+    if (MC.aligned) note = 'Kameras aufeinander ausgerichtet. Steht die grüne „20“ an der echten 20? Sonst „Netz drehen“.';
+    else if (MC.page) note = 'Noch nicht alle Kameras ausgerichtet – wirf einen weiteren Dart <b>außerhalb vom Bull</b>.';
+    // bis dahin nur die schon ausgerichteten Kameras zusammenrechnen
+    const al = D.filter(o => mcAl(o.c));
+    if (!al.length) {
+      const o = D.filter(x => !x.pBad).sort((a, b) => (b.W[0] + b.W[2]) - (a.W[0] + a.W[2]))[0];
+      if (o) camEvent({ dart: camSeg(...o.p), board: o.p, unsure: true });
+      if (MC.page) camPageInfo('Zum Ausrichten der Kameras: einen Dart <b>außerhalb vom Bull</b> werfen, den alle Kameras sehen.');
+      return mcDraw();
+    }
+    D.length = 0; D.push(...al);
+  }
+  // Beobachtungen zu Darts gruppieren (meist einer): jede Kamera höchstens einmal pro Dart
+  const groups = [];
+  const wt = o => o.pBad ? 0 : o.W[0] + o.W[2];
+  // meist ein Dart: jede Kamera meldet höchstens einen – dann gehört alles zusammen (Ausreißer regelt der Ausgleich)
+  const perCam = new Map(); for (const o of D) perCam.set(o.c, (perCam.get(o.c) || 0) + 1);
+  if ([...perCam.values()].every(n => n === 1)) groups.push({ obs: D.slice() });
+  else for (const o of D.sort((a, b) => wt(b) - wt(a))) {
+    let best = null, bc = 9;
+    for (const g of groups) {
+      if (g.obs.some(x => x.c === o.c)) continue;
+      const r = mcSolve(g.obs.concat(o).flatMap(x => mcTerms(x)), true);
+      const chi = r ? r.sum / r.terms.length : Infinity;
+      if (chi < bc) { bc = chi; best = g; }
+    }
+    if (best) best.obs.push(o); else groups.push({ obs: [o] });
+  }
+  const act = MC.cams.filter(c => c.H && (MC.aligned || mcAl(c))).length;
+  for (const g of groups) {
+    const r = mcSolve(g.obs.flatMap(x => mcTerms(x))); if (!r) continue;
+    // sieht von drei Kameras nur eine etwas, ist es meist ein Rest vom Ziehen oder eine Spiegelung – kein Dart
+    if (act >= 3 && r.cams < 2) continue;
+    if (r.terms.every(t => !t.p)) { if (r.cams < 2) continue; }   // nur Achsen: geht, wenn sich zwei kreuzen
+    const unsure = r.cams < 2 || r.sd > 3 || g.obs.every(o => o.ev.unsure || o.pBad);
+    camEvent({ dart: camSeg(r.p[0], r.p[1]), board: r.p, unsure, cams: r.cams });
+  }
+  if (note && MC.page) camPageInfo(note);
+  mcDraw();
+}
+async function mcCalAuto() {
+  if (!MC.on || CAM.busy) return;
+  CAM.busy = true; camPageInfo('Suche das Board in allen Kameras …');
+  await new Promise(r => setTimeout(r, 60));
+  const msgs = []; let keep = true, ok = 0;
+  for (const [i, c] of MC.cams.entries()) {
+    camUse(c);
+    const prev = CAM.Hi ? CAM.Hi.slice() : null;
+    let res;
+    try { res = camFindBoard(camGrab(1400), camGrab(2000), { flat: true, prev }); } catch (e) { console.warn('Kalibrierung', e); res = { err: 1 }; }
+    if (!res || res.err) { msgs.push(`Kamera ${i + 1}: <b>Board nicht gefunden</b>`); continue; }
+    if (!prev) keep = false;
+    c.calRec = { pts: camCalFromH(res.Hn), k1: +res.k1.toFixed(4), vw: c.vw, vh: c.vh, al: !!(prev && c.calRec && c.calRec.al) };
+    camSetCal(c.calRec.pts, c.calRec.k1, c.vw, c.vh); ok++;
+    msgs.push(`Kamera ${i + 1}: ±${Math.max(.1, res.mm).toFixed(1).replace('.', ',')} mm`);
+    await new Promise(r => setTimeout(r, 20));
+  }
+  CAM.busy = false;
+  if (!keep) for (const c of MC.cams) if (c.calRec) c.calRec.al = false;
+  MC.aligned = MC.cams.filter(c => c.H).length > 0 && MC.cams.filter(c => c.H).every(mcAl);
+  mcSave(); mcDraw();
+  const head = ok ? `<b>Kalibriert</b> (${msgs.join(' · ')}). ` : msgs.join(' · ') + '. Ist das Board leer und gut beleuchtet? ';
+  camPageInfo(head + (!ok ? '' : ok < 2 ? 'Mit nur einer Kamera wird es ungenau.' : MC.aligned ? 'Steht die grüne „20“ an der echten 20? Dann wirf einen Dart.'
+    : 'Jetzt einen Dart <b>außerhalb vom Bull</b> werfen – daran richten sich die Kameras aufeinander aus.'));
+}
+function mcRotateAll() {
+  if (!MC.cams.some(c => c.calRec)) return camPageInfo('Erst kalibrieren.');
+  for (const c of MC.cams) mcRotCam(c, 36);
+  mcSave(); mcDraw();
+  camPageInfo('Netz gedreht. Steht die grüne „20“ jetzt an der echten 20?');
+}
+function mcClear() {
+  for (const c of MC.cams) { camUse(c); CAM.ref = CAM.clean = CAM.prev = CAM.hiRef = null; CAM.onBoard = []; CAM.dbg = null; }
+  CAM.visit = []; MC.pend = []; camPageSlots(); mcDraw(); camPageInfo('Bereit – wirf einen Dart');
+}
+
+/* ---------- Seite: Ring-Kameras einrichten ---------- */
+async function mcPage() {
+  camLinkClose(); if (CAM.on) camStop();
+  CAM.page = true; MC.page = true; CAM.visit = []; CAM.calibrating = false;
+  show(`<div class="page cam-page mc-page">
+    <div class="pagehead"><button class="iconbtn" onclick="mcLeave()">${ic('back')}</button><div class="t"><span class="kicker">Beta</span><h1>Ring-Kameras</h1></div></div>
+    <div class="mc-grid" id="mc-grid"></div>
+    <div class="cam-info" id="cam-info">Kameras werden gestartet …</div>
+    <div class="cam-darts" id="cam-darts"></div>
+    <div class="cam-act">
+      <button class="btn" onclick="camAutoCal()">${ic('target', 16)} Automatisch kalibrieren</button>
+      <button class="btn ghost" onclick="camClear()">Board ist leer</button>
+    </div>
+    <div class="cam-act">
+      <button class="btn ghost" onclick="camRotate()">Netz drehen</button>
+      <button class="btn ghost" onclick="mcChoose()">Kameras wählen</button>
+    </div>
+    <p class="small mut cam-help">Für Kamera-Ringe mit drei USB-Kameras (z. B. selbst gedruckt oder fertig gekauft), angesteckt an diesen PC. Gleichmäßiges Licht (LED-Ring) hilft sehr. Board leer machen und „Automatisch kalibrieren“ – jede Kamera findet das Board selbst, auch die Weitwinkel-Verzerrung wird herausgerechnet. Danach einen Dart außerhalb vom Bull werfen: daran richten sich die Kameras aufeinander aus. Im Match startest du die Ring-Kameras mit dem Kamera-Knopf oben. Die Bilder bleiben auf diesem PC.</p>
+  </div>`);
+  camPageSlots();
+  if (!camSupported()) return camPageInfo('Dieser Browser erlaubt hier keine Kamera.');
+  if (!(await mcStart())) return;
+  mcTiles();
+  if (MC.cams.every(c => c.calRec)) camPageInfo(MC.aligned ? 'Bereit – wirf einen Dart' : 'Bereit. Wirf einen Dart <b>außerhalb vom Bull</b> – daran richten sich die Kameras aufeinander aus.');
+  else { camPageInfo(`${MC.cams.length} Kamera${MC.cams.length > 1 ? 's' : ''} gefunden – kalibriere …`); setTimeout(() => { if (MC.on && MC.page) mcCalAuto(); }, 1500); }
+}
+function mcLeave() { mcStop(); MC.page = false; CAM.page = false; camPage(); }
+function mcTiles() {
+  const grid = document.getElementById('mc-grid'); if (!grid) return;
+  grid.innerHTML = MC.cams.map((c, i) => `<div class="mc-tile" data-i="${i}" style="aspect-ratio:${c.vw}/${c.vh}"><canvas class="mc-ov"></canvas><span class="mc-lab">Kamera ${i + 1}</span></div>`).join('');
+  MC.cams.forEach((c, i) => { const t = grid.querySelector(`.mc-tile[data-i="${i}"]`); if (t && c.video) { t.prepend(c.video); c.video.play().catch(() => { }); } });
+  setTimeout(mcDraw, 50);
+}
+function mcChoose() {
+  const devs = MC.devs || [], on = new Set(MC.cams.map(c => c.id));
+  if (!devs.length) return camPageInfo('Keine Kameras zur Auswahl.');
+  camPageInfo(`<div class="mc-pick">${devs.map((d, i) => `<label><input type="checkbox" value="${esc(d.deviceId)}" ${on.has(d.deviceId) ? 'checked' : ''}> ${esc(d.label || 'Kamera ' + (i + 1))}</label>`).join('')}
+    <button class="btn" onclick="mcChosen()">Übernehmen</button></div>`);
+}
+async function mcChosen() {
+  const ids = [...document.querySelectorAll('.mc-pick input:checked')].map(x => x.value).slice(0, 3);
+  if (!ids.length) return camPageInfo('Mindestens eine Kamera wählen.');
+  const old = (APP.settings.camMulti && APP.settings.camMulti.cams) || [];
+  APP.settings.camMulti = { aligned: false, cams: ids.map(id => ({ id, label: '', cal: (old.find(c => c.id === id) || {}).cal || null })) };
+  saveApp(); mcPage();
+}
+// Netz und Treffer über jedes Kamerabild legen
+function mcDraw() {
+  if (!MC.on || !MC.page) return;
+  MC.cams.forEach((c, i) => {
+    const tile = document.querySelector(`.mc-tile[data-i="${i}"]`); if (!tile) return;
+    const cv = tile.querySelector('canvas'), W = cv.width = Math.round(tile.clientWidth * 2), H = cv.height = Math.round(tile.clientHeight * 2), g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    camUse(c);
+    if (!CAM.Hi) return;
+    camNet(g, W, H);
+    const D = CAM.dbg;
+    if (D && D.axis) { g.strokeStyle = 'rgba(40,220,255,.9)'; g.lineWidth = 3; g.beginPath(); g.moveTo(D.axis[0][0] * W, D.axis[0][1] * H); g.lineTo(D.axis[1][0] * W, D.axis[1][1] * H); g.stroke(); }
+    for (const d of CAM.visit) {
+      if (!d.board) continue;
+      const [u, v] = camB2I(d.board[0], d.board[1]), x = u * W, y = v * H;
+      g.fillStyle = d.unsure ? '#ffb020' : '#ff3d2e'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'; g.fillText(d.m ? segLabel(d) : '0', x, y - 14);
+    }
+  });
+}
+if (typeof addEventListener === 'function') addEventListener('resize', () => { if (MC.on && MC.page) mcDraw(); });
