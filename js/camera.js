@@ -1031,9 +1031,18 @@ function camCalSnap() {
 // läuft gerade ein Match oder ein Training auf dem Bildschirm?
 function camGameOn() {
   if (!document.querySelector('#app .match')) return false;
-  return !!((typeof AM !== 'undefined' && AM && AM.M) || camTrainOn());
+  return !!((typeof AM !== 'undefined' && AM && AM.M) || camTrainOn() || camCrOn() || camPgOn());
 }
 const camTrainOn = () => typeof TR !== 'undefined' && !!TR && !TR.done && !!document.querySelector('#app .match .tr-stage');
+const camCrOn = () => typeof CG !== 'undefined' && !!CG && !!document.querySelector('#app .match.cricket');
+const camPgOn = () => typeof PG !== 'undefined' && !!PG && !!document.querySelector('#app .match.party');
+// nach dem Ein-/Ausschalten der Kamera die passende Ansicht neu zeichnen
+function camRerender() {
+  if (camTrainOn()) return renderTraining();
+  if (camCrOn()) return renderCricket();
+  if (camPgOn()) return renderParty();
+  if (typeof AM !== 'undefined' && AM && AM.M && !setting('dartInput')) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
+}
 function camEvent(ev) {
   if (CAMLINK.role === 'cam') camLinkSend({ ev: { dart: ev.dart, at: ev.at, board: ev.board, unsure: ev.unsure, reset: ev.reset, pulled: ev.pulled }, dbg: CAM.dbg || null });
   camPackEv(ev);
@@ -1053,7 +1062,34 @@ function camEvent(ev) {
     return;
   }
   if (camTrainOn()) return camToTraining(ev);
+  if (camCrOn()) return camToCricket(ev);
+  if (camPgOn()) return camToParty(ev);
   camToMatch(ev);
+}
+// Cricket: Zahlen außerhalb 15–20/Bull zählen nicht, werden aber angezeigt
+function camToCricket(ev) {
+  const G = CG, cp = G.players[G.turn], d = ev.dart;
+  if (G.done || cp.bot || cp.remote || G.cur.length >= 3 || G.legWon || crBusy) return;
+  G.camWait = true; G.camAt = Date.now();
+  const hit = d.m && CR_NUMS.includes(d.n);
+  crMult = hit ? d.m : 1; crTap(hit ? d.n : 0);
+  const last = G.cur[G.cur.length - 1];
+  if (last) { if (!hit && d.m) last.miss = segLabel(d); if (ev.board) last.b = camRound(ev.board); last.cam = 1; }
+  renderCricket();
+  toast(`Kamera: ${d.m ? segLabel(d) : 'daneben'}${ev.unsure ? ' – bitte prüfen' : ''}${G.cur.length >= 3 || G.legWon ? ' · Darts ziehen oder OK' : ''}`);
+}
+function camToParty(ev) {
+  const G = PG, d = ev.dart;
+  if (G.done || G.players[G.turn].bot || G.cur.length >= 3 || pgBusy) return;
+  const pv0 = G.cur.length ? pgPreview() : null;
+  if (pv0 && (pv0.G.done || pv0.r.bust)) return;   // Aufnahme ist schon entschieden
+  G.camWait = true; G.camAt = Date.now();
+  pgTap(d.m ? d.n : 0, d.m || undefined);
+  const last = G.cur[G.cur.length - 1];
+  if (last) { if (ev.board) last.b = camRound(ev.board); last.cam = 1; }
+  renderParty();
+  const pv = pgPreview();
+  toast(`Kamera: ${d.m ? segLabel(d) : 'daneben'}${ev.unsure ? ' – bitte prüfen' : ''}${G.cur.length >= 3 || (pv && (pv.G.done || pv.r.bust)) ? ' · Darts ziehen oder OK' : ''}`);
 }
 const camRound = b => b ? [+b[0].toFixed(3), +b[1].toFixed(3)] : null;
 /* im Match: als Einzeldart eintragen. Die Aufnahme wird erst übernommen, wenn du die Darts ziehst (oder OK tippst) –
@@ -1078,6 +1114,19 @@ function camToMatch(ev) {
 // Darts gezogen (oder Hand am Board): Aufnahme übernehmen – ein einzelner Dart, der kurz nach dem Wurf verschwindet, ist ein Bounce-out
 function camPulled(ev) {
   if (camTrainOn()) return camTrainPulled();
+  if (camCrOn() || camPgOn()) {
+    const cr = camCrOn(), G = cr ? CG : PG;
+    if (!G.camWait || !G.cur.length || G.done) return;
+    const last = G.cur[G.cur.length - 1], pv = cr ? null : pgPreview();
+    const full = G.cur.length >= 3 || (cr ? G.legWon : !!(pv && (pv.G.done || pv.r.bust)));
+    if (ev.pulled && !full && last.cam && Date.now() - (G.camAt || 0) < 5000) {
+      G.cur[G.cur.length - 1] = { n: 0, m: 0 }; G.camAt = 0;
+      if (cr) { crRebuild(); renderCricket(); } else renderParty();
+      return toast('Bounce-out – der Dart zählt als daneben');
+    }
+    if (!full && !MC.on && ev.reset) return toast('Darts gezogen? Dann mit OK übernehmen');
+    return cr ? crCommit() : pgCommit();
+  }
   if (typeof AM === 'undefined' || !AM || !AM.M || AM.M.done || !isHumanTurn() || !AM.camWait || !AM.dIn.length) return;
   const M = AM.M, i = M.turn, last = AM.dIn[AM.dIn.length - 1];
   const done = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]).done;
@@ -1162,7 +1211,11 @@ function camBtn() {
   return `<button class="cambtn ${CAM.on || MC.on ? 'on' : ''}" onclick="camToggle()" title="Kamera-Erkennung">${ic('photo')}</button>`;
 }
 async function camToggle() {
-  if (CAM.on || CAMLINK.role === 'view' || MC.on) { camLinkClose(); camStop(); mcStop(); toast('Kamera aus'); return; }
+  if (CAM.on || CAMLINK.role === 'view' || MC.on) {
+    camLinkClose(); camStop(); mcStop(); toast('Kamera aus');
+    for (const G of [typeof AM !== 'undefined' && AM, typeof CG !== 'undefined' && CG, typeof PG !== 'undefined' && PG]) if (G) G.camWait = false;   // wieder normal per OK/automatisch
+    return;
+  }
   CAM.page = false;
   // am PC mit eingerichteten Ring-Kameras (USB): die übernehmen
   if (camDesk() && mcHas()) {
@@ -1170,7 +1223,7 @@ async function camToggle() {
     if (!(await mcStart())) return;
     toast(`Ring-Kameras an (${MC.cams.length}) – Darts werden eingetragen, die Aufnahme zählt beim Ziehen`);
     document.querySelectorAll('.cambtn').forEach(b => b.classList.add('on'));
-    if (camTrainOn()) renderTraining(); else if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
+    camRerender();
     return;
   }
   // am PC: das Bild und die Treffer kommen vom Handy am Board
@@ -1178,7 +1231,7 @@ async function camToggle() {
   if (await camStart()) {
     toast('Kamera an – Darts werden eingetragen, die Aufnahme zählt beim Ziehen');
     document.querySelectorAll('.cambtn').forEach(b => b.classList.add('on'));
-    if (camTrainOn()) renderTraining(); else if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
+    camRerender();
   }
 }
 
@@ -1829,6 +1882,7 @@ async function mcPage() {
   CAM.page = true; MC.page = true; CAM.visit = []; CAM.calibrating = false;
   show(`<div class="page cam-page mc-page">
     <div class="pagehead"><button class="iconbtn" onclick="mcLeave()">${ic('back')}</button><div class="t"><span class="kicker">Beta</span><h1>Ring-Kameras</h1></div></div>
+    <div id="mc-wiz"></div>
     <div class="mc-grid" id="mc-grid"></div>
     <div class="cam-info" id="cam-info">Kameras werden gestartet …</div>
     <div class="cam-darts" id="cam-darts"></div>
@@ -1840,20 +1894,23 @@ async function mcPage() {
       <button class="btn ghost" onclick="camRotate()">Netz drehen</button>
       <button class="btn ghost" onclick="mcChoose()">Kameras wählen</button>
     </div>
+    <div class="cam-act cam-pack"><button class="btn ghost" onclick="mcWizStart()">${ic('list', 16)} Einrichtungs-Assistent</button></div>
     <div class="cam-act cam-pack"><button class="btn ghost" onclick="camPackSave()">${ic('dl', 16)} Testpaket speichern</button></div>
     <p class="small mut cam-help">Für Kamera-Ringe mit drei USB-Kameras (z. B. selbst gedruckt oder fertig gekauft), angesteckt an diesen PC. Gleichmäßiges Licht (LED-Ring) hilft sehr. Board leer machen und „Automatisch kalibrieren“ – jede Kamera findet das Board selbst, auch die Weitwinkel-Verzerrung wird herausgerechnet. Danach einen Dart außerhalb vom Bull werfen: daran richten sich die Kameras aufeinander aus. Im Match startest du die Ring-Kameras mit dem Kamera-Knopf oben. Die Bilder bleiben auf diesem PC. Wird ein Dart falsch erkannt: „Testpaket speichern“ – die Datei enthält die letzten Kamerabilder und hilft beim Nachbessern.</p>
   </div>`);
   camPageSlots();
   if (!camSupported()) return camPageInfo('Dieser Browser erlaubt hier keine Kamera.');
+  const first = !mcHas();
   if (!(await mcStart())) return;
   mcTiles();
+  if (first || MC.wiz) return mcWizStart();   // beim ersten Mal führt der Assistent durch alles
   if (MC.cams.every(c => c.calRec)) camPageInfo(MC.aligned ? 'Bereit – wirf einen Dart' : 'Bereit. Wirf einen Dart <b>außerhalb vom Bull</b> – daran richten sich die Kameras aufeinander aus.');
   else { camPageInfo(`${MC.cams.length} Kamera${MC.cams.length > 1 ? 's' : ''} gefunden – kalibriere …`); setTimeout(() => { if (MC.on && MC.page) mcCalAuto(); }, 1500); }
 }
-function mcLeave() { mcStop(); MC.page = false; CAM.page = false; camPage(); }
+function mcLeave() { mcStop(); MC.page = false; MC.wiz = null; CAM.page = false; camPage(); }
 function mcTiles() {
   const grid = document.getElementById('mc-grid'); if (!grid) return;
-  grid.innerHTML = MC.cams.map((c, i) => `<div class="mc-tile" data-i="${i}" style="aspect-ratio:${c.vw}/${c.vh}"><canvas class="mc-ov"></canvas><span class="mc-lab">Kamera ${i + 1}</span></div>`).join('');
+  grid.innerHTML = MC.cams.map((c, i) => `<div class="mc-tile" data-i="${i}" onclick="mcTap20(event, ${i})" style="aspect-ratio:${c.vw}/${c.vh}"><canvas class="mc-ov"></canvas><span class="mc-lab">Kamera ${i + 1}</span></div>`).join('');
   MC.cams.forEach((c, i) => { const t = grid.querySelector(`.mc-tile[data-i="${i}"]`); if (t && c.video) { t.prepend(c.video); c.video.play().catch(() => { }); } });
   setTimeout(mcDraw, 50);
 }
@@ -1873,6 +1930,7 @@ async function mcChosen() {
 // Netz und Treffer über jedes Kamerabild legen
 function mcDraw() {
   if (!MC.on || !MC.page) return;
+  mcWizUpdate();
   MC.cams.forEach((c, i) => {
     const tile = document.querySelector(`.mc-tile[data-i="${i}"]`); if (!tile) return;
     const cv = tile.querySelector('canvas'), W = cv.width = Math.round(tile.clientWidth * 2), H = cv.height = Math.round(tile.clientHeight * 2), g = cv.getContext('2d');
@@ -1949,5 +2007,107 @@ async function camPackSave() {
   const r = await shareFile(`darts-kamera-test-${ymd()}-${hm}.json`, JSON.stringify(pkg), 'Kamera-Testpaket');
   if (r === 'download') toast('Testpaket gespeichert<small>Die Datei bleibt bei dir, bis du sie weitergibst</small>');
   else if (r === 'shared') toast('Testpaket übergeben');
+}
+
+/* =========================================================
+   Einrichtungs-Assistent für den Kamera-Ring: Kameras prüfen (Licht, Schärfe, Auflösung) → kalibrieren →
+   aufeinander ausrichten → 20 prüfen → Testwurf. Jeder Schritt sagt, was zu tun ist und was bei Problemen hilft.
+   ========================================================= */
+const MC_WIZ = ['Kameras', 'Kalibrieren', 'Ausrichten', 'Die 20', 'Testwurf'];
+// Bildqualität einer Kamera: Helligkeit, Kontrast, Schärfe (mittlere Kantenstärke), Auflösung
+function mcQuality(c) {
+  camUse(c);
+  const G = camGrab(480); if (!G) return null;
+  const { d, w, h } = G, Y = new Float32Array(w * h);
+  let sum = 0, sq = 0;
+  for (let i = 0; i < w * h; i++) { const y = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; Y[i] = y; sum += y; sq += y * y; }
+  const n = w * h, mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+  let lap = 0, m = 0;
+  for (let y = 2; y < h - 2; y += 2) for (let x = 2; x < w - 2; x += 2) { const i = y * w + x; lap += Math.abs(4 * Y[i] - Y[i - 1] - Y[i + 1] - Y[i - w] - Y[i + w]); m++; }
+  lap /= Math.max(1, m);
+  const tips = [];
+  if (mean < 55) tips.push('zu dunkel – LED-Ring einschalten oder heller stellen');
+  else if (mean > 205) tips.push('zu hell – Licht etwas dunkler oder nicht direkt in die Kamera');
+  if (sd < 26) tips.push('wenig Kontrast – Licht gleichmäßiger, Linse sauber?');
+  if (lap < 2.2) tips.push('unscharf – Linse reinigen, Schutzfolie ab, Fokus prüfen');
+  if ((c.vw || 0) < 1280) tips.push(`nur ${c.vw}×${c.vh} – andere USB-Buchse (direkt am PC, USB 3) versuchen`);
+  return { mean: Math.round(mean), sd: Math.round(sd), sharp: +lap.toFixed(1), res: `${c.vw}×${c.vh}`, tips };
+}
+function mcWizStart() {
+  MC.wiz = { step: 0, q: MC.cams.map(mcQuality), t: Date.now() };
+  if (MC.cur) camUse(MC.cur);
+  mcWizRender();
+}
+function mcWizGo(step) { if (!MC.wiz) return; MC.wiz.step = step; MC.wiz.t = Date.now(); if (step === 4) { CAM.visit = []; camPageSlots(); } mcWizRender(); }
+function mcWizClose() { MC.wiz = null; const e = document.getElementById('mc-wiz'); if (e) e.innerHTML = ''; camPageInfo(MC.aligned ? 'Bereit – wirf einen Dart' : 'Bereit'); }
+// nach jeder Erkennung/Kalibrierung: ist der aktuelle Schritt geschafft?
+function mcWizUpdate() {
+  const W = MC.wiz; if (!W) return;
+  const cal = MC.cams.length && MC.cams.every(c => c.calRec);
+  if (W.step === 1 && cal && !CAM.busy) return mcWizGo(MC.aligned ? 3 : 2);
+  if (W.step === 2 && MC.aligned) return mcWizGo(3);
+  if (W.step === 4 && CAM.visit.length >= 3 && !W.asked) { W.asked = true; return mcWizRender(); }
+}
+async function mcWizCal() {
+  if (!MC.wiz) return;
+  MC.wiz.calTried = true; mcWizRender();
+  await mcCalAuto();
+  if (!MC.wiz) return;
+  if (MC.cams.every(c => c.calRec)) mcWizUpdate(); else mcWizRender();
+}
+function mcWizRender() {
+  const el = document.getElementById('mc-wiz'), W = MC.wiz; if (!el || !W) return;
+  const steps = `<div class="wiz-steps">${MC_WIZ.map((t, k) => `<span class="${k < W.step ? 'done' : k === W.step ? 'on' : ''}"><i>${k < W.step ? ic('check', 12) : k + 1}</i>${t}</span>`).join('')}</div>`;
+  let body = '', acts = '';
+  if (W.step === 0) {
+    const q = W.q || [];
+    body = `<b>${MC.cams.length} Kamera${MC.cams.length === 1 ? '' : 's'} gefunden</b>${MC.cams.length < 3 ? '<p class="wiz-warn">Ein Ring hat meist drei Kameras – sind alle eingesteckt? Mit zwei geht es auch, aber verdeckte Spitzen werden seltener erkannt.</p>' : ''}
+      <div class="wiz-q">${MC.cams.map((c, i) => { const x = q[i]; return `<div><b>Kamera ${i + 1}</b><small>${esc(c.label || '')}${x ? ` · ${x.res}` : ''}</small>${!x ? '<em class="warn">kein Bild</em>' : x.tips.length ? x.tips.map(t => `<em class="warn">${esc(t)}</em>`).join('') : '<em class="ok">Bild gut</em>'}</div>`; }).join('')}</div>
+      <p class="small mut">Siehst du in jedem Bild unten das ganze Board? Die Kameras sollen flach übers Board schauen, rundherum verteilt.</p>`;
+    acts = `<button class="btn ghost" onclick="MC.wiz.q=MC.cams.map(mcQuality);mcWizRender()">Nochmal prüfen</button><button class="btn" onclick="mcWizGo(1)">Weiter</button>`;
+  } else if (W.step === 1) {
+    const bad = MC.cams.map((c, i) => c.calRec ? null : i + 1).filter(Boolean);
+    body = `<b>Board leer machen und kalibrieren</b><p class="small">Alle Darts raus, Licht an. Jede Kamera sucht das Board selbst und rechnet die Linsen-Verzerrung heraus.</p>
+      ${W.calTried && bad.length && !CAM.busy ? `<p class="wiz-warn">Nicht gefunden: Kamera ${bad.join(', ')}. Sieht sie das ganze Board (auch die Doppel-Ringe hinten)? Ist das Bild hell genug? Kein Dart, keine Hand im Bild?</p>` : ''}`;
+    acts = `<button class="btn" onclick="mcWizCal()" ${CAM.busy ? 'disabled' : ''}>${ic('target', 16)} ${W.calTried ? 'Nochmal kalibrieren' : 'Kalibrieren'}</button>`;
+  } else if (W.step === 2) {
+    body = `<b>Einen Dart werfen – außerhalb vom Bull</b><p class="small">Am ersten Dart, den alle Kameras sehen, richten sie sich aufeinander aus. Im Bull geht das nicht (dort ist jede Drehung gleich).</p>
+      ${Date.now() - W.t > 25000 ? '<p class="wiz-warn">Noch nichts? Den Dart ins Board stecken und kurz warten – oder einen zweiten Dart werfen.</p>' : ''}`;
+    acts = `<button class="btn ghost" onclick="camClear()">Board ist leer</button>`;
+  } else if (W.step === 3) {
+    body = `<b>Steht die grüne „20“ an der echten 20?</b><p class="small">Schau in ein Kamerabild: Die grüne Zahl muss über der 20 deines Boards stehen. Wenn nicht: <b>tippe im Kamerabild auf die echte 20</b> – die App dreht das Netz passend (oder „Netz drehen“, bis es stimmt).</p>`;
+    acts = `<button class="btn ghost" onclick="camRotate()">Netz drehen</button><button class="btn" onclick="camClear();mcWizGo(4)">Ja, passt</button>`;
+  } else if (W.step === 4) {
+    const v = CAM.visit;
+    body = `<b>Testwurf: drei Darts</b><p class="small">Wirf drei Darts und vergleiche die erkannten Felder mit deinem Board. Danach Darts ziehen.</p>
+      ${v.length >= 3 ? `<p class="wiz-q1">Erkannt: <b>${v.map(d => d.m ? segLabel(d) : '0').join(' · ')}</b> – stimmt das?</p>` : `<p class="small mut">Erkannt: ${v.length} von 3</p>`}`;
+    acts = v.length >= 3 ? `<button class="btn ghost" onclick="camPackSave()">${ic('dl', 16)} Nein – Testpaket speichern</button><button class="btn" onclick="mcWizDone()">Ja – fertig</button>` : `<button class="btn ghost" onclick="mcWizDone()">Überspringen</button>`;
+  }
+  el.innerHTML = `<div class="wiz">${steps}<div class="wiz-body">${body}</div><div class="cam-act">${acts}</div><button class="wiz-x" onclick="mcWizClose()" title="Assistent schließen">${ic('close', 16)}</button></div>`;
+}
+function mcWizDone() {
+  mcWizClose();
+  camPageInfo('<b>Fertig eingerichtet.</b> Im Match, in Cricket, den Partyspielen und im Training startest du die Ring-Kameras mit dem Kamera-Knopf oben. Die Aufnahme zählt, sobald du die Darts ziehst.');
+}
+// Schritt „Die 20“: Tipp ins Kamerabild auf die echte 20 → Netz aller Kameras in 36°-Schritten so drehen, dass die Stelle zur 20 wird
+function mcTap20(e, i) {
+  if (!MC.wiz || MC.wiz.step !== 3 || CAM.busy) return;
+  const c = MC.cams[i], r = e.currentTarget.getBoundingClientRect();
+  const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+  camUse(c); if (!CAM.H) return;
+  const at = () => { camUse(c); const b = camI2B(u, v); return { b, s: camSeg(b[0], b[1]) }; };
+  const p0 = at();
+  if (!p0.s.n || p0.s.n === 25) return camPageInfo('Tippe auf ein Feld der 20 (nicht aufs Bull und nicht neben das Board).');
+  if (p0.s.n === 20) return camPageInfo('Die 20 sitzt schon richtig.');
+  // alle 10 Stellungen durchprobieren: wo liegt der Tipp am nächsten an der Mitte der 20?
+  let best = 0, bd = Infinity;
+  for (let k = 0; k < 10; k++) {
+    const { b } = at(), ang = Math.abs(((Math.atan2(b[0], -b[1]) * 180 / Math.PI) + 540) % 360 - 180);   // Winkel zur 20 (oben)
+    if (ang < bd) { bd = ang; best = k; }
+    for (const cc of MC.cams) mcRotCam(cc, 36);
+  }
+  for (let k = 0; k < best; k++) for (const cc of MC.cams) mcRotCam(cc, 36);
+  mcSave(); mcDraw();
+  camPageInfo(at().s.n === 20 ? 'Gedreht – die grüne „20“ sitzt jetzt an der echten 20.' : 'Gedreht. Passt es noch nicht, nochmal genau auf die 20 tippen oder „Netz drehen“.');
 }
 

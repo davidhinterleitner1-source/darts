@@ -116,7 +116,8 @@ function renderTraining() {
   } else if (T.game === 'doubles') {
     prog = T.idx / T.list.length;
     info = stats3(['Treffer', T.hits], ['Darts', T.darts], ['Quote', T.darts ? pct(T.hits, T.darts) : '–']);
-    input = hitButtons(3, 'Wie viele Darts hast du ins Doppel gesetzt?');
+    const tip = T.tips && T.tips[T.list[T.idx]];   // Training aus der Streuung: Hinweis zum Zielpunkt
+    input = hitButtons(3, tip ? `Tipp: ${esc(tip)}` : 'Wie viele Darts hast du ins Doppel gesetzt?');
   } else if (T.game === 'checkout') {
     prog = (T.attempt - 1) / T.total;
     info = stats3(['Ziel', T.target], ['Geschafft', `${T.succ}/${T.attempt - 1}`], ['Aufnahme', `${T.visit + 1}/3`]);

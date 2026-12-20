@@ -337,7 +337,8 @@ function renderParty() {
         return `<div class="li ${j === G.turn && !G.done ? 'on' : ''}">${avatar(p, 32)}<div class="nmc"><b>${esc(p.name)}</b><small>${lastTxt ? 'zuletzt ' + lastTxt : '&nbsp;'}</small></div><div class="val big">${V.pts[j]}</div></div>`;
       }).join('')}</div>`;
   }
-  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return `<span class="${d ? '' : 'e'}">${d ? segLabel(d) : ''}</span>`; }).join('');
+  const fixable = !G.done && !cp.bot;   // eingetragene Darts antippen → auf dem Board korrigieren
+  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return d ? `<span class="${fixable ? 'fx' : ''} ${d.cam ? 'cam' : ''}" ${fixable ? `onclick="pgFix(${k})"` : ''}>${segLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
   let input;
   if (!G.done && !cp.bot && !pgBusy) {
     let hi = new Set(), fin = new Set();
@@ -358,7 +359,7 @@ function renderParty() {
       <div class="ai-throw cr-wait"><div class="ai-k"><span class="kicker">${G.done ? 'Spiel vorbei' : 'Am Oche'}</span><b>${G.done ? 'Spiel beendet' : esc(cp.name)}</b></div></div></div>`;
   }
   show(`<div class="match party">
-    <div class="mhead"><button onclick="pgMenu()">${ic('menu')}</button><div class="t"><b>${info.name}</b><span>${esc(pgOptsText(G.game, G.opts))}${G.game === 'killer' || G.game === 'rauswurf' ? ' · Runde ' + G.round : ''}</span></div>${voiceBtn()}</div>
+    <div class="mhead"><button onclick="pgMenu()">${ic('menu')}</button><div class="t"><b>${info.name}</b><span>${esc(pgOptsText(G.game, G.opts))}${G.game === 'killer' || G.game === 'rauswurf' ? ' · Runde ' + G.round : ''}</span></div>${typeof camBtn === 'function' ? camBtn() : ''}${voiceBtn()}</div>
     <div class="pg-board${G.game === 'rauswurf' ? ' mb-mode' : ''}">${board}</div>
     ${input}
   </div>`);
@@ -529,7 +530,7 @@ function pgTap(n, mOverride) {
   const pv = pgPreview();
   pgDartFx(G, G.cur);
   renderParty();
-  if (G.cur.length >= 3 || (pv && (pv.G.done || pv.r.bust))) {
+  if ((G.cur.length >= 3 || (pv && (pv.G.done || pv.r.bust))) && !G.camWait) {   // mit Kamera: erst beim Ziehen
     pgBusy = true; const tok = G.cur;
     clearTimeout(pgTimer);
     pgTimer = setTimeout(() => { pgTimer = null; pgBusy = false; if (PG === G && G.cur === tok) pgCommit(); }, 420);
@@ -555,6 +556,15 @@ function pgDartFx(G, darts) {
     banner(`Überworfen<small>${G.opts.bust === 'zero' ? 'zurück auf 0' : 'die Aufnahme zählt nicht'}</small>`, 'opp', 1100);
   }
 }
+function pgFix(k) {
+  const G = PG; if (!G || G.done || !G.cur[k]) return;
+  pgStopTimer();
+  boardPick(`Dart ${k + 1} korrigieren`, G.cur[k], (m, n, b) => {
+    if (PG !== G || !G.cur[k]) return;
+    G.cur[k] = b ? { m, n, b } : { m, n };
+    renderParty();
+  });
+}
 function pgStopTimer() { if (pgTimer) { clearTimeout(pgTimer); pgTimer = null; pgBusy = false; } }
 function pgBack() {
   pgStopTimer();
@@ -569,7 +579,7 @@ function pgBack() {
 function pgCommit() {
   const G = PG;
   if (!G || G.done || G.players[G.turn].bot) return;
-  pgStopTimer();
+  pgStopTimer(); G.camWait = false;
   G.undo.push(JSON.stringify({ ...G, undo: [], cur: [] })); if (G.undo.length > 30) G.undo.shift();
   const darts = G.cur.slice(); while (darts.length < 3 && !pgVisitEndsGame(G, darts)) darts.push({ m: 0, n: 0 });
   G.cur = [];

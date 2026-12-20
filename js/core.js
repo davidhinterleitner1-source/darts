@@ -364,6 +364,7 @@ function applyVisit(M, i, v) {
   M.legDarts[i] += darts;
   M.rem[i] = before - pts;
   const lg = { i, score: pts, bust: !!v.bust, rem: M.rem[i], fin: !!v.finished, darts: v.darts || null };
+  if (v.bp) lg.bp = v.bp;   // Kamera: genaue Stellen der Darts (für den Leg-Rückblick)
   if (M.p[i] && M.p[i].team) lg.th = String(M.p[i].team[M.tw[i] || 0].name).split(' ')[0];
   M.log.push(lg);
   const ev = { score: pts, bust: !!v.bust };
@@ -378,7 +379,10 @@ function applyVisit(M, i, v) {
     M.legWinners.push(i);
     // Leg-Verlauf für die Übersicht am Matchende
     const lp = M.p.map(() => 0); for (const x of M.log) lp[x.i] += x.score;
-    (M.legHist = M.legHist || []).push({ w: i, d: M.legDarts.slice(), p: lp, co: pts });
+    const LHe = { w: i, d: M.legDarts.slice(), p: lp, co: pts };
+    // mit Kamera gespielt: alle Aufnahmen des Legs für den Rückblick behalten [Spieler, Rest davor, Darts, Stellen]
+    if (M.log.some(x => x.bp)) LHe.vis = M.log.map(x => [x.i, x.rem + (x.bust ? 0 : x.score), x.darts || [], x.bp || 0, x.bust ? 1 : 0]);
+    (M.legHist = M.legHist || []).push(LHe);
     M.legs[i]++;
     let newSet = false;
     if (M.fmt.sets) {

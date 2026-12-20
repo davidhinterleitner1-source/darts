@@ -62,9 +62,14 @@ function heatTabHTML(pid) {
   const n = o => Object.values(o).reduce((a, b) => a + b, 0);
   return `<div class="chips">${[['all', 'Alle', segMerge(segMerge(segMerge({}, src.x01), src.cricket), src.party)], ['x01', 'X01', src.x01], ['cricket', 'Cricket', src.cricket], ['party', 'Partyspiele', src.party]]
     .map(([k, t, o]) => `<button class="chip ${heatSrc === k ? 'on' : ''}" onclick="heatSrc='${k}';renderAppStats()">${t} <span class="mut">${n(o)}</span></button>`).join('')}</div>
-    ${heatSectionHTML(seg, { title: false })}${camSpreadHTML(pid)}`;
+    ${heatSectionHTML(seg, { title: false })}${camSpreadHTML(pid)}${replayListHTML()}`;
 }
 
+// die letzten Matches mit Kamera: Leg-Rückblick wieder öffnen
+function replayListHTML() {
+  const L = APP.replays || []; if (!L.length) return '';
+  return `<div class="sec">Leg-Rückblick<span>Kamera</span></div><div class="list">${L.map((R, k) => `<button class="li" onclick="replayOpen(APP.replays[${k}])"><div class="nmc"><b>${esc(R.names.join(' – '))}</b><small>${fmtDT(R.at)} · ${R.legs.length} Leg${R.legs.length > 1 ? 's' : ''} mit Kamera</small></div><div class="val">${esc(R.score)}</div></button>`).join('')}</div>`;
+}
 /* ---------------- Streuung in Millimetern (Kamera-Erkennung) ---------------- */
 let spreadAim = null;
 // Zielpunkt eines Feldes in mm (Mitte = 0, y nach unten)
@@ -114,7 +119,49 @@ function camSpreadHTML(pid) {
     <div class="spreadwrap">${svg}</div>
     <p class="hint center">${all ? 'Alle Doppel übereinandergelegt (auf der D20 gezeigt). ' : ''}Kreuz = Ziel, gelber Punkt = deine Mitte, Kreis = 8 von 10 Darts.</p>
     <div class="statline"><div><b>${n}</b><span>Darts</span></div><div><b>${pct(hit, n)}</b><span>getroffen</span></div><div><b>${Math.round(med)} mm</b><span>Ø daneben</span></div><div><b>${Math.round(r80)} mm</b><span>8 von 10</span></div></div>
-    <p class="hint">${words.length ? `Tendenz: im Schnitt <b>${words.join(', ')}</b>.` : 'Keine klare Tendenz – deine Darts streuen gleichmäßig ums Ziel.'}</p>`;
+    <p class="hint">${words.length ? `Tendenz: im Schnitt <b>${words.join(', ')}</b>.` : 'Keine klare Tendenz – deine Darts streuen gleichmäßig ums Ziel.'}</p>
+    ${spreadTrainHTML(pid)}`;
+}
+// Abweichung von einem Doppel in Worten: außen/innen und Richtung Nachbarfeld (dx, dy in mm)
+function dblMissText(aim, dx, dy, min = [2, 4]) {
+  const [ax, ay] = aimPoint(aim), L = Math.hypot(ax, ay), ur = [ax / L, ay / L];
+  const rad = dx * ur[0] + dy * ur[1], tan = -dx * ur[1] + dy * ur[0], k = BOARD.indexOf(+aim.slice(1));
+  const w = [];
+  if (Math.abs(rad) >= min[0]) w.push(`${Math.round(Math.abs(rad))} mm ${rad > 0 ? 'außen' : 'innen'}`);
+  if (Math.abs(tan) >= min[1]) w.push(`${Math.round(Math.abs(tan))} mm Richtung ${BOARD[(k + (tan > 0 ? 1 : 19)) % 20]}`);
+  return w.join(', ');
+}
+// je Doppel: Trefferquote, Abstand und Tendenz (außen/innen, Richtung Nachbarfeld)
+function spreadDoubles(pid) {
+  const L = ((APP.camHits && APP.camHits[pid]) || []).filter(x => x[0][0] === 'D'), by = {};
+  for (const [a, x, y] of L) (by[a] = by[a] || []).push([x, y]);
+  return Object.entries(by).filter(([, P]) => P.length >= 4).map(([a, P]) => {
+    const [ax, ay] = aimPoint(a), n = P.length, ur = [ax / Math.hypot(ax, ay), ay / Math.hypot(ax, ay)];
+    const hit = P.filter(([x, y]) => { const g = boardSegAt(x, y); return g.m === 2 && 'D' + g.n === a; }).length;
+    const med = P.map(([x, y]) => Math.hypot(x - ax, y - ay)).sort((p, q) => p - q)[n >> 1];
+    const rad = P.reduce((s_, [x, y]) => s_ + (x - ax) * ur[0] + (y - ay) * ur[1], 0) / n, tan = P.reduce((s_, [x, y]) => s_ + (-(x - ax) * ur[1] + (y - ay) * ur[0]), 0) / n;
+    const k = BOARD.indexOf(+a.slice(1));
+    const tip = [Math.abs(rad) >= 2 ? `du landest im Schnitt ${Math.round(Math.abs(rad))} mm ${rad > 0 ? 'außen – etwas weiter innen zielen' : 'innen – etwas weiter außen zielen'}` : '',
+      Math.abs(tan) >= 3 ? `${Math.round(Math.abs(tan))} mm Richtung ${BOARD[(k + (tan > 0 ? 1 : 19)) % 20]}` : ''].filter(Boolean).join(', ');
+    return { a, d: +a.slice(1), n, hit, q: hit / n, med, rad, tan, tip };
+  }).sort((p, q) => p.q - q.q || q.med - p.med);
+}
+function spreadTrainHTML(pid) {
+  const D = spreadDoubles(pid); if (!D.length) return '';
+  const weak = D.slice(0, 4);
+  return `<div class="sec">Dein Doppel-Training</div>
+    <div class="list sp-train">${weak.map(x => `<div class="li"><div class="nmc"><b>${x.a}</b><small>${x.tip ? esc(x.tip[0].toUpperCase() + x.tip.slice(1)) : 'keine klare Tendenz'}</small></div><div class="val">${pct(x.hit, x.n)}<small>${x.n} Darts</small></div></div>`).join('')}</div>
+    <button class="btn primary block" style="margin-top:10px" onclick="spreadTraining(${pid})">${ic('target', 18)} Training mit deinen schwächsten Doppeln</button>`;
+}
+// Doppel-Training aus der Streuung: die schwächsten Doppel je zweimal, mit Ziel-Tipp
+function spreadTraining(pid) {
+  const D = spreadDoubles(pid), pick = D.slice(0, 6).map(x => x.d);
+  for (const d of [16, 20, 8, 10, 12, 18, 4, 6]) if (pick.length < 4 && !pick.includes(d)) pick.push(d);
+  const tips = {}; for (const x of D) if (x.tip) tips[x.d] = x.tip;
+  trainPid = pid; NAV = 'train';
+  TR = { game: 'doubles', pid, darts: 0, log: [], list: [...pick, ...pick], idx: 0, hits: 0, per: {}, tips, focus: true };
+  TRundo = []; tinp = '';
+  renderTraining();
 }
 
 /* ---------------- Fortschritt ---------------- */

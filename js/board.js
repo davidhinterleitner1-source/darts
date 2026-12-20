@@ -69,6 +69,25 @@ function dartSVG(x, y, cls, isNew, look) {
     <path d="M13 18 L26 22 L19 33 Z" class="fl"${L ? ` style="fill:${L.f1}"` : ''}/>${L ? `<path d="M13 18 L19.5 20 L16 27 Z" style="fill:${L.f2}"/>` : ''}
     <circle r="3.6" class="tip"/></g></g>`;
 }
+// Dart auf dem Board auswählen (Korrektur): Tipp auf die echte Stelle; cb(m, n, b) mit b = Stelle (1 = Außenkante Doppel)
+let BOARDPICK = null;
+function boardPick(title, d, cb) {
+  BOARDPICK = cb;
+  const pin = d && d.b ? dartSVG(d.b[0] * 170, d.b[1] * 170, 'fixold', false) : '';
+  modal(`<span class="kicker">${esc(title)}</span><h2>${d && d.m ? segLabel(d) : 'Daneben'}</h2>
+    <p class="mut small nomt">Tippe auf die Stelle, wo der Dart wirklich steckt.</p>
+    <div class="fixboard" onclick="boardPickTap(event)"><svg class="dboard" viewBox="-200 -200 400 400">${boardBase()}${pin}</svg></div>
+    <div class="row"><button class="btn" onclick="boardPickSet(0, 0, null)">Daneben / Bounce-out</button><button class="btn ghost" onclick="BOARDPICK=null;closeModal()">Abbrechen</button></div>`);
+}
+function boardPickTap(e) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 400 - 200, y = (e.clientY - r.top) / r.height * 400 - 200, s = boardSegAt(x, y);
+  boardPickSet(s.m, s.n, s.m ? [+(x / 170).toFixed(3), +(y / 170).toFixed(3)] : null);
+}
+function boardPickSet(m, n, b) {
+  const cb = BOARDPICK; BOARDPICK = null; closeModal();
+  if (cb) { sfx('tick'); cb(m, m ? n : 0, b); }
+}
 // Stelle auf dem Board (mm, Mitte = 0, y nach unten) → Segment
 function boardSegAt(x, y) {
   const r = Math.hypot(x, y);

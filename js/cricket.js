@@ -128,7 +128,7 @@ function crEnter() {
   crMaybeBot(500);
 }
 function crPersist() { APP.activeCricket = CG; saveAppLive(); }
-function crStartVisit() { CG.cur = []; CG.visitStart = crSnapshot(); CG.legWon = false; CG.curMarks = 0; }
+function crStartVisit() { CG.cur = []; CG.visitStart = crSnapshot(); CG.legWon = false; CG.curMarks = 0; CG.camWait = false; }
 
 /* ---------------- Rendering ---------------- */
 function crMarkSym(m) {
@@ -155,7 +155,8 @@ function renderCricket() {
       ${CR_NUMS.map(x => `<div class="crrow ${dead(x) ? 'dead' : ''}"><div class="cnum">${x === 25 ? 'B' : x}</div>${G.players.map((_, i) => `<div class="cc">${crMarkSym(G.marks[i][x])}</div>`).join('')}</div>`).join('')}</div>`;
   }
   const cp = G.players[G.turn];
-  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return `<span class="${d ? '' : 'e'}">${d ? crDartLabel(d) : ''}</span>`; }).join('');
+  const fixable = !G.done && !cp.bot && !cp.remote;   // eingetragene Darts antippen → auf dem Board korrigieren
+  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return d ? `<span class="${fixable ? 'fx' : ''} ${d.cam ? 'cam' : ''}" ${fixable ? `onclick="crFix(${k})"` : ''}>${crDartLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
   let input;
   if (!G.done && !cp.bot && !cp.remote && !crBusy) {
     const nb = x => `<button class="crk" onclick="crTap(${x})">${x === 25 ? 'Bull' : x}</button>`;
@@ -171,7 +172,7 @@ function renderCricket() {
       ${cp.remote && !G.done ? `<div class="rm-w"><i class="du-spin sm"></i><span>wirft an seinem Board …</span></div>${typeof rmCanUndo === 'function' && rmCanUndo('cr') ? `<button class="btn sm ghost" onclick="crBack()">${ic('undo', 16)} Letzte Aufnahme korrigieren</button>` : ''}` : ''}</div></div>`;
   }
   show(`<div class="match cricket${typeof fitCls === 'function' ? fitCls('cr') : ''}">
-    <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div>${voiceBtn()}</div>
+    <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div>${typeof camBtn === 'function' ? camBtn() : ''}${voiceBtn()}</div>
     ${board}
     ${input}
   </div>`);
@@ -193,7 +194,15 @@ function crTap(x) {
   sfx('dart');
   crRebuild();
   renderCricket();
-  if (CG.legWon || CG.cur.length >= 3) { crBusy = true; setTimeout(() => { crBusy = false; crCommit(); }, 450); }
+  if ((CG.legWon || CG.cur.length >= 3) && !CG.camWait) { crBusy = true; setTimeout(() => { crBusy = false; crCommit(); }, 450); }   // mit Kamera: beim Ziehen
+}
+function crFix(k) {
+  const G = CG; if (!G || G.done || !G.cur[k] || crBusy) return;
+  boardPick(`Dart ${k + 1} korrigieren`, G.cur[k], (m, n, b) => {
+    if (CG !== G || !G.cur[k]) return;
+    G.cur[k] = m && CR_NUMS.includes(n) ? { n, m, ...(b ? { b } : {}) } : { n: 0, m: 0, ...(m ? { miss: segLabel({ m, n }) } : {}), ...(b ? { b } : {}) };
+    crRebuild(); renderCricket();
+  });
 }
 function crBack() {
   if (crBusy) return;
@@ -207,6 +216,7 @@ function crBack() {
 function crCommit() {
   const G = CG, i = G.turn;
   if (G.done) return;
+  G.camWait = false;
   if (G.remote && !G.rmApplying && i === G.remote.me && typeof rmSend === 'function') rmSend(G, i, G.cur.slice());   // Fernduell: Aufnahme an den Gegner
   // Undo-Punkt: Zustand vor dieser Aufnahme
   const before = JSON.parse(JSON.stringify({ ...G, undo: [] }));

@@ -366,22 +366,11 @@ function dartPadHTML() {
 function dFix(k) {
   if (!AM || !isHumanTurn() || !AM.dIn[k]) return;
   dStopTimer();
-  const d = AM.dIn[k], pin = d.b ? dartSVG(d.b[0] * 170, d.b[1] * 170, 'fixold', false) : '';
-  modal(`<span class="kicker">Dart ${k + 1} korrigieren</span><h2>${d.m ? segLabel(d) : 'Daneben'}</h2>
-    <p class="mut small nomt">Tippe auf die Stelle, wo der Dart wirklich steckt.</p>
-    <div class="fixboard" onclick="dFixTap(event, ${k})"><svg class="dboard" viewBox="-200 -200 400 400">${boardBase()}${pin}</svg></div>
-    <div class="row"><button class="btn" onclick="dFixSet(${k}, 0, 0)">Daneben / Bounce-out</button><button class="btn ghost" onclick="closeModal()">Abbrechen</button></div>`);
-}
-function dFixTap(e, k) {
-  const r = e.currentTarget.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width * 400 - 200, y = (e.clientY - r.top) / r.height * 400 - 200, s = boardSegAt(x, y);
-  dFixSet(k, s.m, s.n, s.m ? [+(x / 170).toFixed(3), +(y / 170).toFixed(3)] : null);
-}
-function dFixSet(k, m, n, b) {
-  if (!AM || !AM.dIn[k]) return;
-  AM.dIn[k] = b ? { m, n, b } : { m, n };
-  closeModal(); sfx('tick'); renderMatch();
-  toast(`Dart ${k + 1}: ${m ? segLabel({ m, n }) : 'daneben'}`);
+  boardPick(`Dart ${k + 1} korrigieren`, AM.dIn[k], (m, n, b) => {
+    if (!AM || !AM.dIn[k]) return;
+    AM.dIn[k] = b ? { m, n, b } : { m, n };
+    renderMatch(); toast(`Dart ${k + 1}: ${m ? segLabel({ m, n }) : 'daneben'}`);
+  });
 }
 // Vorschau beim Eintippen: was bleibt stehen?
 function restText() {
@@ -714,6 +703,7 @@ function matchEnd() {
   modal(`${resultHTML({ kicker: esc(AM.ctx.title), title: career ? (M.winner === 0 ? 'Gewonnen' : 'Verloren') : esc(W.name) + ' gewinnt', score: scoreText(M), won,
       sides: M.p.map(p => ({ badge: sideBadge(p, n === 2 ? 52 : 30, n === 2 ? 'ring' + (p.bot ? ' red' : '') : ''), name: esc(sideLabel(p)), full: esc(p.name) })), winner: M.winner, rows, stats: M.stats })}
     ${legListHTML(M)}
+    ${(M.legHist || []).some(L => L.vis) ? `<button class="btn ghost block" style="margin-top:12px" onclick="replayOpen(replayFrom(AM.M))">${ic('target', 18)} Leg-Rückblick – jeder Dart an der echten Stelle</button>` : ''}
     ${canRematch() ? `<div class="row" style="margin-top:16px"><button class="btn" onclick="closeModal();finishMatch()">Fertig</button><button class="btn primary" onclick="closeModal();finishMatch(true)">${ic('undo', 18)} Revanche</button></div>`
       : `<button class="btn primary block" style="margin-top:16px" onclick="closeModal();finishMatch()">Weiter</button>`}`);
   $('#modal').dataset.lock = '1';
@@ -725,6 +715,7 @@ function finishMatch(rematch) {
   if (typeof saveApp === 'function') saveApp();
   document.removeEventListener('keydown', onKey);
   const A = AM; AM = null; busy = false;
+  replayClose(); replayKeep(A.M); if (APP.replays && typeof saveApp === 'function') saveApp();
   if (typeof tvClear === 'function') tvClear();
   clearActive(A.ctx);
   if (!isCareerCtx(A.ctx)) {
@@ -865,6 +856,66 @@ function legListHTML(M) {
     <div class="kw">Leg<b>${k + 1}</b></div>
     <div class="nmc"><b>${esc(sideLabel(M.p[L.w]))}</b><small>${M.p.map((p, j) => `${esc(sideLabel(p))} Ø ${f1(L.d[j] ? L.p[j] / L.d[j] * 3 : 0)}`).join(' · ')}</small></div>
     <div class="val">${L.d[L.w]} D<small>Finish ${L.co}</small></div></div>`).join('')}</div>`;
+}
+/* ---------------- Leg-Rückblick (mit Kamera gespielt) ----------------
+   Jede Aufnahme mit den echten Stellen der Darts; beim Checken der Abstand zum Doppel in mm.
+   Die letzten 5 Kamera-Matches bleiben in APP.replays (Statistik → Trefferbild). */
+let RPL = null;
+const RPL_COL = ['#e8453c', '#3d7fe0', '#24a85a', '#f0b323'];
+function replayFrom(M) {
+  const legs = (M.legHist || []).filter(L => L.vis).map(L => ({ w: L.w, vis: L.vis }));
+  return legs.length ? { at: Date.now(), names: M.p.map(p => sideLabel(p)), score: scoreText(M), start: M.start, legs } : null;
+}
+function replayKeep(M) {
+  const R = replayFrom(M); if (!R) return;
+  APP.replays = [R, ...(APP.replays || [])].slice(0, 5);
+}
+function replayOpen(R, leg = 0) {
+  if (!R || !R.legs.length) return;
+  RPL = { R, leg: Math.min(leg, R.legs.length - 1), k: 0, all: false };
+  replayDraw();
+}
+function replayClose() { RPL = null; const e = document.getElementById('rpl'); if (e) e.remove(); }
+function replayGo(d) {
+  const L = RPL.R.legs[RPL.leg];
+  RPL.k += d;
+  if (RPL.k < 0) { if (RPL.leg > 0) { RPL.leg--; RPL.k = RPL.R.legs[RPL.leg].vis.length - 1; } else RPL.k = 0; }
+  else if (RPL.k >= L.vis.length) { if (RPL.leg < RPL.R.legs.length - 1) { RPL.leg++; RPL.k = 0; } else RPL.k = L.vis.length - 1; }
+  replayDraw();
+}
+// Abstand zum Doppel (Finish) in Worten, aus Sicht des Werfers
+function replayAimText(aim, p) {
+  if (!aim || !p || typeof aimPoint !== 'function') return '';
+  const [ax, ay] = aimPoint(aim), x = p[0] * 170, y = p[1] * 170, dist = Math.hypot(x - ax, y - ay);
+  const g = boardSegAt(x, y), hit = aim === 'Bull' ? g.n === 25 && g.m === 2 : g.m > 0 && segLabel(g) === aim;
+  if (hit) return `${aim} getroffen`;
+  if (dist > 60) return '';   // ganz woanders – wohl bewusst umgestellt
+  if (aim === 'Bull') return `${Math.round(dist)} mm neben dem Bull`;
+  return `auf ${aim}: ${dblMissText(aim, x - ax, y - ay) || Math.round(dist) + ' mm daneben'}`;
+}
+function replayDraw() {
+  if (!RPL) return;
+  const { R, leg } = RPL, L = R.legs[leg], v = L.vis[RPL.k], [i, before, darts, bp, bust] = v;
+  const segs = darts.map(labelSeg), score = bust ? 0 : segs.reduce((a, d) => a + segVal(d), 0);
+  const look = c => ({ b: c, f1: c, f2: '#fff' });
+  // Darts: diese Aufnahme kräftig; auf Wunsch alle Darts des Legs blass dahinter
+  let pins = '';
+  if (RPL.all) L.vis.forEach((w, k) => { if (k !== RPL.k) (w[2] || []).forEach((d, j) => { const p = w[3] && w[3][j]; if (p) pins += `<g opacity=".35">${dartSVG(p[0] * 170, p[1] * 170, '', false, look(RPL_COL[w[0] % 4]))}</g>`; }); });
+  segs.forEach((d, j) => { const p = bp && bp[j], [x, y] = p ? [p[0] * 170, p[1] * 170] : dartPos(d, leg + ':' + RPL.k + ':' + j, j); pins += dartSVG(x, y, '', true, look(RPL_COL[i % 4])); });
+  // Finish-Darts: wie weit am Doppel vorbei?
+  let r = before; const notes = segs.map((d, j) => { const aim = r === 50 ? 'Bull' : r >= 2 && r <= 40 && r % 2 === 0 ? 'D' + r / 2 : null; const t = replayAimText(aim, bp && bp[j]); r -= segVal(d); return t; });
+  const chance = before <= 170 && canFinish(before);
+  let el = document.getElementById('rpl');
+  if (!el) { el = document.createElement('div'); el.id = 'rpl'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="rpl-box">
+    <div class="rpl-top"><div><span class="kicker">Leg-Rückblick · ${esc(R.score)}</span><b>${esc(R.names.join(' – '))}</b></div><button class="iconbtn" onclick="replayClose()">${ic('close')}</button></div>
+    ${R.legs.length > 1 ? `<div class="chips rpl-legs">${R.legs.map((x, k) => `<button class="chip ${k === leg ? 'on' : ''}" onclick="RPL.leg=${k};RPL.k=0;replayDraw()">Leg ${k + 1}</button>`).join('')}</div>` : ''}
+    <div class="rpl-head"><i style="background:${RPL_COL[i % 4]}"></i><b>${esc(R.names[i] || '')}</b><span>Aufnahme ${RPL.k + 1}/${L.vis.length}</span></div>
+    <div class="rpl-board"><svg class="dboard" viewBox="-200 -200 400 400">${boardBase()}${pins}</svg></div>
+    <div class="rpl-info"><div class="rpl-score"><b>${bust ? 'Bust' : score}</b><span>Rest ${before} → ${bust ? before : before - score}${chance && !bust && before - score !== 0 ? ' · Checkout-Chance' : ''}${before - score === 0 && !bust ? ' · Check!' : ''}</span></div>
+      <div class="rpl-darts">${segs.map((d, j) => `<div><b>${d.m ? segLabel(d) : '–'}</b>${notes[j] ? `<small>${esc(notes[j])}</small>` : ''}${bp && bp[j] ? '' : '<small class="mut">ohne Kamera</small>'}</div>`).join('')}</div></div>
+    <div class="row rpl-nav"><button class="btn ghost" onclick="replayGo(-1)">${ic('back', 18)} Zurück</button><button class="btn ghost ${RPL.all ? 'on' : ''}" onclick="RPL.all=!RPL.all;replayDraw()">Ganzes Leg</button><button class="btn" onclick="replayGo(1)">Weiter ${ic('play', 16)}</button></div>
+  </div>`;
 }
 function canRematch() { return AM && AM.ctx.kind === 'local' && AM.ctx.setup && !AM.ctx.cup && !AM.ctx.spar && !AM.ctx.brandShow; }
 
