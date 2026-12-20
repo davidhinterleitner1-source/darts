@@ -31,6 +31,8 @@ function compactState(st, deep) {
       p.hist = tail(p.hist, deep ? 6 : 10);
     }
   }
+  // Titel: „kein Major“ muss nicht in jedem Eintrag stehen
+  for (const p of st.players) for (const t of p.titleList || []) if (t && t.major === false) delete t.major;
   // überlange Kommazahlen kürzen
   for (const p of st.players) {
     for (const k of ['hiAvg', 'sAvg', 'avg']) if (typeof p[k] === 'number') p[k] = +p[k].toFixed(2);
@@ -80,7 +82,7 @@ function storageUsage() {
   const all = [];
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); all.push([k, (localStorage.getItem(k) || '').length + k.length]); }
   let small = 0; for (const [, n] of all) small += n;
-  for (const k of big) all.push([k, (kvGet(k) || '').length + k.length]);
+  for (const k of big) all.push([k, (KV.size && KV.size.has(k) ? KV.size.get(k) : (kvGet(k) || '').length) + k.length]);   // gepackt: tatsächliche Größe
   for (const [k, n] of all) {
     total += n;
     const m = /(\d+)$/.exec(k);
@@ -99,7 +101,7 @@ function storageHTML() {
   const warn = u.pct >= 70;
   const stat = (t, v) => `<div class="sg-row stat"><span class="sg-t"><b>${t}</b></span><em class="sg-val">${v}</em></div>`;
   return `<div class="sgrp"><div class="sg-h">Speicherplatz</div><div class="sg-list">
-    <div class="store-hero">${u.big ? `<div class="sth-top"><b>${fmtKB(u.total)}</b><span>belegt · Karrieren und Fotos im großen Gerätespeicher</span></div></div>`
+    <div class="store-hero">${u.big ? `<div class="sth-top"><b>${fmtKB(u.total)}</b><span>belegt · Karrieren gepackt im großen Gerätespeicher</span></div></div>`
       : `<div class="sth-top"><b class="${warn ? 'redt' : ''}">${fmtKB(u.total)}</b><span>von ca. ${fmtKB(STORE_LIMIT)} belegt</span><em class="${warn ? 'warn' : ''}">${Math.max(1, Math.round(u.pct))} %</em></div>
     <div class="store-bar"><i style="width:${Math.min(100, u.pct).toFixed(1)}%;${warn ? 'background:var(--accent)' : ''}"></i></div></div>`}
     ${rows.filter(r => r[1]).map(([t, b]) => stat(esc(t), fmtKB(b))).join('')}

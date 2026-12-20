@@ -100,6 +100,7 @@ const playSeason = `(() => {
 for (let s = 0; s < SEASONS; s++) {
   try { console.log(run(playSeason)); } catch (e) { errors.push('Saison ' + (s + 1) + ': ' + e.stack.slice(0, 400)); break; }
 }
+if (process.env.DC_DUMP) require('fs').writeFileSync(process.env.DC_DUMP, run('JSON.stringify(S)'));   // Spielstand zum Ansehen ablegen
 try {
   const r = run(`({ rum: (S.rumors || []).length, rumNews: S.news.filter(n => n.type === 'rumor').length, solved: (S.rumors || []).filter(r => r.done).length, mine: S.goals.list.filter(g => g.by === 'me').length, set: typeof __mygN === 'number' ? __mygN : 0, led: (S.ledger || []).filter(l => /Saisonziel/.test(l.what)).length })`);
   check(r.rum > 0, 'Gerüchte: keine erzeugt ' + JSON.stringify(r));

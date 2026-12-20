@@ -205,4 +205,30 @@
       cal: ce, list: out.map(r => r.truth + '→' + r.got + (r.err != null ? ' ' + r.err.toFixed(1) : '') + (r.cams ? '/' + r.cams : '')).join(' | ')
     };
   };
+  /* Testpaket nachspielen (Datei „darts-kamera-test-….json“ aus der App): die gespeicherten Bilder werden der
+     Reihe nach als Kamerabild gezeigt, die Erkennung läuft wie am echten Ring. o.cal = false → neu kalibrieren.
+     Ergebnis: was die App jetzt erkennt, neben dem, was sie damals erkannt hat. */
+  window.mcReplay = async function (P, o = {}) {
+    if (typeof P === 'string') P = JSON.parse(P);
+    const load = u => u ? new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = u; }) : Promise.resolve(null);
+    const imgs = await Promise.all(P.shots.map(s => Promise.all(s.img.map(load))));
+    const cvs = P.cams.map(c => { const v = document.createElement('canvas'); v.width = c.w || 1280; v.height = c.h || 720; return v; });
+    let cur = 0;
+    const draw = () => cvs.forEach((c, i) => { const im = imgs[cur] && imgs[cur][i]; if (im) c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); });
+    draw(); clearInterval(window.__rpT); window.__rpT = setInterval(draw, 60);
+    APP.settings.camMulti = o.cal === false ? null : { aligned: P.aligned, cams: P.cams.map((c, i) => ({ id: 'rp' + i, label: c.label, cal: c.cal })) };
+    const evs = [];
+    if (!window.__origEv) window.__origEv = camEvent;
+    window.camEvent = ev => { evs.push({ k: cur, ...ev }); window.__origEv(ev); };
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    await mcStart({ streams: cvs.map(c => c.captureStream(15)) });
+    await sleep(1200);
+    if (o.cal === false) { await mcCalAuto(); await sleep(300); }
+    MC.log = []; CAMPACK.ev = [];
+    for (cur = 0; cur < P.shots.length; cur++) { draw(); await sleep(o.wait || 1700); }
+    const old = P.shots.filter(s => s.kind === 'dart').map(s => (s.darts || []).map(d => d.dart).join('+')).join(' | ');
+    const now = evs.filter(e => e.dart).map(e => `${segLabel(e.dart)}${e.unsure ? '?' : ''}@${P.shots[e.k].kind}${e.k}`).join(' | ');
+    clearInterval(window.__rpT);
+    return { damals: old, jetzt: now, obs: CAMPACK.ev.filter(e => e.obs), log: MC.log };
+  };
 })();

@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 100;
+const APP_BUILD = 101;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Kamera im Alltag: Die Aufnahme zählt, sobald du die Darts ziehst – vorher jeden Dart antippen und auf dem Board korrigieren, herausfallende Darts werden als Bounce-out erkannt. Trainings mit Kamera (Around the Clock, Doppel, Bob\'s 27, Scoring, Checkout, 121, Catch 40 und mehr) zählen von selbst. Neue Streuung in Millimetern in der Statistik (wie weit deine Darts neben dem Ziel landen, mit Tendenz). Im Fernduell siehst du die Darts deines Gegners an der echten Stelle, wenn er mit Kamera spielt. „Testpaket speichern“ legt die letzten Kamerabilder als Datei ab. Spielstände werden im Gerätespeicher gepackt (etwa 10× kleiner)',
     'Ring-Kameras (Beta, am PC): Kamera-Ringe mit drei USB-Kameras (selbst gedruckt oder fertig gekauft) werden direkt unterstützt – jede Kamera kalibriert sich selbst samt Weitwinkel-Verzerrung, die Kameras richten sich am ersten Dart aufeinander aus, und die Treffer werden aus allen Ansichten zusammengerechnet (auch wenn eine Spitze verdeckt ist). Einrichten unter Kamera-Erkennung → Ring-Kameras, im Match über den Kamera-Knopf',
     'Kamera-Erkennung neu gebaut: kalibriert sich selbst (findet das Board, gleicht das Netz an allen Drähten ab und erkennt die 20 über die Lage des Handys), sucht die Spitze im vollen Kamerabild entlang des Darts, gleicht Helligkeit und Weißabgleich aus und fasst Flight und Barrel auch bei schräg steckenden Darts zusammen. Verdeckte Spitzen werden mit „?“ markiert. Am PC erkennt das Handy in voller Qualität und schickt die Treffer – auch im Match (Kamera-Knopf). Das Kamerabild scrollt mit der Seite mit.',
     'Kamera-Erkennung: findet die Dart-Spitze über die Lage der Kamera (der Flight zeigt immer zum Werfer), Schatten zählen nicht mehr als Dart, nur längliche Flächen gelten als Dart, deutlicheres Netz und die erkannte Fläche wird türkis angezeigt. Der PC springt beim Abgleich nicht mehr aus der Kamera-Ansicht.',

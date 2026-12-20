@@ -153,7 +153,7 @@ function finishWcup(T, silent) {
   });
   const W = T.teams[T.winner];
   const names = W.p.map(id => P(id).user ? U().name : P(id).name);
-  W.p.forEach(id => { const p = P(id); p.titles++; p.titleList.unshift({ s: S.season, y: seasonYear(), n: ev.name, major: false }); });
+  W.p.forEach(id => { const p = P(id); p.titles++; p.titleList.unshift({ s: S.season, y: seasonYear(), n: ev.name }); });
   S.honours = S.honours || {};
   (S.honours.wcup = S.honours.wcup || []).unshift({ y: seasonYear(), w: null, wn: `${teamName(T, T.winner)} (${names.join(' & ')})`, ru: null, sc: '' });
   ev.done = true; ev.winner = W.p[0]; ev.winTeam = W.c;

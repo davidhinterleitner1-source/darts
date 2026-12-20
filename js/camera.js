@@ -341,7 +341,7 @@ function camTick() {
     CAM.page = false; camLinkClose(); document.body.classList.remove('cam-linked'); return camStop();
   }
   if (!CAM.on || document.hidden) return;
-  if (!CAM.page && (typeof AM === 'undefined' || !AM || !AM.M || !document.querySelector('#app .match'))) { camLinkClose(); return camStop(); }   // Match verlassen
+  if (!CAM.page && !camGameOn()) { camLinkClose(); return camStop(); }   // Match bzw. Training verlassen
   if (CAMLINK.role === 'view' || !CAM.H || CAM.busy) return;   // am PC: das Handy erkennt selbst und schickt die Treffer
   const g = camGray(); if (!g) return;
   if (!CAM.mask) CAM.mask = camMask();
@@ -1028,14 +1028,23 @@ function camCalSnap() {
 }
 
 /* ---------- Ereignisse ---------- */
+// läuft gerade ein Match oder ein Training auf dem Bildschirm?
+function camGameOn() {
+  if (!document.querySelector('#app .match')) return false;
+  return !!((typeof AM !== 'undefined' && AM && AM.M) || camTrainOn());
+}
+const camTrainOn = () => typeof TR !== 'undefined' && !!TR && !TR.done && !!document.querySelector('#app .match .tr-stage');
 function camEvent(ev) {
   if (CAMLINK.role === 'cam') camLinkSend({ ev: { dart: ev.dart, at: ev.at, board: ev.board, unsure: ev.unsure, reset: ev.reset, pulled: ev.pulled }, dbg: CAM.dbg || null });
+  camPackEv(ev);
   if (ev.reset || ev.pulled) {
-    if (ev.reset) { CAM.onBoard = []; CAM.visit = []; }
+    if (ev.reset) { CAM.onBoard = []; CAM.visit = []; camPackLater('leer', 2500); }
     if (CAM.page) { camPageInfo(ev.reset ? 'Board geleert – bereit' : 'Dart gezogen'); camPageSlots(); camDraw(); if (MC.on) mcDraw(); }
+    else camPulled(ev);
     return;
   }
   CAM.last = segLabel(ev.dart);
+  camPackShot('dart', { dart: segLabel(ev.dart), board: ev.board, unsure: !!ev.unsure });
   if (CAM.page) {
     if (CAM.visit.length >= 3) CAM.visit = [];
     CAM.visit.push({ ...ev.dart, at: ev.at, board: ev.board, unsure: ev.unsure });
@@ -1043,15 +1052,110 @@ function camEvent(ev) {
     camPageSlots(); camDraw(); if (MC.on) mcDraw();
     return;
   }
-  camToMatch(ev.dart, ev.unsure);
+  if (camTrainOn()) return camToTraining(ev);
+  camToMatch(ev);
 }
-// im Match: als Einzeldart eintragen – du bestätigst mit OK oder korrigierst
-function camToMatch(d, unsure) {
+const camRound = b => b ? [+b[0].toFixed(3), +b[1].toFixed(3)] : null;
+/* im Match: als Einzeldart eintragen. Die Aufnahme wird erst übernommen, wenn du die Darts ziehst (oder OK tippst) –
+   bis dahin kannst du jeden Dart antippen und auf dem Board korrigieren. */
+function camToMatch(ev) {
+  const d = ev.dart;
   if (typeof AM === 'undefined' || !AM || !AM.M || AM.M.done || typeof isHumanTurn !== 'function' || !isHumanTurn()) return;
   if (!setting('dartInput')) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; }
-  if (AM.dIn.length >= 3) return;
+  const M = AM.M, i = M.turn, din = M.fmt.din && !M.inOk[i];
+  if (AM.dIn.length >= 3 || (AM.dIn.length && evalDarts(M.rem[i], AM.dIn, din).done)) return;   // Aufnahme ist schon fertig
+  const pre = AM.dIn.length ? evalDarts(M.rem[i], AM.dIn, din) : null, rem = M.rem[i] - (pre ? pre.score : 0);
+  AM.camWait = true; AM.camAt = Date.now();
   dMult = d.m || 1; dTap(d.m ? d.n : 0);
-  toast(`Kamera: ${d.m ? segLabel(d) : 'daneben'}${unsure ? ' – Spitze verdeckt, bitte prüfen' : ''}`);
+  const last = AM.dIn[AM.dIn.length - 1];
+  if (last && ev.board) { last.b = camRound(ev.board); last.cam = 1; }
+  // Trefferbild in mm: im Finish ist das Ziel klar (das Doppel, das den Rest auscheckt)
+  if (ev.board && !din && !ev.unsure) { const aim = rem === 50 ? 'Bull' : rem >= 2 && rem <= 40 && rem % 2 === 0 ? 'D' + rem / 2 : null; if (aim) camHitLog(aim, ev.board, thrower(M).pid); }
+  const e = evalDarts(M.rem[i], AM.dIn, din);
+  toast(`Kamera: ${d.m ? segLabel(d) : 'daneben'}${ev.unsure ? ' – Spitze verdeckt, bitte prüfen' : ''}${e.done ? (e.finished ? ' · Check! Darts ziehen oder OK' : e.bust ? ' · Bust – Darts ziehen' : ' · Darts ziehen oder OK') : ''}`);
+  if (AM.dIn.length) renderMatch();
+}
+// Darts gezogen (oder Hand am Board): Aufnahme übernehmen – ein einzelner Dart, der kurz nach dem Wurf verschwindet, ist ein Bounce-out
+function camPulled(ev) {
+  if (camTrainOn()) return camTrainPulled();
+  if (typeof AM === 'undefined' || !AM || !AM.M || AM.M.done || !isHumanTurn() || !AM.camWait || !AM.dIn.length) return;
+  const M = AM.M, i = M.turn, last = AM.dIn[AM.dIn.length - 1];
+  const done = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]).done;
+  if (ev.pulled && !done && last && last.cam && Date.now() - (AM.camAt || 0) < 5000) {
+    AM.dIn[AM.dIn.length - 1] = { m: 0, n: 0 }; AM.camAt = 0;
+    renderMatch(); toast('Bounce-out – der Dart zählt als daneben'); return;
+  }
+  // Handy-Kamera: eine Person im Bild sieht aus wie eine Hand am Board – unvollständige Aufnahmen dann nicht übernehmen
+  if (!done && !MC.on && ev.reset) return toast('Darts gezogen? Dann mit OK übernehmen');
+  dCommit();
+}
+
+/* ---------- Training mit Kamera ---------- */
+// Was gilt im aktuellen Training als Treffer? (Ziel für das Trefferbild in mm)
+function camTrainAim() {
+  const T = TR; if (!T) return null;
+  if (T.game === 'atc') return T.idx >= 20 ? 'Bull' : T.mode === 2 ? 'D' + (T.idx + 1) : T.mode === 3 ? 'T' + (T.idx + 1) : null;
+  if (T.game === 'bobs') return T.round >= 20 ? 'Bull' : 'D' + (T.round + 1);
+  if (T.game === 'doubles') return 'D' + T.list[T.idx];
+  if (T.game === 'dblrace') return T.list[T.idx] === 25 ? 'Bull' : 'D' + T.list[T.idx];
+  if (T.game === 'scoring') return 'T20';
+  if (['checkout', 'c121', 'catch40'].includes(T.game)) {   // im Finish: das Doppel, das den Rest auscheckt
+    const r = T.rem - (CAM.tv || []).reduce((a, x) => a + segVal(x), 0);
+    return r === 50 ? 'Bull' : r >= 2 && r <= 40 && r % 2 === 0 ? 'D' + r / 2 : null;
+  }
+  return null;
+}
+const camIsAim = (d, aim) => aim === 'Bull' ? d.n === 25 && d.m === 2 : segLabel(d) === aim;
+function camToTraining(ev) {
+  const T = TR, d = ev.dart;
+  CAM.tv = CAM.tv || [];
+  const aim = camTrainAim();
+  if (aim && ev.board && !ev.unsure) camHitLog(aim, ev.board, T.pid);
+  toast(`Kamera: ${d.m ? segLabel(d) : 'daneben'}${ev.unsure ? ' – bitte prüfen' : ''}`);
+  // Dart für Dart
+  if (T.game === 'atc') {
+    const tgt = T.idx >= 20 ? 25 : T.idx + 1;
+    const hit = d.n === tgt && (tgt === 25 ? d.m >= 1 : T.mode === 2 ? d.m === 2 : T.mode === 3 ? d.m === 3 : d.m >= 1);
+    trSnap(); sfx('dart'); T.darts++; if (hit) T.idx++;
+    CAM.tv = [];
+    return T.idx >= 21 ? trainDone() : renderTraining();
+  }
+  if (T.game === 'dblrace') { CAM.tv = []; return trRace(camIsAim(d, camTrainAim()) ? 1 : 0); }
+  if (T.game === 'junior' && JUNIOR_STEPS[T.step].sh) { const st = JUNIOR_STEPS[T.step]; CAM.tv = []; return trDart(d.n === st.sh ? d.m : 0); }
+  // Aufnahme für Aufnahme
+  CAM.tv.push(d);
+  if (['checkout', 'c121', 'catch40'].includes(T.game)) {
+    const sum = CAM.tv.reduce((a, x) => a + segVal(x), 0), r = T.rem - sum;
+    if (r === 0 && d.m === 2) { CAM.tv = []; return trScore(T.rem); }   // gecheckt
+    if (r < 2) { CAM.tv = []; return trScore(0); }                      // überworfen
+  }
+  if (CAM.tv.length >= 3) return camTrainVisit();
+  renderTraining();
+}
+function camTrainVisit() {
+  const T = TR, v = CAM.tv || []; CAM.tv = [];
+  if (!T || T.done || !v.length) return;
+  if (T.game === 'bobs' || T.game === 'doubles') { const aim = camTrainAim(); return trHits(v.filter(d => camIsAim(d, aim)).length); }
+  if (T.game === 'junior') { const st = JUNIOR_STEPS[T.step]; return trHits(Math.min(3, v.filter(d => d.m === 2 && st.dbl.includes(d.n)).length)); }
+  return trScore(v.reduce((a, x) => a + segVal(x), 0));
+}
+// Darts gezogen, bevor drei erkannt wurden (z. B. einer daneben): die Aufnahme so werten
+function camTrainPulled() { if (CAM.tv && CAM.tv.length) camTrainVisit(); }
+function camTrainStrip() {
+  if (!(CAM.on || MC.on || CAMLINK.role === 'view')) return '';
+  const v = CAM.tv || [];
+  return `<div class="cam-trv">${ic('photo', 14)}<span>Kamera</span>${[0, 1, 2].map(k => `<b class="${v[k] ? '' : 'e'}">${v[k] ? (v[k].m ? segLabel(v[k]) : '0') : '·'}</b>`).join('')}</div>`;
+}
+
+/* ---------- Trefferbild in Millimetern ---------- */
+// je Spieler: [Ziel, x, y] in mm (x nach rechts, y nach unten, Board-Mitte = 0)
+function camHitLog(aim, b, pid) {
+  if (!b || pid == null) return;
+  APP.camHits = APP.camHits || {};
+  const L = APP.camHits[pid] = APP.camHits[pid] || [];
+  L.push([aim, Math.round(b[0] * 170), Math.round(b[1] * 170)]);
+  if (L.length > 1500) L.splice(0, L.length - 1500);
+  saveApp();
 }
 function camBtn() {
   if (!camSupported() || !(APP.settings.camCal || (camDesk() && mcHas()))) return '';
@@ -1064,17 +1168,17 @@ async function camToggle() {
   if (camDesk() && mcHas()) {
     MC.page = false;
     if (!(await mcStart())) return;
-    toast(`Ring-Kameras an (${MC.cams.length}) – Darts werden eingetragen, mit OK bestätigen`);
+    toast(`Ring-Kameras an (${MC.cams.length}) – Darts werden eingetragen, die Aufnahme zählt beim Ziehen`);
     document.querySelectorAll('.cambtn').forEach(b => b.classList.add('on'));
-    if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
+    if (camTrainOn()) renderTraining(); else if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
     return;
   }
   // am PC: das Bild und die Treffer kommen vom Handy am Board
   if (camDesk()) { toast('Verbinde mit dem Handy …'); return camLinkView(true); }
   if (await camStart()) {
-    toast('Kamera an – Darts werden vorgeschlagen, mit OK bestätigen');
+    toast('Kamera an – Darts werden eingetragen, die Aufnahme zählt beim Ziehen');
     document.querySelectorAll('.cambtn').forEach(b => b.classList.add('on'));
-    if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
+    if (camTrainOn()) renderTraining(); else if (!setting('dartInput') && AM) { APP.settings.dartInput = true; AM.dIn = []; inp = ''; renderMatch(); }
   }
 }
 
@@ -1098,8 +1202,9 @@ async function camPage() {
       <button class="btn ghost" onclick="camLinkCam()">${ic('photo', 16)} Handy ist die Kamera</button>
       <button class="btn ghost" onclick="camLinkView()">${ic('expand', 16)} Bild vom Handy</button>
     </div>
+    <div class="cam-act cam-pack"><button class="btn ghost" onclick="camPackSave()">${ic('dl', 16)} Testpaket speichern</button></div>
     ${camDesk() ? `<div class="cam-act cam-ring"><button class="btn" onclick="mcPage()">${ic('target', 16)} Ring-Kameras (USB, 3 Kameras)${mcHas() ? ' – eingerichtet' : ''}</button></div>` : ''}
-    <p class="small mut cam-help">Handy aufrecht aufs Stativ, schräg seitlich vom Board (etwa 30–45° von der Seite, nicht genau von vorne – sonst verdecken die Flights die Spitzen), das ganze Board im Bild. Board leer machen und „Automatisch kalibrieren“ – die App findet das Board selbst und gleicht das Netz an allen Drähten ab. Bequem einrichten: am Handy „Handy ist die Kamera“, am PC „Bild vom Handy“ (gleiches Konto, gleiches WLAN). Erkannt wird immer am Handy in voller Bildqualität, der PC zeigt die Treffer. Im Match startest du die Kamera mit dem Kamera-Knopf oben (Einzeldart-Eingabe) – am PC verbindet er sich mit dem Handy. Die Bilder bleiben auf deinen Geräten.</p>
+    <p class="small mut cam-help">Handy aufrecht aufs Stativ, schräg seitlich vom Board (etwa 30–45° von der Seite, nicht genau von vorne – sonst verdecken die Flights die Spitzen), das ganze Board im Bild. Board leer machen und „Automatisch kalibrieren“ – die App findet das Board selbst und gleicht das Netz an allen Drähten ab. Bequem einrichten: am Handy „Handy ist die Kamera“, am PC „Bild vom Handy“ (gleiches Konto, gleiches WLAN). Erkannt wird immer am Handy in voller Bildqualität, der PC zeigt die Treffer. Im Match und im Training startest du die Kamera mit dem Kamera-Knopf oben – die Aufnahme zählt, sobald du die Darts ziehst; vorher kannst du jeden Dart antippen und korrigieren. Die Bilder bleiben auf deinen Geräten; „Testpaket speichern“ legt die letzten Kamerabilder als Datei ab, falls ein Dart falsch erkannt wurde.</p>
   </div>`);
   camPageSlots();
   // am PC (Maus statt Finger) nicht die eigene Webcam starten – dort holt man sich das Bild vom Handy
@@ -1122,7 +1227,7 @@ function camClear() {
   if (MC.on) return mcClear();
   if (CAMLINK.role === 'view') camLinkSend({ clear: 1 });
   CAM.ref = null; CAM.clean = null; CAM.prev = null; CAM.hiRef = null; CAM.onBoard = []; CAM.visit = []; CAM.dbg = null;
-  camPageSlots(); camDraw(); camPageInfo('Bereit – wirf einen Dart');
+  camPageSlots(); camDraw(); camPageInfo('Bereit – wirf einen Dart'); camPackLater('leer', 400);
 }
 function camAutoCal() {
   if (MC.on) return mcCalAuto();
@@ -1461,7 +1566,7 @@ function mcStop() {
 }
 function mcTick() {
   if (!MC.on) return;
-  if (MC.page ? !document.querySelector('#app .mc-page') : (typeof AM === 'undefined' || !AM || !AM.M || !document.querySelector('#app .match'))) return mcStop();
+  if (MC.page ? !document.querySelector('#app .mc-page') : !camGameOn()) return mcStop();
   if (document.hidden || CAM.busy) return;
   let moved = false;
   for (const c of MC.cams) {
@@ -1630,6 +1735,7 @@ function mcAlign(D) {
 function mcFuse() {
   const P = MC.pend; MC.pend = [];
   if (MC.log) MC.log.push({ t: Date.now() % 100000, fuse: P.length });
+  if (P.length) camPackObs(P);
   const D = P.filter(o => o.ev.dart && o.p);
   // Hand am Board (Darts ziehen) – außer die meisten Kameras sehen einen neuen Dart (der steckt dann nur nah vor einer Kamera)
   const nR = new Set(P.filter(o => o.ev.reset).map(o => o.c)).size, nD = new Set(D.map(o => o.c)).size;
@@ -1701,7 +1807,7 @@ async function mcCalAuto() {
   CAM.busy = false;
   if (!keep) for (const c of MC.cams) if (c.calRec) c.calRec.al = false;
   MC.aligned = MC.cams.filter(c => c.H).length > 0 && MC.cams.filter(c => c.H).every(mcAl);
-  mcSave(); mcDraw();
+  mcSave(); mcDraw(); if (ok) camPackLater('leer', 200);
   const head = ok ? `<b>Kalibriert</b> (${msgs.join(' · ')}). ` : msgs.join(' · ') + '. Ist das Board leer und gut beleuchtet? ';
   camPageInfo(head + (!ok ? '' : ok < 2 ? 'Mit nur einer Kamera wird es ungenau.' : MC.aligned ? 'Steht die grüne „20“ an der echten 20? Dann wirf einen Dart.'
     : 'Jetzt einen Dart <b>außerhalb vom Bull</b> werfen – daran richten sich die Kameras aufeinander aus.'));
@@ -1714,7 +1820,7 @@ function mcRotateAll() {
 }
 function mcClear() {
   for (const c of MC.cams) { camUse(c); CAM.ref = CAM.clean = CAM.prev = CAM.hiRef = null; CAM.onBoard = []; CAM.dbg = null; }
-  CAM.visit = []; MC.pend = []; camPageSlots(); mcDraw(); camPageInfo('Bereit – wirf einen Dart');
+  CAM.visit = []; MC.pend = []; camPageSlots(); mcDraw(); camPageInfo('Bereit – wirf einen Dart'); camPackLater('leer', 400);
 }
 
 /* ---------- Seite: Ring-Kameras einrichten ---------- */
@@ -1734,7 +1840,8 @@ async function mcPage() {
       <button class="btn ghost" onclick="camRotate()">Netz drehen</button>
       <button class="btn ghost" onclick="mcChoose()">Kameras wählen</button>
     </div>
-    <p class="small mut cam-help">Für Kamera-Ringe mit drei USB-Kameras (z. B. selbst gedruckt oder fertig gekauft), angesteckt an diesen PC. Gleichmäßiges Licht (LED-Ring) hilft sehr. Board leer machen und „Automatisch kalibrieren“ – jede Kamera findet das Board selbst, auch die Weitwinkel-Verzerrung wird herausgerechnet. Danach einen Dart außerhalb vom Bull werfen: daran richten sich die Kameras aufeinander aus. Im Match startest du die Ring-Kameras mit dem Kamera-Knopf oben. Die Bilder bleiben auf diesem PC.</p>
+    <div class="cam-act cam-pack"><button class="btn ghost" onclick="camPackSave()">${ic('dl', 16)} Testpaket speichern</button></div>
+    <p class="small mut cam-help">Für Kamera-Ringe mit drei USB-Kameras (z. B. selbst gedruckt oder fertig gekauft), angesteckt an diesen PC. Gleichmäßiges Licht (LED-Ring) hilft sehr. Board leer machen und „Automatisch kalibrieren“ – jede Kamera findet das Board selbst, auch die Weitwinkel-Verzerrung wird herausgerechnet. Danach einen Dart außerhalb vom Bull werfen: daran richten sich die Kameras aufeinander aus. Im Match startest du die Ring-Kameras mit dem Kamera-Knopf oben. Die Bilder bleiben auf diesem PC. Wird ein Dart falsch erkannt: „Testpaket speichern“ – die Datei enthält die letzten Kamerabilder und hilft beim Nachbessern.</p>
   </div>`);
   camPageSlots();
   if (!camSupported()) return camPageInfo('Dieser Browser erlaubt hier keine Kamera.');
@@ -1784,3 +1891,63 @@ function mcDraw() {
   });
 }
 if (typeof addEventListener === 'function') addEventListener('resize', () => { if (MC.on && MC.page) mcDraw(); });
+
+/* =========================================================
+   Testpaket: die letzten Kamerabilder (leeres Board und nach jedem Dart, in voller Auflösung), die Kalibrierung
+   und was die Erkennung gesehen hat – als eine Datei. Damit lässt sich ein falsch erkannter Dart genau nachstellen.
+   Die Bilder bleiben auf dem Gerät, bis du die Datei selbst weitergibst.
+   ========================================================= */
+const CAMPACK = { shots: [], ev: [], timer: 0 };
+function camPackVideos() {
+  if (MC.on) return MC.cams.map((c, i) => ({ label: c.label || 'Kamera ' + (i + 1), v: c.video, cal: c.calRec || null }));
+  if (CAM.on && CAM.video) return [{ label: CAMLINK.role === 'view' ? 'Handy (Bild am PC)' : 'Handy', v: CAM.video, cal: APP.settings.camCal ? { pts: APP.settings.camCal } : null }];
+  return [];
+}
+function camPackShot(kind, info) {
+  const vids = camPackVideos(); if (!vids.length) return null;
+  const last = CAMPACK.shots[CAMPACK.shots.length - 1];
+  if (last && last.kind === kind && kind === 'dart' && Date.now() - last.t < 400) { (last.darts = last.darts || []).push(info); return last; }   // zwei Darts im selben Bild
+  const set = { t: Date.now(), kind, darts: info ? [info] : [], img: vids.map(x => {
+    const v = x.v; if (!v || !v.videoWidth) return Promise.resolve(null);
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+  }) };
+  CAMPACK.shots.push(set);
+  // höchstens 9 Bildsätze; das letzte Bild vom leeren Board bleibt immer drin
+  while (CAMPACK.shots.length > 9) {
+    const keep = [...CAMPACK.shots].reverse().find(x => x.kind === 'leer');
+    const k = CAMPACK.shots.findIndex(x => x !== keep); CAMPACK.shots.splice(k, 1);
+  }
+  return set;
+}
+function camPackLater(kind, ms) { clearTimeout(CAMPACK.timer); CAMPACK.timer = setTimeout(() => camPackShot(kind), ms); }
+function camPackEv(ev) {
+  const e = { t: Date.now() };
+  if (ev.dart) Object.assign(e, { dart: segLabel(ev.dart), board: camRound(ev.board), unsure: !!ev.unsure, cams: ev.cams || 1 });
+  else e.ev = ev.reset ? 'leer' : 'gezogen';
+  CAMPACK.ev.push(e); if (CAMPACK.ev.length > 80) CAMPACK.ev.shift();
+}
+// Mehrkamera: was jede Kamera einzeln gemeldet hat (aus mcFuse)
+function camPackObs(P) {
+  CAMPACK.ev.push({ t: Date.now(), obs: P.map(o => ({ cam: MC.cams.indexOf(o.c) + 1, ev: o.ev.dart ? segLabel(o.ev.dart) : o.ev.reset ? 'leer' : 'gezogen', p: camRound(o.p), unsure: !!o.ev.unsure, axisOnly: !!o.pBad, at: camRound(o.ev.at), line: o.ev.line ? o.ev.line.map(camRound) : null })) });
+  if (CAMPACK.ev.length > 80) CAMPACK.ev.shift();
+}
+const camBlobURL = b => b ? new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); }) : Promise.resolve(null);
+async function camPackSave() {
+  const vids = camPackVideos();
+  if (!vids.length) return toast('Erst die Kamera starten – dann sind Bilder für das Testpaket da');
+  toast('Testpaket wird erstellt …');
+  camPackShot('jetzt');
+  const shots = [];
+  for (const x of CAMPACK.shots) shots.push({ t: x.t, kind: x.kind, darts: x.darts, img: await Promise.all((await Promise.all(x.img)).map(camBlobURL)) });
+  const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+  const pkg = { app: 'darts-kamera-test', v: 1, build: typeof APP_BUILD !== 'undefined' ? APP_BUILD : null, at: now.toISOString(),
+    mode: MC.on ? 'ring' : CAMLINK.role === 'view' ? 'handy-am-pc' : 'handy',
+    cams: vids.map(x => ({ label: x.label, w: x.v && x.v.videoWidth, h: x.v && x.v.videoHeight, cal: x.cal })), aligned: MC.on ? !!MC.aligned : null,
+    events: CAMPACK.ev, shots };
+  const r = await shareFile(`darts-kamera-test-${ymd()}-${hm}.json`, JSON.stringify(pkg), 'Kamera-Testpaket');
+  if (r === 'download') toast('Testpaket gespeichert<small>Die Datei bleibt bei dir, bis du sie weitergibst</small>');
+  else if (r === 'shared') toast('Testpaket übergeben');
+}
+

@@ -7,7 +7,7 @@
    alles wie bisher über localStorage.
    ============================================================ */
 
-const KV = { db: null, on: false, cache: new Map(), busy: new Set(), pend: new Map(), failed: false };
+const KV = { db: null, on: false, cache: new Map(), busy: new Set(), pend: new Map(), failed: false, size: new Map() };
 const KV_MARK = 'darts_kv';   // gesetzt, sobald die Daten umgezogen sind
 function kvBig(k) { return /^dartsCareer_(slot\d+|live\d+|photos)$/.test(k); }
 
@@ -26,15 +26,33 @@ function kvDel(k) {
 }
 function kvKeys() { return KV.on ? [...KV.cache.keys()] : []; }
 
+/* Karriere-Spielstände gepackt ablegen (gzip, etwa 10× kleiner). Im Arbeitsspeicher bleibt der Text –
+   gepackt wird nur auf dem Weg in die Datenbank, entpackt einmal beim Start. */
+const KV_GZ = typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof Response !== 'undefined';
+const kvPackable = (k, v) => KV_GZ && typeof v === 'string' && v.length >= 20000 && /^dartsCareer_(slot|live)\d+$/.test(k);
+async function kvPack(v) {
+  const b = await new Response(new Blob([v]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  return { gz: new Uint8Array(b), n: v.length };
+}
+async function kvUnpack(v) {
+  if (!v || typeof v !== 'object' || !v.gz) return v;
+  return new Response(new Blob([v.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+const kvBytes = v => v == null ? 0 : typeof v === 'string' ? v.length : v.gz ? v.gz.byteLength : 0;
 // je Schlüssel höchstens ein Schreibvorgang gleichzeitig – der jeweils neueste Stand gewinnt
 function kvWrite(k, v) {
   if (KV.busy.has(k)) { KV.pend.set(k, v); return; }
   KV.busy.add(k);
+  if (kvPackable(k, v)) { kvPack(v).then(p => kvPut(k, p), () => kvPut(k, v)); return; }
+  kvPut(k, v);
+}
+function kvPut(k, v) {
   let t;
   try {
     t = KV.db.transaction('kv', 'readwrite');
     const s = t.objectStore('kv');
     v == null ? s.delete(k) : s.put(v, k);
+    if (v == null) KV.size.delete(k); else KV.size.set(k, kvBytes(v));
   } catch (e) { KV.busy.delete(k); return kvFail(e); }
   const next = () => {
     KV.busy.delete(k);
@@ -101,6 +119,14 @@ async function kvInit() {
     try { await kvTimeout(kvPutMany(db, move), 10000); }
     catch (e) { console.warn('Umzug in den Gerätespeicher', e); try { db.close(); } catch (e2) { } if (!localStorage.getItem(KV_MARK)) return; throw e; }
     for (const [k, v] of move) data.set(k, v);
+  }
+  // gepackte Spielstände entpacken
+  for (const [k, v] of [...data]) {
+    KV.size.set(k, kvBytes(v));
+    if (v && typeof v === 'object' && v.gz) {
+      try { data.set(k, await kvUnpack(v)); }
+      catch (e) { console.warn('Entpacken', k, e); try { db.close(); } catch (e2) { } throw new Error('Ein Spielstand im Gerätespeicher ließ sich nicht lesen. Bitte die App neu öffnen – hilft das nicht, eine Sicherung laden.'); }
+    }
   }
   KV.db = db; KV.cache = data; KV.on = true;
   try { localStorage.setItem(KV_MARK, '1'); } catch (e) { }

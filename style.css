@@ -600,6 +600,21 @@ h2 { font-size: 26px; margin-bottom: 6px; }
 .dslots { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .dslots span { height: 46px; background: var(--surf); border: 1px solid var(--line); display: grid; place-items: center; font-family: var(--disp); font-stretch: 85%; font-size: 24px; }
 .dslots span.e { opacity: .35; }
+.dslots span.fx { cursor: pointer; position: relative; }
+.dslots span.cam::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.fixboard { width: min(82vw, 340px); margin: 6px auto 12px; cursor: crosshair; touch-action: manipulation; }
+.fixboard svg { width: 100%; height: auto; display: block; }
+.fixboard .bdart.fixold { opacity: .55; }
+.cam-trv { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 12px 2px; font-size: 12px; color: var(--mut); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.cam-trv b { min-width: 42px; padding: 3px 6px; text-align: center; background: var(--surf); border: 1px solid var(--line); color: var(--ink, #fff); font-family: var(--disp); font-stretch: 85%; font-size: 17px; letter-spacing: 0; }
+.cam-trv b.e { opacity: .35; }
+.spreadwrap { display: flex; justify-content: center; margin: 6px 0 2px; }
+.spreadboard { width: min(76vw, 300px); height: auto; border-radius: 50%; border: 1px solid var(--line); background: #141414; }
+.spreadboard .bn { display: none; }
+.spreadboard .sp-d { fill: rgba(80, 200, 255, .9); stroke: #000; stroke-width: .35; }
+.spreadboard .sp-r { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: .6; stroke-dasharray: 2 1.5; }
+.spreadboard .sp-x { stroke: #fff; stroke-width: .9; }
+.spreadboard .sp-m { fill: #ffc83d; stroke: #000; stroke-width: .5; }
 .dsum { text-align: center; min-width: 62px; }
 .dsum span { display: block; font-size: 10px; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; }
 .dsum b { font-family: var(--disp); font-size: 28px; }

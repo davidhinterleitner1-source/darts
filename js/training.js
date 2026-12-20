@@ -155,11 +155,11 @@ function renderTraining() {
   const pname_ = profile(T.pid)?.name || '', rec = APP.records[T.pid]?.[T.game];
   show(`<div class="match">
     <div class="mhead"><button onclick="quitTraining()">${ic('close')}</button><div class="t"><b>${t.name}</b><span>${esc(pname_)}</span></div>
-      ${voiceBtn()}<button onclick="trUndo()" ${TRundo.length ? '' : 'disabled'}>${ic('undo')}</button></div>
+      ${typeof camBtn === 'function' ? camBtn() : ''}${voiceBtn()}<button onclick="trUndo()" ${TRundo.length ? '' : 'disabled'}>${ic('undo')}</button></div>
     <div class="tr-prog"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>
     <div class="tr-stage">${big}${rec && rec.best != null ? `<span class="tr-pb">${ic('trophy', 13)} Rekord ${fmtRec(T.game, rec.best)}</span>` : ''}</div>
     <div class="pad-x">${info}</div>
-    ${input}
+    ${typeof camTrainStrip === 'function' ? camTrainStrip() : ''}${input}
   </div>`);
   if (T.game === 'dblrace' && !trTimer) trTimer = setInterval(raceTick, 250);
 }
@@ -199,10 +199,10 @@ function trainPad(hint) {
 function tPress(d) { const n = String(+(tinp + d)); if (+n > 180) return; tinp = n; sfx('tick'); tUpd(); }
 function tUpd() { const d = $('#tdisp'); if (d) { d.textContent = tinp || 'Score'; d.classList.toggle('ph', !tinp); } }
 function trSnap() { TRundo.push(JSON.stringify(TR)); if (TRundo.length > 40) TRundo.shift(); }
-function trUndo() { if (!TRundo.length || !TR || TR.done) return; TR = JSON.parse(TRundo.pop()); tinp = ''; renderTraining(); }
+function trUndo() { if (!TRundo.length || !TR || TR.done) return; TR = JSON.parse(TRundo.pop()); tinp = ''; if (typeof CAM !== 'undefined') CAM.tv = []; renderTraining(); }
 function quitTraining() {
   if (TR && (TR.darts > 0 || TR.visits?.length || TR.cur?.length) && !confirm('Training abbrechen? Es wird nicht gewertet.')) return;
-  stopRace(); TR = null; go('train');
+  stopRace(); TR = null; if (typeof CAM !== 'undefined') CAM.tv = []; go('train');
 }
 
 /* ---------------- Spracheingabe ---------------- */

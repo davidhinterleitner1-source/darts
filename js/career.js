@@ -932,7 +932,7 @@ function finishTour(T, silent) {
     W.titles++;
     if (T.type === 'wc') W.wc = (W.wc || 0) + 1;
     if (e.major) W.majors++;
-    W.titleList.unshift({ s: S.season, y: seasonYear(), n: ev.name, major: !!e.major });
+    W.titleList.unshift({ s: S.season, y: seasonYear(), n: ev.name, ...(e.major ? { major: true } : {}) });
     if (W.titleList.length > 40) W.titleList.length = 40;
   }
   ev.done = true;

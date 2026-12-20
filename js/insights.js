@@ -62,7 +62,59 @@ function heatTabHTML(pid) {
   const n = o => Object.values(o).reduce((a, b) => a + b, 0);
   return `<div class="chips">${[['all', 'Alle', segMerge(segMerge(segMerge({}, src.x01), src.cricket), src.party)], ['x01', 'X01', src.x01], ['cricket', 'Cricket', src.cricket], ['party', 'Partyspiele', src.party]]
     .map(([k, t, o]) => `<button class="chip ${heatSrc === k ? 'on' : ''}" onclick="heatSrc='${k}';renderAppStats()">${t} <span class="mut">${n(o)}</span></button>`).join('')}</div>
-    ${heatSectionHTML(seg, { title: false })}`;
+    ${heatSectionHTML(seg, { title: false })}${camSpreadHTML(pid)}`;
+}
+
+/* ---------------- Streuung in Millimetern (Kamera-Erkennung) ---------------- */
+let spreadAim = null;
+// Zielpunkt eines Feldes in mm (Mitte = 0, y nach unten)
+function aimPoint(aim) {
+  if (aim === 'Bull') return [0, 0];
+  const m = aim[0] === 'T' ? 3 : aim[0] === 'D' ? 2 : 1, n = +(m > 1 ? aim.slice(1) : aim), a = (-90 + BOARD.indexOf(n) * 18) * Math.PI / 180;
+  const r = m === 3 ? (DB_R.t1 + DB_R.t2) / 2 : m === 2 ? (DB_R.d1 + DB_R.d2) / 2 : (DB_R.t2 + DB_R.d1) / 2;
+  return [r * Math.cos(a), r * Math.sin(a)];
+}
+function camSpreadHTML(pid) {
+  const L = (APP.camHits && APP.camHits[pid]) || [];
+  const head = '<div class="sec">Streuung in Millimetern<span>Kamera</span></div>';
+  if (L.length < 5) return head + '<p class="hint">Spielst du mit Kamera-Erkennung, misst die App hier, wie weit deine Darts neben dem Ziel landen – auf den Millimeter. Gezählt werden Trainings mit festem Ziel (Doppel, Triple, Bull, T20) und deine Darts beim Checken im Match.</p>';
+  const cnt = {}; for (const [a] of L) cnt[a] = (cnt[a] || 0) + 1;
+  const dbl = L.filter(x => x[0][0] === 'D');
+  const opts = [...(dbl.length >= 5 ? [['dbl', 'Alle Doppel', dbl.length]] : []), ...Object.entries(cnt).filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([a, n]) => [a, a === 'Bull' ? 'Bull' : a, n])];
+  if (!opts.length) return head + `<p class="hint">${L.length} Darts gemessen – ab 5 Darts auf dasselbe Ziel erscheint hier deine Streuung.</p>`;
+  if (!opts.some(o => o[0] === spreadAim)) spreadAim = opts[0][0];
+  // alle Doppel übereinanderlegen: jedes um die Board-Mitte auf die D20 gedreht
+  const all = spreadAim === 'dbl', show = all ? 'D20' : spreadAim, [ax, ay] = aimPoint(show);
+  const pts = (all ? dbl : L.filter(x => x[0] === spreadAim)).map(([a, x, y]) => {
+    if (!all) return [x, y, a];
+    const [px, py] = aimPoint(a), rot = Math.atan2(ay, ax) - Math.atan2(py, px), c = Math.cos(rot), s_ = Math.sin(rot);
+    return [x * c - y * s_, x * s_ + y * c, a];
+  });
+  const isHit = ([x, y]) => { const g = boardSegAt(x, y); return show === 'Bull' ? g.n === 25 && g.m === 2 : g.m > 0 && segLabel(g) === show; };
+  const n = pts.length, hit = pts.filter(isHit).length;
+  const dist = pts.map(([x, y]) => Math.hypot(x - ax, y - ay)).sort((a, b) => a - b);
+  const mx = pts.reduce((a, p) => a + p[0], 0) / n - ax, my = pts.reduce((a, p) => a + p[1], 0) / n - ay;
+  const med = dist[n >> 1], r80 = dist[Math.min(n - 1, Math.floor(n * .8))];
+  // Tendenz in Worten: beim Bull und bei einzelnen Feldern links/rechts/hoch/tief, bei allen Doppeln außen/innen
+  const words = [];
+  if (show === 'Bull' || !all) {
+    if (Math.abs(mx) >= 2) words.push(`${Math.round(Math.abs(mx))} mm ${mx > 0 ? 'rechts' : 'links'}`);
+    if (Math.abs(my) >= 2) words.push(`${Math.round(Math.abs(my))} mm ${my > 0 ? 'tief' : 'hoch'}`);
+  } else {
+    const ur = [ax / Math.hypot(ax, ay), ay / Math.hypot(ax, ay)], rad = mx * ur[0] + my * ur[1], tan = -mx * ur[1] + my * ur[0];
+    if (Math.abs(rad) >= 2) words.push(`${Math.round(Math.abs(rad))} mm ${rad > 0 ? 'zu weit außen' : 'zu weit innen'}`);
+    if (Math.abs(tan) >= 2) words.push(`${Math.round(Math.abs(tan))} mm ${tan > 0 ? 'im Uhrzeigersinn' : 'gegen den Uhrzeigersinn'}`);
+  }
+  const V = 46, dots = pts.slice(-150).map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6" class="sp-d"/>`).join('');
+  const svg = `<svg class="spreadboard" viewBox="${(ax - V).toFixed(1)} ${(ay - V).toFixed(1)} ${2 * V} ${2 * V}" aria-hidden="true">${boardBase()}
+    <circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="${r80.toFixed(1)}" class="sp-r"/>${dots}
+    <path d="M${(ax - 3).toFixed(1)} ${ay.toFixed(1)}h6M${ax.toFixed(1)} ${(ay - 3).toFixed(1)}v6" class="sp-x"/>
+    <circle cx="${(ax + mx).toFixed(1)}" cy="${(ay + my).toFixed(1)}" r="2.4" class="sp-m"/></svg>`;
+  return head + `<div class="chips">${opts.map(([k, t, c]) => `<button class="chip ${spreadAim === k ? 'on' : ''}" onclick="spreadAim='${k}';renderAppStats()">${t} <span class="mut">${c}</span></button>`).join('')}</div>
+    <div class="spreadwrap">${svg}</div>
+    <p class="hint center">${all ? 'Alle Doppel übereinandergelegt (auf der D20 gezeigt). ' : ''}Kreuz = Ziel, gelber Punkt = deine Mitte, Kreis = 8 von 10 Darts.</p>
+    <div class="statline"><div><b>${n}</b><span>Darts</span></div><div><b>${pct(hit, n)}</b><span>getroffen</span></div><div><b>${Math.round(med)} mm</b><span>Ø daneben</span></div><div><b>${Math.round(r80)} mm</b><span>8 von 10</span></div></div>
+    <p class="hint">${words.length ? `Tendenz: im Schnitt <b>${words.join(', ')}</b>.` : 'Keine klare Tendenz – deine Darts streuen gleichmäßig ums Ziel.'}</p>`;
 }
 
 /* ---------------- Fortschritt ---------------- */

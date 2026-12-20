@@ -351,7 +351,8 @@ function visitPadHTML() {
 function dartPadHTML() {
   const M = AM.M, i = M.turn;
   const e = AM.dIn.length ? evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]) : null;
-  const slots = [0, 1, 2].map(k => { const d = AM.dIn[k]; return `<span class="${d ? '' : 'e'}">${d ? segLabel(d) : ''}</span>`; }).join('');
+  // ein eingetragener Dart lässt sich antippen und auf dem Board korrigieren
+  const slots = [0, 1, 2].map(k => { const d = AM.dIn[k]; return d ? `<span class="fx ${d.cam ? 'cam' : ''}" onclick="dFix(${k})">${segLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
   const nums = Array.from({ length: 20 }, (_, k) => `<button onclick="dTap(${k + 1})">${k + 1}</button>`).join('');
   return `<div class="input dartmode">${modeSwitch()}
     <div class="disp">${whoTurnHTML()}<div class="dslots">${slots}</div><div class="dsum"><span>Aufnahme</span><b>${e ? (e.bust ? 'Bust' : e.score) : 0}</b></div></div>
@@ -360,6 +361,27 @@ function dartPadHTML() {
     <div class="dfoot"><button onclick="dTap(25)">25</button><button onclick="dBull()">Bull</button><button class="miss" onclick="dTap(0)">Daneben</button>
       <button class="fn" onclick="dBack()">${ic('undo', 18)}</button><button class="ok" onclick="dCommit()">${AM.dIn.length && AM.dIn.length < 3 ? 'Fertig' : 'OK'}</button></div>
   </div>`;
+}
+// Dart korrigieren: auf die Stelle tippen, wo er wirklich steckt
+function dFix(k) {
+  if (!AM || !isHumanTurn() || !AM.dIn[k]) return;
+  dStopTimer();
+  const d = AM.dIn[k], pin = d.b ? dartSVG(d.b[0] * 170, d.b[1] * 170, 'fixold', false) : '';
+  modal(`<span class="kicker">Dart ${k + 1} korrigieren</span><h2>${d.m ? segLabel(d) : 'Daneben'}</h2>
+    <p class="mut small nomt">Tippe auf die Stelle, wo der Dart wirklich steckt.</p>
+    <div class="fixboard" onclick="dFixTap(event, ${k})"><svg class="dboard" viewBox="-200 -200 400 400">${boardBase()}${pin}</svg></div>
+    <div class="row"><button class="btn" onclick="dFixSet(${k}, 0, 0)">Daneben / Bounce-out</button><button class="btn ghost" onclick="closeModal()">Abbrechen</button></div>`);
+}
+function dFixTap(e, k) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 400 - 200, y = (e.clientY - r.top) / r.height * 400 - 200, s = boardSegAt(x, y);
+  dFixSet(k, s.m, s.n, s.m ? [+(x / 170).toFixed(3), +(y / 170).toFixed(3)] : null);
+}
+function dFixSet(k, m, n, b) {
+  if (!AM || !AM.dIn[k]) return;
+  AM.dIn[k] = b ? { m, n, b } : { m, n };
+  closeModal(); sfx('tick'); renderMatch();
+  toast(`Dart ${k + 1}: ${m ? segLabel({ m, n }) : 'daneben'}`);
 }
 // Vorschau beim Eintippen: was bleibt stehen?
 function restText() {
@@ -447,7 +469,7 @@ function dTap(n) {
   const M = AM.M, i = M.turn;
   const e = evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]);
   renderMatch();
-  if (e.done) {
+  if (e.done && !AM.camWait) {   // mit Kamera: erst übernehmen, wenn die Darts gezogen werden (oder OK)
     busy = true; const tok = AM.dIn;
     clearTimeout(dTimer);
     dTimer = setTimeout(() => { dTimer = null; busy = false; if (AM && AM.dIn === tok && tok.length) dCommit(); }, 380);
@@ -467,16 +489,18 @@ function dCommit() {
   while (darts.length < 3) darts.push({ m: 0, n: 0 });
   const e = evalDarts(M.rem[i], AM.dIn.length ? AM.dIn : darts, M.fmt.din && !M.inOk[i]);
   const full = e.done ? e : evalDarts(M.rem[i], darts, M.fmt.din && !M.inOk[i]);
+  // Kamera-Darts: genaue Stelle auf dem Board mitschicken (Fernduell zeigt sie dem Gegner)
+  const bp = AM.dIn.some(d => d.b) ? AM.dIn.slice(0, full.darts.length).map(d => d.b || 0) : null;
   AM.dIn = [];
   if (full.bust) toast('Überworfen! (Bust)');
-  commit({ score: full.score, bust: full.bust, finished: full.finished, dartsUsed: full.dartsUsed, dblAtt: full.dblAtt, darts: full.darts, dstat: full.dstat, inHit: full.inHit });
+  commit({ score: full.score, bust: full.bust, finished: full.finished, dartsUsed: full.dartsUsed, dblAtt: full.dblAtt, darts: full.darts, dstat: full.dstat, inHit: full.inHit, ...(bp ? { bp } : {}) });
 }
 
 function commit(v) {
   const i = AM.M.turn;
   AM.undo.push(JSON.stringify(AM.M));
   if (AM.undo.length > 30) AM.undo.shift();
-  inp = ''; AM.dIn = [];
+  inp = ''; AM.dIn = []; AM.camWait = false;
   const pre = typeof tvPre === 'function' ? tvPre(AM.M, i) : null;
   const ev = applyVisit(AM.M, i, v);
   if (AM.ctx.remote && !AM.rmApplying && typeof rmSend === 'function') rmSend(AM, i, v);   // Fernduell: Aufnahme an den Gegner

@@ -482,6 +482,8 @@ function rmSync(d, L) {
         AM.rv = k + 1;
         sfx('dart'); callScore(ev, x.p);
         afterVisit(ev, x.p, pre);
+        // Gegner spielt mit Kamera: seine Darts an der echten Stelle zeigen
+        if (v.bp && v.darts && typeof boardFlash === 'function') boardFlash(v.darts, firstName(thrower(AM.M, x.p).name), 'rm', null, v.bp, 2600);
       } finally { if (AM) AM.rmApplying = false; }
     } else {
       if (CG.done || CG.turn !== x.p) { toast('Fernduell: Stand weicht ab – bitte neu öffnen'); break; }
