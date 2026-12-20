@@ -102,6 +102,7 @@ function recordLocalMatch(M) {
     C.hiScore = Math.max(C.hiScore || 0, st.hiScore);
     if (M.start === 501 && st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
     C.hiAvg = Math.max(C.hiAvg, avg);
+    if (st.pr) C.pr = prMerge(C.pr || {}, st.pr);
     C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
     if (st.seg) C.seg = segMerge(C.seg, st.seg);
     if (st.darts >= 9) {
@@ -128,6 +129,7 @@ const TRAININGS = {
   junior:   { name: 'Nachwuchs-Challenge', icon: 'S+D', desc: 'Shanghai auf 10–15, dann alle Doppel mit je einem Dart, dann Shanghai auf 15–20. Wie viele Punkte schaffst du?', unit: 'Punkte', better: 'high' },
   c121:     { name: '121 mit Leben', icon: '♥121', desc: 'Start bei 121, 9 Darts pro Versuch. In 6 Darts gecheckt = neuer Sicherungspunkt. 3 Fehlversuche und Schluss.', unit: 'Checkouts', better: 'high' },
   catch40:  { name: 'Catch 40', icon: 'C40', desc: 'Finishes von 61 bis 100 mit je 6 Darts. 2 Darts = 3 Punkte, 3 Darts = 2, 4–6 Darts = 1.', unit: 'Punkte', better: 'high' },
+  coquiz:   { name: 'Checkout-Wissen', icon: '?', desc: 'Ohne Werfen: 10 Fragen zu Finish-Wegen – welcher erste Dart, welcher Rest ist besser, was ist checkbar? Jede Antwort mit Erklärung.', unit: 'Richtig', better: 'high', quiz: true },
   dblrace:  { name: 'Doppel-Rundlauf', icon: '⏱D', desc: 'D1 bis D20 und Bull der Reihe nach – gegen die Uhr. Wie weit kommst du in 3 Minuten?', unit: 'Ziele', better: 'high' },
 };
 function trainRec(pid, game) {

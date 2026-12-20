@@ -41,10 +41,11 @@ function fitTitles(root) {
     if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth) { b.style.fontSize = Math.min(18, s0) + 'px'; b.style.whiteSpace = 'normal'; b.style.lineHeight = '1.05'; }
   });
 }
-function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); if (typeof a11yLabels === 'function') a11yLabels(m); }
+function modal(html) { if (typeof trail === 'function') { const h = /<h2[^>]*>(.*?)<\/h2>/.exec(html); trail('fenster', h ? h[1].replace(/<[^>]+>/g, '') : '…'); } const m = $('#modal'); m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div>${html}</div>`; m.classList.remove('hidden'); if (typeof a11yLabels === 'function') a11yLabels(m); }
 function closeModal() { const m = $('#modal'); m.classList.add('hidden'); m.innerHTML = ''; delete m.dataset.lock; }
 $('#modal')?.addEventListener('click', e => { if (e.target.id === 'modal' && !$('#modal').dataset.lock) closeModal(); });
 function toast(msg, cls = '') {
+  if (typeof trail === 'function') trail('toast', String(msg).replace(/<[^>]+>/g, ' '));
   const t = document.createElement('div'); t.className = 't ' + cls; t.innerHTML = msg;
   $('#toast').appendChild(t); setTimeout(() => t.remove(), 2800);
 }

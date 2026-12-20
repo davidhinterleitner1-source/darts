@@ -9,6 +9,7 @@ let statsPid = null;
 
 function go(n) {
   NAV = n;
+  if (typeof trail === 'function') trail('nav', n);
   if (n === 'career') return S ? renderHub() : renderCareerMenu();
   if (n === 'play') return renderPlay();
   if (n === 'train') return shell(pageTop('Training', 'Übungen fürs echte Board'), trainingMenu());

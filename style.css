@@ -4504,3 +4504,17 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .mc-pick label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .mc-pick .btn { justify-self: center; margin-top: 4px; }
 .sp-train .nmc small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+.input.qz { padding-bottom: 14px; }
+.qz-q { text-align: center; margin: 2px 0 10px; font-size: 15px; }
+.qz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qz-opts.n2 { grid-template-columns: 1fr 1fr; }
+.qz-o { background: var(--surf); border: 1px solid var(--line); color: inherit; padding: 12px 8px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; font: inherit; }
+.qz-o b { font-family: var(--disp); font-stretch: 85%; font-size: 26px; line-height: 1; }
+.qz-o small { font-size: 12px; line-height: 1.3; color: var(--mut); text-align: center; }
+.qz-o.ok { border-color: #23955a; background: rgba(35,149,90,.16); }
+.qz-o.bad { border-color: #d2342a; background: rgba(210,52,42,.14); }
+.qz-o.dim { opacity: .45; }
+.qz-o:disabled { cursor: default; color: inherit; }
+.qz-tip { font-size: 13px; color: var(--mut); margin: 10px 0; display: flex; gap: 6px; align-items: flex-start; }
+.prs .val.bad { color: #ff6b5e; } .prs .val.good { color: #3ccf7e; }
+.prs .nmc small { white-space: normal; }

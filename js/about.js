@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 102;
+const APP_BUILD = 103;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Neues Training „Checkout-Wissen“: 10 Fragen ohne Werfen – welcher erste Dart bei 2 oder 3 Darts in der Hand, welcher Rest verzeiht Fehlwürfe besser, was ist checkbar (Bogey-Zahlen) – jede Antwort mit Erklärung. Neu in Statistik → Analyse: „Unter Druck“ zeigt, wie du bei Matchdarts, im Entscheidungs-Leg, wenn der Gegner auf Finish steht, nach seiner starken Aufnahme und nach 30 Minuten Spielzeit spielst. Fehlerbericht als Datei (Profil → Über die App) mit den letzten Schritten vor einem Fehler und dem Kamera-Zustand',
     'Kamera überall: Cricket und alle Partyspiele (Killer, Shanghai, Halve-It, Bermuda, Mensch ärgere dich nicht) zählen mit Kamera von selbst – Darts ziehen übernimmt die Aufnahme, antippen korrigiert. Leg-Rückblick nach Kamera-Matches: Aufnahme für Aufnahme jeden Dart an der echten Stelle sehen, bei Finish-Darts mit Abstand zum Doppel in mm (die letzten 5 Matches auch unter Statistik → Trefferbild). Einrichtungs-Assistent für Ring-Kameras: prüft Licht, Schärfe und Auflösung jeder Kamera, kalibriert, richtet aus und lässt dich die 20 per Tipp festlegen. Dein Doppel-Training: aus deiner Streuung die schwächsten Doppel mit Ziel-Tipp (z. B. 4 mm zu weit innen)',
     'Kamera im Alltag: Die Aufnahme zählt, sobald du die Darts ziehst – vorher jeden Dart antippen und auf dem Board korrigieren, herausfallende Darts werden als Bounce-out erkannt. Trainings mit Kamera (Around the Clock, Doppel, Bob\'s 27, Scoring, Checkout, 121, Catch 40 und mehr) zählen von selbst. Neue Streuung in Millimetern in der Statistik (wie weit deine Darts neben dem Ziel landen, mit Tendenz). Im Fernduell siehst du die Darts deines Gegners an der echten Stelle, wenn er mit Kamera spielt. „Testpaket speichern“ legt die letzten Kamerabilder als Datei ab. Spielstände werden im Gerätespeicher gepackt (etwa 10× kleiner)',
     'Ring-Kameras (Beta, am PC): Kamera-Ringe mit drei USB-Kameras (selbst gedruckt oder fertig gekauft) werden direkt unterstützt – jede Kamera kalibriert sich selbst samt Weitwinkel-Verzerrung, die Kameras richten sich am ersten Dart aufeinander aus, und die Treffer werden aus allen Ansichten zusammengerechnet (auch wenn eine Spitze verdeckt ist). Einrichten unter Kamera-Erkennung → Ring-Kameras, im Match über den Kamera-Knopf',
@@ -123,6 +124,11 @@ const privacyURL = () => isNative() || location.protocol === 'file:' ? PRIVACY_W
 const imprintURL = () => privacyURL().replace('datenschutz.html', 'impressum.html');
 const abEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* ---------------- Spur: die letzten Schritte (Bildschirme, Fenster, Meldungen, Kamera) ----------------
+   Nur im Speicher; bei einem Fehler werden die letzten 12 Schritte mit ins Protokoll geschrieben. */
+const TRAIL = [];
+function trail(k, t) { TRAIL.push([Date.now(), k, String(t || '').slice(0, 90)]); if (TRAIL.length > 80) TRAIL.shift(); }
+const trailLine = ([t, k, x]) => `${new Date(t).toTimeString().slice(0, 8)} ${k}: ${x}`;
 /* ---------------- Fehlerprotokoll ---------------- */
 // index.html fängt Fehler schon vor dem Laden der Skripte ab (window.ERRQ) und reicht sie hierher weiter
 const ERR_KEY = 'dc_errlog';
@@ -136,7 +142,7 @@ function onAppError(x) {
     + (typeof AM !== 'undefined' && AM ? ' (Match)' : '');
   // derselbe Fehler kurz hintereinander zählt nur einmal
   if (L[0] && L[0].m === String(x.m).slice(0, 300) && Date.now() - L[0].t < 5000) { L[0].n = (L[0].n || 1) + 1; }
-  else L.unshift({ t: x.t || Date.now(), m: String(x.m).slice(0, 300), s: String(x.s || '').slice(0, 120), w: where, v: APP_VERSION + '/' + APP_BUILD });
+  else L.unshift({ t: x.t || Date.now(), m: String(x.m).slice(0, 300), s: String(x.s || '').slice(0, 120), w: where, v: APP_VERSION + '/' + APP_BUILD, tr: TRAIL.slice(-12).map(trailLine) });
   if (L.length > 30) L.length = 30;
   try { localStorage.setItem(ERR_KEY, JSON.stringify(L)); } catch (e) { }
   // echte Abstürze einmal pro Minute melden – ohne Panik, der Spielstand ist gespeichert
@@ -147,14 +153,27 @@ function onAppError(x) {
 }
 (window.ERRQ || []).splice(0).forEach(onAppError);
 function errLogText() {
-  return errLogRead().map(e => `${new Date(e.t).toISOString().replace('T', ' ').slice(0, 19)} · v${e.v} · ${e.w || '–'}${e.n ? ' · ' + e.n + '×' : ''}\n${e.m}${e.s ? '\n  @ ' + e.s : ''}`).join('\n\n');
+  return errLogRead().map(e => `${new Date(e.t).toISOString().replace('T', ' ').slice(0, 19)} · v${e.v} · ${e.w || '–'}${e.n ? ' · ' + e.n + '×' : ''}\n${e.m}${e.s ? '\n  @ ' + e.s : ''}${e.tr && e.tr.length ? '\n  davor:\n    ' + e.tr.join('\n    ') : ''}`).join('\n\n');
 }
 function showErrLog() {
   const L = errLogRead();
   modal(`<span class="kicker">Fehlerprotokoll</span><h2>${L.length ? L.length + (L.length === 1 ? ' Eintrag' : ' Einträge') : 'Alles in Ordnung'}</h2>
     <p class="mut small">${L.length ? 'Fehler, die beim Spielen aufgetreten sind. Wenn dir etwas komisch vorkommt: kopieren und mitschicken.' : 'Bisher ist kein Fehler aufgetreten.'}</p>
     ${L.length ? `<div class="errlog">${L.map(e => `<div class="er"><b>${abEsc(e.m)}</b><small>${abEsc(typeof fmtDT === 'function' ? fmtDT(e.t) : new Date(e.t).toLocaleString())} · ${abEsc(e.w || '–')}${e.n ? ' · ' + e.n + '×' : ''} · v${abEsc(e.v)}${e.s ? '<br>' + abEsc(e.s) : ''}</small></div>`).join('')}</div>` : ''}
-    <div class="row">${L.length ? `<button class="btn" onclick="errLogClear()">Leeren</button><button class="btn primary" onclick="errLogCopy()">Kopieren</button>` : `<button class="btn primary" onclick="closeModal()">Schließen</button>`}</div>`);
+    <div class="row">${L.length ? `<button class="btn" onclick="errLogClear()">Leeren</button><button class="btn" onclick="errLogCopy()">Kopieren</button>` : `<button class="btn" onclick="closeModal()">Schließen</button>`}<button class="btn primary" onclick="errReportSave()">${ic('dl', 16)} Bericht</button></div>
+    <p class="mut small" style="margin-top:8px">„Bericht“ speichert eine Datei mit Fehlern, den letzten Schritten in der App, Gerät, Speicher und Kamera-Zustand – ohne Spielstände, Fotos oder Kamerabilder.</p>`);
+}
+// Fehlerbericht als Datei: alles, was man zum Nachvollziehen braucht – aber keine Spielstände, Bilder oder Zugangsdaten
+function errReportSave() {
+  const st = (typeof APP !== 'undefined' && APP && APP.settings) || {};
+  const safe = {}; for (const [k, v] of Object.entries(st)) if (!/cam(Cal|Multi)|token|key|pass|secret|gist|walk|song|photo/i.test(k) && (v == null || typeof v !== 'object')) safe[k] = v;
+  let mem = null; try { mem = typeof storageUsage === 'function' ? storageUsage() : null; } catch (e) { }
+  const rep = { app: 'darts-fehlerbericht', v: 1, build: APP_BUILD, version: APP_VERSION, at: new Date().toISOString(), geraet: navigator.userAgent, bildschirm: `${screen.width}×${screen.height} @${devicePixelRatio}`, fenster: `${innerWidth}×${innerHeight}`, nativ: isNative(), online: navigator.onLine,
+    wo: (typeof NAV !== 'undefined' ? NAV : ''), spiel: { match: !!(typeof AM !== 'undefined' && AM), cricket: !!(typeof CG !== 'undefined' && CG), party: !!(typeof PG !== 'undefined' && PG), training: typeof TR !== 'undefined' && TR ? TR.game : null },
+    profile: (typeof APP !== 'undefined' && APP && APP.profiles || []).length, einstellungen: safe, speicher: mem && { gesamt: mem.total, teile: mem.parts && { app: mem.parts.app, fotos: mem.parts.photos, sonst: mem.parts.other } },
+    kamera: typeof camDiag === 'function' ? camDiag() : null, fehler: errLogRead(), schritte: TRAIL.map(trailLine) };
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  shareFile(`darts-fehlerbericht-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`, JSON.stringify(rep, null, 1), 'Darts – Fehlerbericht', 'application/json');
 }
 function errLogClear() { try { localStorage.removeItem(ERR_KEY); } catch (e) { } closeModal(); toast('Fehlerprotokoll geleert'); }
 async function errLogCopy() {
@@ -189,12 +208,12 @@ function showAbout() {
   const n = errLogRead().length;
   modal(`<div class="about">
     <div class="ab-hero">${typeof boardSVG === 'function' ? boardSVG(58) : ''}<div><span class="kicker">Über die App</span><h2>Darts Career</h2><small>Version ${APP_VERSION} · Build ${APP_BUILD}${isNative() ? ' · App' : ''}</small></div></div>
-    <p class="ab-lead">Zählen, Ansagen, Training und eine komplette Profikarriere – für dein echtes Board. Ohne Werbung, ohne Konto, ohne Tracking.</p>
+    <p class="ab-lead">Zählen, Ansagen, Training und eine komplette Profikarriere – für dein echtes Board. Ohne Werbung, ohne Tracking.</p>
     ${sgGroup('', [
       sgLink('star', 'c-gold', 'Was ist neu', `Version ${APP_VERSION}: ${CHANGELOG[0].t}`, 'showWhatsNew()'),
       sgLink('info', 'c-blue', 'Einführung ansehen', 'Die wichtigsten Funktionen in einer Minute', 'showTutorial()'),
       sgLink('play', 'c-red', 'Showreel abspielen', 'Ca. 40 Sekunden Werbefilm zum Filmen mit der Bildschirmaufnahme', 'showreelStart()'),
-      sgLink('clock', n ? 'c-red' : 'c-gray', 'Fehlerprotokoll', n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} – zum Weitergeben` : 'Keine Fehler aufgetreten', 'showErrLog()'),
+      sgLink('clock', n ? 'c-red' : 'c-gray', 'Fehlerprotokoll & Bericht', n ? `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} – als Datei weitergeben` : 'Keine Fehler – Bericht trotzdem möglich (z. B. bei Kamera-Problemen)', 'showErrLog()'),
     ])}
     <div class="ab-sec"><h3>Datenschutz</h3><ul>
       <li><b>Ohne Konto bleibt alles auf deinem Gerät.</b> Profile, Statistiken, Karrieren, Fotos, Walk-on-Songs und eigene Ansagen liegen nur im Speicher dieser App.</li>

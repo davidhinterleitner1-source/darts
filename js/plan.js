@@ -59,7 +59,7 @@ function planTaskText(t) {
 function planMakeTasks(pid, day, salt = '') {
   const rnd = seedRng(`${day}|${pid}|${salt}`), lvl = planLevel(pid);
   const pick = a => a[Math.floor(rnd() * a.length)];
-  const games = Object.keys(TRAININGS);
+  const games = Object.keys(TRAININGS).filter(g => !TRAININGS[g].quiz);
   // Haupt-Übung rotiert (nie zweimal hintereinander dieselbe), die zweite ist zufällig
   const dayNum = Math.round(new Date(day + 'T12:00:00').getTime() / 86400000);
   const g1 = games[((dayNum * 2 + (+pid || 0)) % games.length + games.length) % games.length], g2 = pick(games.filter(g => g !== g1));
@@ -132,7 +132,7 @@ function planGo(idx) {
   const t = planOf(trainPid ?? APP.main).tasks[idx];
   if (!t || t.done) return;
   if (t.k === 'train') return trainSetup(t.g);
-  if (t.k === 'trainAny') return trainSetup(R.pick(Object.keys(TRAININGS)));
+  if (t.k === 'trainAny') return trainSetup(R.pick(Object.keys(TRAININGS).filter(g => !TRAININGS[g].quiz)));
   if (t.k === 'cricket') return openSetup(false, 'cricket');
   if (t.k === 'party') return openSetup(false, 'party', t.g || undefined);
   quickBot();

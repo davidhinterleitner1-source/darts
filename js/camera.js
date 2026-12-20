@@ -1981,6 +1981,7 @@ function camPackShot(kind, info) {
 }
 function camPackLater(kind, ms) { clearTimeout(CAMPACK.timer); CAMPACK.timer = setTimeout(() => camPackShot(kind), ms); }
 function camPackEv(ev) {
+  if (typeof trail === 'function') trail('kamera', ev.dart ? segLabel(ev.dart) + (ev.unsure ? ' (unsicher)' : '') : ev.reset ? 'Board leer' : 'Dart gezogen');
   const e = { t: Date.now() };
   if (ev.dart) Object.assign(e, { dart: segLabel(ev.dart), board: camRound(ev.board), unsure: !!ev.unsure, cams: ev.cams || 1 });
   else e.ev = ev.reset ? 'leer' : 'gezogen';
@@ -2109,5 +2110,16 @@ function mcTap20(e, i) {
   for (let k = 0; k < best; k++) for (const cc of MC.cams) mcRotCam(cc, 36);
   mcSave(); mcDraw();
   camPageInfo(at().s.n === 20 ? 'Gedreht – die grüne „20“ sitzt jetzt an der echten 20.' : 'Gedreht. Passt es noch nicht, nochmal genau auf die 20 tippen oder „Netz drehen“.');
+}
+
+// Kamera-Zustand für den Fehlerbericht (ohne Bilder)
+function camDiag() {
+  const st = APP.settings || {};
+  return {
+    an: !!(CAM.on || MC.on), modus: MC.on ? 'Ring' : CAMLINK.role ? 'Handy→PC (' + CAMLINK.role + ')' : CAM.on ? 'Handy' : 'aus',
+    handyKalibriert: !!st.camCal, ring: (st.camMulti && st.camMulti.cams || []).map((c, i) => ({ cam: i + 1, name: c.label || '', kalibriert: !!c.calRec, ausgerichtet: !!(c.calRec && c.calRec.al) })),
+    laufend: MC.on ? MC.cams.map((c, i) => ({ cam: i + 1, aufloesung: `${c.vw}×${c.vh}`, kalibriert: !!c.calRec })) : CAM.on ? [{ aufloesung: `${CAM.vw || 0}×${CAM.vh || 0}` }] : [],
+    ausgerichtet: !!MC.aligned, letzte: (CAMPACK.ev || []).slice(-40)
+  };
 }
 

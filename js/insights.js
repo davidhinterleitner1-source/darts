@@ -304,7 +304,31 @@ function weaknessTabHTML(pid) {
   const cards = list.map(w => `<div class="wk ${w.t}"><div class="wk-h"><i>${w.t === 'weak' ? '!' : w.t === 'good' ? ic('check', 14) : 'i'}</i><b>${esc(w.h)}</b></div><p>${esc(w.x)}</p>
     ${w.a ? `<button class="btn sm" onclick="NAV='train';trainPid=${pid};${w.a[1]}">${esc(w.a[0])}</button>` : ''}</div>`).join('');
   return `<p class="hint nomt">Die Analyse wertet deine X01-Matches (mit Einzeldart-Eingabe am genauesten) und Trainings aus. Je mehr du spielst, desto treffender wird sie.</p>
-    ${cards || '<p class="hint">Noch zu wenige Daten für eine Analyse.</p>'}${tvmHTML(pid)}`;
+    ${pressureHTML(pid)}${cards || '<p class="hint">Noch zu wenige Daten für eine Analyse.</p>'}${tvmHTML(pid)}`;
+}
+/* ---------------- Druck-Analyse: wie spielst du, wenn es zählt? ---------------- */
+function pressureRows(pid) {
+  const P = (pStats(pid).x01 || {}).pr || {}, rows = [];
+  const avg = x => x && x[1] ? x[0] / x[1] : null, q = x => x && x[0] ? x[1] / x[0] * 100 : null;
+  const base = avg(P.all);
+  const sit = (k, h, x, min = 8) => { const a = avg(P[k]); if (a != null && P[k][1] >= min && base != null) rows.push({ h, x, v: a, b: base, d: a - base, n: P[k][1] + ' Aufn.', u: '' }); };
+  if (P.md && P.md[0] >= 4 && P.ld && P.ld[0] >= 10) rows.push({ h: 'Matchdarts', x: 'Doppel, die das Match entscheiden', v: q(P.md), b: q(P.ld), d: (q(P.md) - q(P.ld)) / 2.5, n: `${P.md[1]}/${P.md[0]}`, u: ' %', quote: 1 });
+  sit('dec', 'Entscheidungs-Leg', 'beide brauchen nur noch ein Leg');
+  sit('of', 'Gegner steht auf Finish', 'du musst noch punkten');
+  sit('ab', 'Nach 100+ vom Gegner', 'direkt nach seiner starken Aufnahme');
+  if (P.late && P.late[1] >= 8 && P.early && P.early[1] >= 8) rows.push({ h: 'Nach 30 Minuten', x: 'lange Matches – lässt die Kraft nach?', v: avg(P.late), b: avg(P.early), d: avg(P.late) - avg(P.early), n: P.late[1] + ' Aufn.', u: '' });
+  return rows;
+}
+function pressureHTML(pid) {
+  const rows = pressureRows(pid);
+  if (!rows.length) return `<div class="sec">Unter Druck</div><p class="hint nomt">Sobald du ein paar Matches gespielt hast, siehst du hier, wie du bei Matchdarts, im Entscheidungs-Leg, wenn der Gegner auf Finish steht oder spät im Match spielst.</p>`;
+  const worst = rows.slice().sort((a, b) => a.d - b.d)[0], best = rows.slice().sort((a, b) => b.d - a.d)[0];
+  const fmt = (r, v) => r.quote ? f1(v) + ' %' : f1(v);
+  const tip = worst.d < -3 ? `Dein größter Einbruch: <b>${worst.h}</b> (${fmt(worst, worst.v)} statt ${fmt(worst, worst.b)}). ${({ Matchdarts: 'Übe Doppel mit Druck – z. B. „121 mit Leben“, wo jeder Fehlversuch ein Leben kostet.', 'Nach 30 Minuten': 'Mach in langen Matches bewusst kurze Pausen und trainiere öfter längere Einheiten.' })[worst.h] || 'Bleib bei deinem Rhythmus: gleiche Routine vor jedem Wurf, nicht schneller werden.'}`
+    : best.d > 3 ? `Stark: <b>${best.h}</b> spielst du sogar besser als sonst.` : 'Du spielst unter Druck fast genauso wie sonst – sehr stabil.';
+  return `<div class="sec">Unter Druck<span>X01</span></div>
+    <div class="list prs">${rows.map(r => { const c = r.d <= -3 ? 'bad' : r.d >= 3 ? 'good' : ''; return `<div class="li"><div class="nmc"><b>${r.h}</b><small>${r.x} · ${r.n}</small></div><div class="val ${c}">${fmt(r, r.v)}<small>sonst ${fmt(r, r.b)}</small></div></div>`; }).join('')}</div>
+    <p class="hint">${tip}</p>`;
 }
 
 /* ---------------- Reiter in der Statistik ---------------- */

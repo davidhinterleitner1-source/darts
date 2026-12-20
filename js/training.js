@@ -23,7 +23,7 @@ const MULT = ['–', 'S', 'D', 'T'];
 /* ---------------- Auswahl ---------------- */
 // Kategorie und Farbe je Übung, Reihenfolge in der Übersicht
 const TR_CAT = { scoring: ['Scoring', 'c-red'], doubles: ['Doppel', 'c-green'], bobs: ['Doppel', 'c-green'], dblrace: ['Doppel', 'c-green'],
-  checkout: ['Checkout', 'c-gold'], c121: ['Checkout', 'c-gold'], catch40: ['Checkout', 'c-gold'], atc: ['Allround', 'c-blue'], junior: ['Allround', 'c-blue'] };
+  checkout: ['Checkout', 'c-gold'], c121: ['Checkout', 'c-gold'], catch40: ['Checkout', 'c-gold'], coquiz: ['Wissen', 'c-gold'], atc: ['Allround', 'c-blue'], junior: ['Allround', 'c-blue'] };
 function trCat(k) { return TR_CAT[k] || ['Übung', 'c-gray']; }
 function trainingMenu() {
   const pid = trainPid ?? APP.main;
@@ -85,6 +85,7 @@ function startTraining(game) {
   if (game === 'junior') Object.assign(TR, { step: 0, score: 0, cur: [], sh: 0, dblHits: 0, rounds: [] });
   if (game === 'c121') Object.assign(TR, { target: 121, floor: 121, rem: 121, visit: 0, lives: 3, succ: 0, best: 0 });
   if (game === 'catch40') Object.assign(TR, { idx: 0, rem: 61, visit: 0, pts: 0, per: [0, 0, 0, 0] });
+  if (game === 'coquiz') Object.assign(TR, quizNew());
   if (game === 'dblrace') Object.assign(TR, { list: [...Array.from({ length: 20 }, (_, i) => i + 1), 25], idx: 0, hits: 0, endAt: Date.now() + RACE_SECS * 1000 });
   TRundo = []; tinp = '';
   closeModal();
@@ -104,6 +105,7 @@ function trTarget() {
 }
 function renderTraining() {
   const T = TR, t = TRAININGS[T.game];
+  if (T.game === 'coquiz') return quizRender();
   let info = '', input = '', prog = 0;
   if (T.game === 'atc') {
     prog = T.idx / 21;
@@ -382,6 +384,7 @@ function trainDone() {
     const best = Object.entries(T.per).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d, h]) => `D${d} (${h})`).join(', ');
     lines = [['Trefferquote', value + '%'], ['Treffer', `${T.hits}/${T.darts}`], ['Beste Doppel', best || '–']];
   }
+  if (T.game === 'coquiz') { value = T.ok; lines = [['Richtig', `${T.ok}/${T.qs.length}`], ['Fragen', T.qs.map((q, i) => T.ans[i] === q.right ? '✓' : '✗').join(' ')]]; }
   if (T.game === 'checkout') { value = T.best; lines = [['Höchstes Finish', T.best || '–'], ['Geschafft', `${T.succ}/${T.total}`], ['Endstand Ziel', T.target]]; }
   if (T.game === 'scoring') {
     const sum = T.visits.reduce((a, b) => a + b, 0); value = +(sum / T.visits.length).toFixed(2);
@@ -413,3 +416,100 @@ function trainDone() {
     <button class="btn primary" onclick="closeModal();trainSetup('${T.game}')">${ic('undo', 16)} Nochmal</button></div>`);
   $('#modal').dataset.lock = '1'; // nur über Fertig / Nochmal schließen – sonst bliebe das beendete Training offen
 }
+
+/* ---------------- Checkout-Wissen (Quiz ohne Werfen) ----------------
+   Fragetypen: erster Dart (mit 3 oder 2 Darts in der Hand), besserer Rest (Doppel, die sich halbieren lassen),
+   checkbar oder nicht (Bogey-Zahlen). Bewertung eines ersten Darts: Treffer lässt ein Finish (×2) +
+   knapp daneben (Single statt Triple/Doppel) lässt noch ein Finish (×1) – so denken die Profis. */
+const QZ_BOGEY = [169, 168, 166, 165, 163, 162, 159];
+const qzLab = s => s.n === 25 ? (s.m === 2 ? 'Bull' : '25') : segLabel(s);
+function qzLeave(rem, s, k) {   // was bleibt, und geht das noch mit k-1 Darts?
+  const r = rem - segVal(s);
+  if (r === 0 && s.m === 2) return { r, fin: true, ok: true };
+  if (r < 2) return { r, bust: true, ok: false };
+  return { r, ok: k > 1 && !!checkoutRoute(r, k - 1), way: k > 1 ? checkoutText(r, k - 1) : '' };
+}
+function qzScore(rem, s, k) {
+  const h = qzLeave(rem, s, k); if (h.fin) return 10; if (h.bust) return -5;
+  const miss = s.m > 1 ? qzLeave(rem, { m: 1, n: s.n }, k) : s.n === 25 && s.m === 2 ? qzLeave(rem, { m: 1, n: 25 }, k) : h;
+  return 2 * (h.ok ? 1 : 0) + (miss.fin || miss.ok ? 1 : 0);
+}
+function qzWhy(rem, s, k) {
+  const h = qzLeave(rem, s, k);
+  if (h.fin) return `${qzLab(s)} checkt direkt.`;
+  if (h.bust) return `${qzLab(s)} überwirft (Bust).`;
+  let t = `${qzLab(s)} lässt ${h.r}` + (h.ok ? ` (${h.way})` : k > 1 ? ` – mit ${k - 1} Dart${k > 2 ? 's' : ''} nicht machbar` : '');
+  if (s.m > 1 && h.ok) { const m = qzLeave(rem, { m: 1, n: s.n }, k); t += m.fin ? '' : m.ok ? `; nur Single ${s.n}: ${m.r} – geht noch (${m.way})` : `; nur Single ${s.n}: ${m.r} – dann klappt es in dieser Aufnahme nicht mehr`; }
+  return t + '.';
+}
+const qzHalf = r => { let n = 0; while (r >= 2 && r % 2 === 0) { r /= 2; n++; } return n; };
+function quizQuestion(seen, typ) {
+  for (let tries = 0; tries < 300; tries++) {
+    if (typ === 'first3' || typ === 'first2') {
+      const k = typ === 'first3' ? 3 : 2, rem = k === 3 ? R.int(61, 170) : R.int(41, 110);
+      if (seen.has(k + ':' + rem)) continue;
+      const route = checkoutRoute(rem, k); if (!route || route.length < 2) continue;
+      if (route[0].m === 3 && route[0].n === 20 && Math.random() < .6) continue;   // nicht nur T20-Fragen
+      const right = route[0], sc = qzScore(rem, right, k);
+      const pool = [3, 3, 3, 3, 3, 1, 1].map(m => ({ m, n: R.pick([20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10]) })).concat([{ m: 2, n: 25 }, { m: 1, n: 25 }, { m: 3, n: 20 }, { m: 3, n: 19 }]);
+      // falsche Antworten nur, wenn sie eindeutig schlecht sind: der Treffer selbst lässt kein Finish mehr
+      const bad = []; for (const s of R.shuffle(pool)) if (!qzLeave(rem, s, k).ok && !qzLeave(rem, s, k).fin && qzScore(rem, s, k) < sc && !bad.some(b => b.m === s.m && b.n === s.n) && !(s.m === right.m && s.n === right.n)) bad.push(s);
+      if (bad.length < 2) continue;
+      const opts = R.shuffle([right, ...bad.slice(0, 3)]);
+      seen.add(k + ':' + rem);
+      return { q: `Du hast <b>${rem}</b> Rest und ${k === 3 ? 'drei' : 'nur noch zwei'} Darts. Wohin wirfst du den ersten?`, big: rem, sub: k === 3 ? '3 Darts' : '2 Darts',
+        opts: opts.map(qzLab), right: opts.indexOf(right), why: opts.map(s => qzWhy(rem, s, k)), tip: `Profi-Weg: ${route.map(qzLab).join(' ')}` };
+    }
+    if (typ === 'leave') {
+      const ev = [40, 36, 32, 24, 20, 16, 38, 34, 30, 26, 22, 18, 14, 10];
+      const a = R.pick(ev), b = R.pick(ev);
+      if (Math.abs(qzHalf(a) - qzHalf(b)) < 2 || seen.has('L' + Math.min(a, b) + ':' + Math.max(a, b))) continue;
+      seen.add('L' + Math.min(a, b) + ':' + Math.max(a, b));
+      const best = qzHalf(a) > qzHalf(b) ? a : b;
+      const line = r => { const s = r / 2; return s % 2 === 0 ? `Bei ${r} (D${r / 2}): nur Single ${r / 2} → ${s} bleibt, wieder ein Doppel (D${s / 2}).` : `Bei ${r} (D${r / 2}): nur Single ${r / 2} → ${s} bleibt, ungerade – du musst erst stellen.`; };
+      return { q: 'Welcher Rest ist besser, wenn du knapp danebenwerfen könntest?', big: `${a} / ${b}`, sub: 'Rest', opts: [String(a), String(b)], right: [a, b].indexOf(best), why: [line(a), line(b)], tip: 'Doppel, die sich oft halbieren lassen (32, 16, 40), verzeihen Fehlwürfe nach innen.' };
+    }
+    if (typ === 'bogey') {
+      const yes = R.int(0, 1), rem = yes ? R.pick([170, 167, 164, 161, 160, 158, 157, 156, 155, 154, 153, 152, 151, 150]) : R.pick(QZ_BOGEY);
+      if (seen.has('B' + rem)) continue; seen.add('B' + rem);
+      const way = checkoutText(rem, 3);
+      return { q: `Kann man <b>${rem}</b> mit drei Darts checken?`, big: rem, sub: 'checkbar?', opts: ['Ja', 'Nein'], right: way ? 0 : 1,
+        why: way ? [`Ja: ${way}.`, `Doch – ${way}.`] : [`Nein – ${rem} ist eine Bogey-Zahl.`, `Richtig, ${rem} geht nicht (Bogey-Zahl).`],
+        tip: 'Nicht checkbar mit 3 Darts: 159, 162, 163, 165, 166, 168, 169 – und alles über 170.' };
+    }
+  }
+  return null;
+}
+function quizNew() {
+  const seen = new Set(), qs = [];
+  for (const typ of R.shuffle(['first3', 'first3', 'first3', 'first2', 'first2', 'first2', 'leave', 'leave', 'bogey', 'bogey'])) { const q = quizQuestion(seen, typ); if (q) qs.push(q); }
+  return { qs, i: 0, ok: 0, ans: [], shown: false };
+}
+function quizAnswer(k) {
+  const T = TR; if (!T || T.shown || T.done) return;
+  T.ans[T.i] = k; T.shown = true; T.darts++;
+  const q = T.qs[T.i];
+  if (k === q.right) { T.ok++; sfx && sfx('tick'); haptic && haptic(15); }
+  quizRender();
+}
+function quizNext() {
+  const T = TR; if (!T) return;
+  if (T.i >= T.qs.length - 1) return trainDone();
+  T.i++; T.shown = false; quizRender();
+}
+function quizRender() {
+  const T = TR, t = TRAININGS[T.game], q = T.qs[T.i], rec = APP.records[T.pid]?.[T.game];
+  const opts = q.opts.map((o, k) => {
+    const cls = !T.shown ? '' : k === q.right ? 'ok' : k === T.ans[T.i] ? 'bad' : 'dim';
+    return `<button class="qz-o ${cls}" onclick="quizAnswer(${k})" ${T.shown ? 'disabled' : ''}><b>${esc(o)}</b>${T.shown && (k === q.right || k === T.ans[T.i]) ? `<small>${esc(q.why[k])}</small>` : ''}</button>`;
+  }).join('');
+  show(`<div class="match">
+    <div class="mhead"><button onclick="quitTraining()">${ic('close')}</button><div class="t"><b>${t.name}</b><span>${esc(profile(T.pid)?.name || '')}</span></div></div>
+    <div class="tr-prog"><i style="width:${((T.i + (T.shown ? 1 : 0)) / T.qs.length * 100).toFixed(1)}%"></i></div>
+    <div class="tr-stage"><div class="tr-big ${String(q.big).length > 4 ? 'mid' : ''}">${q.big}</div><div class="tr-sub">${q.sub}</div>${rec && rec.best != null ? `<span class="tr-pb">${ic('trophy', 13)} Rekord ${rec.best}/10</span>` : ''}</div>
+    <div class="pad-x">${stats3(['Frage', `${T.i + 1}/${T.qs.length}`], ['Richtig', T.ok], ['Quote', T.i + (T.shown ? 1 : 0) ? pct(T.ok, T.i + (T.shown ? 1 : 0)) : '–'])}</div>
+    <div class="input qz"><p class="qz-q">${q.q}</p><div class="qz-opts n${q.opts.length}">${opts}</div>
+      ${T.shown ? `<p class="qz-tip">${ic('info', 14)} ${esc(q.tip)}</p><button class="btn primary block" onclick="quizNext()">${T.i >= T.qs.length - 1 ? 'Auswertung' : 'Nächste Frage'}</button>` : ''}</div>
+  </div>`);
+}
+

@@ -1360,6 +1360,7 @@ function recordUserMatch(M, kind, oppId) {
     C.hiScore = Math.max(C.hiScore || 0, st.hiScore);
     if (st.bestLeg && (!C.bestLeg || st.bestLeg < C.bestLeg)) C.bestLeg = st.bestLeg;
     C.hiAvg = Math.max(C.hiAvg, avg);
+    if (st.pr) C.pr = prMerge(C.pr || {}, st.pr);
     C.dd = mergeDd(C.dd || {}, st.dd); C.sc = (C.sc || [0, 0, 0]).map((x, k) => x + ((st.sc || [])[k] || 0));
     if (st.seg) C.seg = segMerge(C.seg, st.seg);
   }

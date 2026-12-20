@@ -345,10 +345,29 @@ function newLeg(M, newSet) {
   M.turn = M.legStarter;
 }
 // v: {score, bust, finished, dartsUsed, dblAtt, darts}
+// Druck-Statistik: wie gut in welcher Lage? [Punkte, Aufnahmen] beim Scoring (Rest > 170), [Versuche, Treffer] aufs Doppel
+function prNote(M, i, before, pts, v) {
+  const st = M.stats[i], P = st.pr || (st.pr = {}), add = (k, a, b) => { const x = P[k] || (P[k] = [0, 0]); x[0] += a; x[1] += b; };
+  const now = Date.now();
+  if (!M.t0 || now - (M.tl || now) > 10 * 60000) M.t0 = (M.t0 || now) + (M.tl ? now - M.tl : 0);   // lange Pause zählt nicht als Spielzeit
+  M.tl = now;
+  if (before > 170) {
+    add('all', pts, 1);
+    if ((M.fmt.legs > 1 || M.fmt.sets) && isDecider(M)) add('dec', pts, 1);
+    if (M.p.some((_, j) => j !== i && M.rem[j] <= 170 && canFinish(M.rem[j]))) add('of', pts, 1);
+    const last = M.log[M.log.length - 1];
+    if (last && last.i !== i && last.score >= 100) add('ab', pts, 1);
+    add(now - M.t0 > 30 * 60000 ? 'late' : 'early', pts, 1);
+  }
+  const att = v.dblAtt || (v.finished ? 1 : 0);
+  if (att) add(legWinsMatch(M, i) ? 'md' : 'ld', att, v.finished ? 1 : 0);
+}
+function prMerge(into, pr) { for (const [k, v] of Object.entries(pr || {})) { const x = into[k] || (into[k] = [0, 0]); x[0] += v[0]; x[1] += v[1]; } return into; }
 function applyVisit(M, i, v) {
   const st = M.stats[i];
   const before = M.rem[i];
   const pts = v.bust ? 0 : v.score;
+  if (!M.sim && !(M.p[i] && M.p[i].bot)) prNote(M, i, before, pts, v);
   const darts = v.finished ? (v.dartsUsed || 3) : 3;
   const mem = M.ms && M.ms[i] ? M.ms[i][M.tw[i] || 0] : null;
   for (const s of mem ? [st, mem] : [st]) {
