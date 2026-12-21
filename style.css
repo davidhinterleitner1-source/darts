@@ -4518,3 +4518,7 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .qz-tip { font-size: 13px; color: var(--mut); margin: 10px 0; display: flex; gap: 6px; align-items: flex-start; }
 .prs .val.bad { color: #ff6b5e; } .prs .val.good { color: #3ccf7e; }
 .prs .nmc small { white-space: normal; }
+.ag-lang { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: 14px; }
+.ag-lang button { background: none; border: 0; color: var(--mut); font: inherit; font-weight: 600; cursor: pointer; padding: 4px 6px; }
+.ag-lang button.on { color: var(--ink, #fff); text-decoration: underline; text-underline-offset: 4px; }
+.ag-lang span { color: var(--mut); }

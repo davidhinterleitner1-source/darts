@@ -260,6 +260,7 @@ function acctGateRender() {
     </div>
     <p class="lead ag-lead">${reg ? 'Erstelle ein Konto' : 'Melde dich an'} – Karriere, Statistiken und Profile sind dann auf iPhone, PC und Website immer auf dem gleichen Stand.</p>
     <div class="card acct-m">${acctFormHTML(reg)}</div>
+    <p class="ag-lang" data-notr>${[['de', 'Deutsch'], ['en', 'English']].map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" onclick="setLang('${v}')">${l}</button>`).join('<span>·</span>')}</p>
     <p class="ob-privacy">${ic('lock', 13)} <span>Gespeichert bei Google Firebase in Frankfurt, nur für dich lesbar · <a href="${privacyURL()}" target="_blank" rel="noopener">Datenschutz</a></span></p>
   </div>`);
 }

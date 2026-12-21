@@ -141,7 +141,7 @@ function planWeek(p) {
   const days = [], set = new Set(p.hist || []), today = ymd();
   for (let k = 6; k >= 0; k--) {
     const d = ymdShift(today, -k), dt = new Date(d + 'T12:00:00');
-    days.push(`<span class="${set.has(d) ? 'ok' : ''} ${d === today ? 'today' : ''}"><i></i>${'SMDMDFS'[dt.getDay()]}</span>`);
+    days.push(`<span class="${set.has(d) ? 'ok' : ''} ${d === today ? 'today' : ''}"><i></i>${(LANG === 'en' ? 'SMTWTFS' : 'SMDMDFS')[dt.getDay()]}</span>`);
   }
   return `<div class="plan-week">${days.join('')}</div>`;
 }

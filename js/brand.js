@@ -198,7 +198,7 @@ function acadGraduates(summary) {
     A.grads.push(p.id); names.push(p.name);
   }
   if (A.grads.length > 30) A.grads = A.grads.slice(-30);
-  const txt = `${acadName()}: ${names.join(' und ')} ${names.length > 1 ? 'starten' : 'startet'} als Absolvent${names.length > 1 ? 'en' : ''} auf der Tour.`;
+  const txt = `${acadName()}: ${names.join(', ')} ${names.length > 1 ? 'starten' : 'startet'} als Absolvent${names.length > 1 ? 'en' : ''} auf der Tour.`;
   addNews(txt, 'good');
   if (summary) summary.events.push(txt);
 }

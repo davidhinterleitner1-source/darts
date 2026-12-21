@@ -373,7 +373,7 @@ function renderProfilePage() {
     ['sound', 'mic', 'Caller & Sound', `Harry · ${packT}`],
     ['data', 'save', 'Daten & Sicherung', bkT]];
   if (!tiles.some(t => t[0] === PROF_TAB)) PROF_TAB = 'match';
-  h += `<div class="sec">Einstellungen</div><div class="set-tiles">${tiles.map(([k, i, t, s]) => `<button class="${PROF_TAB === k ? 'on' : ''}" onclick="PROF_TAB='${k}';go('profile')"><span class="sti">${ic(i, 18)}</span><b>${t}</b><small>${esc(s)}</small></button>`).join('')}</div>`;
+  h += `<div class="sec">Einstellungen</div>` + sgGroup('', [`<div class="sg-row col" data-notr><div class="sg-top">${sgIc('feed', 'c-blue')}${sgText('Sprache · Language')}</div><div class="sg-seg">${[['de', 'Deutsch'], ['en', 'English']].map(([v, l]) => `<button class="${LANG === v ? 'on' : ''}" onclick="setLang('${v}')">${l}</button>`).join('')}</div></div>`]) + `<div class="set-tiles">${tiles.map(([k, i, t, s]) => `<button class="${PROF_TAB === k ? 'on' : ''}" onclick="PROF_TAB='${k}';go('profile')"><span class="sti">${ic(i, 18)}</span><b>${t}</b><small>${esc(s)}</small></button>`).join('')}</div>`;
   let body = '';
   if (PROF_TAB === 'match') body = matchSettingsHTML();
   else if (PROF_TAB === 'look') body = typeof prefsLookHTML === 'function' ? prefsLookHTML() : '';

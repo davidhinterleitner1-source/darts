@@ -204,7 +204,7 @@ function hubInbox() {
       <div class="mail-av" style="background:hsl(${hueOf(m.from)},26%,28%)">${esc(initials(m.from))}</div>
       <div class="nmc"><div class="mail-top"><b>${esc(m.from)}</b><span>KW ${m.kw} · ${m.y}</span></div>
         <div class="mail-sub">${esc(m.subject)}</div>
-        <small>${esc(m.body.replace(/\n+/g, ' ').slice(0, 80))}…</small>${mailStatus(m)}</div>
+        <small>${esc(tr(m.body).replace(/\n+/g, ' ').slice(0, 80))}…</small>${mailStatus(m)}</div>
     </div>`).join('')}</div>`;
 }
 function openMail(id) {
@@ -228,7 +228,7 @@ function openMail(id) {
   modal(`<div class="mail-open"><div class="mail-from"><div class="mail-av" style="background:hsl(${hueOf(m.from)},26%,28%)">${esc(initials(m.from))}</div>
       <div><b>${esc(m.from)}</b><span>KW ${m.kw} · ${m.y}</span></div>${mailStatus(m)}</div>
     <h2>${esc(m.subject)}</h2>
-    <div class="mail-body">${esc(m.body).replace(/\n/g, '<br>')}</div>${terms}${actions}</div>`);
+    <div class="mail-body">${esc(tr(m.body)).replace(/\n/g, '<br>')}</div>${terms}${actions}</div>`);
 }
 function sponsorsHTML() {
   const L = S.sponsors || [];
