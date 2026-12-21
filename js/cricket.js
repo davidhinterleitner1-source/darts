@@ -334,7 +334,7 @@ function crFinish() {
   const G = CG; CG = null;
   APP.activeCricket = null;
   recordCricket(G);
-  if (G.remote && typeof rmFinish === 'function') { rmFinish('cr', G); return renderOnline('duel'); }
+  if (G.remote && typeof rmFinish === 'function') { rmFinish('cr', G); return rmBack(G.remote); }
   go('play');
 }
 function recordCricket(G) {

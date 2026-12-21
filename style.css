@@ -4042,6 +4042,28 @@ html[data-theme="light"] #tour .tour-card, html[data-theme="light"] #tour .tour-
 .onl-row.req { flex-wrap: wrap; }
 .onl-reqb { display: flex; gap: 8px; width: 100%; padding-left: 46px; }
 .onl-reqb .btn { flex: 1; }
+/* Freundesliga */
+.lg-hero { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(212,155,46,.16), rgba(227,52,43,.08)); border: 1px solid rgba(212,155,46,.35); margin-bottom: 12px; }
+.lg-hero.open { background: linear-gradient(135deg, rgba(75,143,214,.16), rgba(138,116,216,.1)); border-color: rgba(75,143,214,.35); }
+.lg-hero b { font-size: 16px; }
+.lg-hero small { color: var(--mut); font-size: 12.5px; }
+.lg-bar { display: block; height: 5px; border-radius: 3px; background: var(--surf3); margin-top: 8px; overflow: hidden; }
+.lg-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); transition: width .6s; }
+.lg-page .onl-code { margin-bottom: 4px; }
+.lg-act { margin-top: 14px; }
+.lg-table tr.me td { background: rgba(227,52,43,.07); }
+.lg-table td.l { max-width: 110px; }
+.lg-day { margin: 0 0 10px; }
+.lg-day .kicker { display: block; margin: 0 0 4px; }
+.lg-fx { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; background: var(--surf2); margin-bottom: 4px; font-size: 13px; }
+.lg-fx span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
+.lg-fx span:last-child { text-align: right; }
+.lg-fx span.w { color: var(--txt); font-weight: 700; }
+.lg-fx b { font-family: var(--disp); font-stretch: 85%; font-size: 17px; min-width: 44px; text-align: center; color: var(--mut); }
+.lg-fx.done b { color: var(--txt); }
+.onl-dic.lg-gold { background: rgba(212,155,46,.18); color: var(--gold); }
+.lg-champ { text-align: center; padding: 6px 0 4px; }
+.lg-champ h2 { margin: 6px 0 4px; }
 /* Größere Trefferflächen fürs iPhone (Apple empfiehlt 44 pt) – unsichtbar, die Optik bleibt gleich.
    Nebeneinander liegende Segmente wachsen nur nach oben/unten, damit sie sich keine Tipper wegnehmen. */
 .tk-h button, .hon-t b[onclick], .chip, .avbtn, .iconbtn, .mhead button, .btn.sm,

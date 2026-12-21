@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 104;
+const APP_BUILD = 105;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Freundesliga online: eine Saison mit Tabelle für bis zu 8 Freunde – Liga gründen, Code teilen, jeder spielt gegen jeden als Fernduell (X01 oder Cricket, auf Wunsch mit Rückrunde), Ergebnisse tragen sich selbst ein, am Ende Meister-Zeremonie mit Pokal und neue Saison.',
     'Die App gibt es jetzt auch auf Englisch: unter Profil → Sprache oder direkt bei der Anmeldung umschalten – Karriere, Zeitung, Interviews, Mails und alle Spiele sind komplett übersetzt, Zahlen und Daten im englischen Format.',
     'Neues Training „Checkout-Wissen“: 10 Fragen ohne Werfen – welcher erste Dart bei 2 oder 3 Darts in der Hand, welcher Rest verzeiht Fehlwürfe besser, was ist checkbar (Bogey-Zahlen) – jede Antwort mit Erklärung. Neu in Statistik → Analyse: „Unter Druck“ zeigt, wie du bei Matchdarts, im Entscheidungs-Leg, wenn der Gegner auf Finish steht, nach seiner starken Aufnahme und nach 30 Minuten Spielzeit spielst. Fehlerbericht als Datei (Profil → Über die App) mit den letzten Schritten vor einem Fehler und dem Kamera-Zustand',
     'Kamera überall: Cricket und alle Partyspiele (Killer, Shanghai, Halve-It, Bermuda, Mensch ärgere dich nicht) zählen mit Kamera von selbst – Darts ziehen übernimmt die Aufnahme, antippen korrigiert. Leg-Rückblick nach Kamera-Matches: Aufnahme für Aufnahme jeden Dart an der echten Stelle sehen, bei Finish-Darts mit Abstand zum Doppel in mm (die letzten 5 Matches auch unter Statistik → Trefferbild). Einrichtungs-Assistent für Ring-Kameras: prüft Licht, Schärfe und Auflösung jeder Kamera, kalibriert, richtet aus und lässt dich die 20 per Tipp festlegen. Dein Doppel-Training: aus deiner Streuung die schwächsten Doppel mit Ziel-Tipp (z. B. 4 mm zu weit innen)',

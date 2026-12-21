@@ -1,10 +1,10 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit das Spiel ohne Internet läuft.
-const VERSION = 'dc-v104';
+const VERSION = 'dc-v105';
 const AUDIO = 'dc-audio-1';
 const LIB = 'dc-lib-1';   // Firebase-Bausteine (Konto, Online) – feste Version, ändern sich nie
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/i18n-en.js', './js/i18n.js', './js/kv.js', './js/core.js', './js/career.js', './js/app.js', './js/ui.js', './js/match.js', './js/home.js', './js/training.js', './js/cricket.js', './js/wcup.js',
-  './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/calls.js', './js/faces.js', './js/mods.js', './js/logos.js', './js/tv.js', './js/paths.js', './js/brand.js', './js/gear.js', './js/life.js', './js/feel.js', './js/seasonplus.js', './js/extras.js', './js/attrs.js', './js/world.js', './js/board.js', './js/storage.js', './js/backup.js', './js/account.js', './js/social.js', './js/onboard.js', './js/moments.js', './js/camera.js', './js/about.js',
+  './js/story.js', './js/party.js', './js/plan.js', './js/cup.js', './js/insights.js', './js/pro.js', './js/prefs.js', './js/calls.js', './js/faces.js', './js/mods.js', './js/logos.js', './js/tv.js', './js/paths.js', './js/brand.js', './js/gear.js', './js/life.js', './js/feel.js', './js/seasonplus.js', './js/extras.js', './js/attrs.js', './js/world.js', './js/board.js', './js/storage.js', './js/backup.js', './js/account.js', './js/social.js', './js/league.js', './js/onboard.js', './js/moments.js', './js/camera.js', './js/about.js',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './datenschutz.html', './impressum.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

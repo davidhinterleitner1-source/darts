@@ -47,6 +47,12 @@ function rule(op, p, uid, before, after) {
         if (op === 'update') return B().a === uid || B().b === uid || (B().st === 'wait' && after.b === uid);
         if (op === 'delete') return B().a === uid;
         return false;
+      case 'leagues':
+        if (op === 'get') return B().st === 'open' || B().members.includes(uid);
+        if (op === 'create') return after.owner === uid && after.members.includes(uid);
+        if (op === 'update') return B().members.includes(uid) || (B().st === 'open' && after.members.includes(uid));
+        if (op === 'delete') return B().owner === uid;
+        return false;
     }
   } catch (e) { return false; }
   return false;
@@ -58,6 +64,7 @@ function ruleList(col, uid, wh) {
   if (col === 'pub' || col === 'codes') return true;
   if (col === 'reqs') return eq('from', uid) || eq('to', uid);
   if (col === 'duels') return eq('st', 'wait') || eq('a', uid) || eq('b', uid) || eq('inv', uid);
+  if (col === 'leagues') return eq('st', 'open') || wh.some(w => w.f === 'members' && w.op === 'array-contains' && w.v === uid);
   return false;
 }
 const deny = (dev, what) => { denials.push(`${dev.name}: ${what}`); const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; };
@@ -94,7 +101,7 @@ function makeD(dev) {
       const col = q.type === 'query' ? q.col : q.path, wh = q.wh || [];
       if (!ruleList(col, uid(), wh)) throw deny(dev, `list ${col} ${JSON.stringify(wh)}`);
       const docs = [...DB.keys()].filter(p => p.startsWith(col + '/') && p.split('/').length === col.split('/').length + 1)
-        .filter(p => wh.every(w => w.op === '==' ? DB.get(p)[w.f] === w.v : true)).map(docSnap);
+        .filter(p => wh.every(w => w.op === '==' ? DB.get(p)[w.f] === w.v : w.op === 'array-contains' ? (DB.get(p)[w.f] || []).includes(w.v) : true)).map(docSnap);
       return { docs, empty: !docs.length, size: docs.length, forEach: f => docs.forEach(f) };
     },
     runTransaction: async (db, fn) => {
@@ -214,9 +221,11 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
   const A = makeDevice('Gerät A', 'uA', 'a@test.invalid');
   const A2 = makeDevice('Gerät A (iPad)', 'uA', 'a@test.invalid');
   const B = makeDevice('Gerät B', 'uB', 'b@test.invalid');
+  const C = makeDevice('Gerät C', 'uC', 'c@test.invalid');
   A.run(`addProfile({ name: 'Anna Alt', nick: '', country: 'AUT' }); APP.settings.tourDone = 1; saveApp();
     newCareer({ name: 'Anna Alt', nick: '', country: 'AUT', home: 'Wien', walkon: '', estAvg: 60, diff: 'standard', startCard: true, birth: '2000-05-17', arm: 'R', age: 26, mode: 'card' }, 1); S.money = 4242; save(); unloadCareer();`);
   B.run(`addProfile({ name: 'Ben Berg', nick: '', country: 'GER' }); APP.settings.tourDone = 1; saveApp();`);
+  C.run(`addProfile({ name: 'Cleo Kern', nick: '', country: 'SUI' }); APP.settings.tourDone = 1; saveApp();`);
 
   /* ---- Konto-Abgleich ---- */
   await step('Abgleich: Gerät A lädt hoch', async () => {
@@ -383,6 +392,84 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     check(rb && rb.w && rb.quit === 'gegner', 'Aufgabe nicht in der Bilanz von B ' + JSON.stringify(rb));
   });
 
+  /* ---- Freundesliga ---- */
+  let lgId;
+  await step('Liga: gründen, per Code beitreten, Saison starten', async () => {
+    A.run('closeModal(); if (CG) crFinish(); CG = null; APP.activeCricket = null; saveApp()');
+    A.run(`LG_OPT = { game: 'x01', start: 301, to: 2, variant: 'std', twice: false, name: 'Stammtisch' };`);
+    A.q('#lg_name').value = 'Stammtisch';
+    await A.run('lgCreate()');
+    lgId = [...DB.keys()].find(k => k.startsWith('leagues/')).split('/')[1];
+    const L0 = DB.get('leagues/' + lgId);
+    check(L0 && L0.name === 'Stammtisch' && L0.st === 'open' && L0.members.length === 1 && /^[A-Z0-9]{6}$/.test(L0.code), 'Liga nicht richtig angelegt ' + JSON.stringify(L0));
+    for (const d of [B, C]) { d.q('#lg_code').value = L0.code.toLowerCase(); await d.run('lgJoinCode()'); }
+    let L = DB.get('leagues/' + lgId);
+    check(L.members.join() === 'uA,uB,uC' && L.names.uB === 'Ben Berg' && L.names.uC === 'Cleo Kern', 'Beitritt per Code klappt nicht ' + JSON.stringify(L.members));
+    await B.run('lgJoinCode()');
+    check(DB.get('leagues/' + lgId).members.length === 3, 'Doppelter Beitritt');
+    B.run(`LG.cur = LG.list.find(x => x.id === ${JSON.stringify(lgId)})`);
+    await B.run('lgStart()');
+    check(DB.get('leagues/' + lgId).st === 'open', 'Nur der Gründer darf die Saison starten – ' + DB.get('leagues/' + lgId).st);
+    await A.run(`lgLoad(${JSON.stringify(lgId)}).then(L => { LG.cur = L; return lgStart(); })`);
+    L = DB.get('leagues/' + lgId);
+    const pairs = L.fx.map(f => [f.a, f.b].sort().join('-')).sort();
+    check(L.st === 'run' && pairs.join() === 'uA-uB,uA-uC,uB-uC', 'Spielplan falsch ' + JSON.stringify(pairs));
+    check(new Set(L.fx.map(f => f.r)).size === 3, 'Bei 3 Spielern braucht es 3 Spieltage');
+    denials.length = 0;   // B durfte die Saison nicht starten (erwartet: keine Regel-Ablehnung, aber sicher ist sicher)
+  });
+  await step('Liga: Ligaspiel als Fernduell, Ergebnis landet in der Tabelle', async () => {
+    const L = DB.get('leagues/' + lgId), i = L.fx.findIndex(f => [f.a, f.b].sort().join() === 'uA,uB');
+    A.run(`renderLeague(${JSON.stringify(lgId)}, true)`);
+    await A.run(`lgLoad(${JSON.stringify(lgId)}).then(L => { LG.cur = L; return lgPlay(${i}); })`);
+    const fx = DB.get('leagues/' + lgId).fx[i];
+    check(fx.d && DB.get('duels/' + fx.d) && DB.get('duels/' + fx.d).lg.i === i && DB.get('duels/' + fx.d).inv === 'uB', 'Ligaspiel-Duell nicht angelegt ' + JSON.stringify(fx));
+    await B.run('duelRefresh(true)');
+    check(B.run(`SOC.inv.some(d => d.id === ${JSON.stringify(fx.d)})`), 'B sieht die Einladung zum Ligaspiel nicht');
+    check(/^Liga „Stammtisch“/.test(B.run('duelFmtText(SOC.inv[0])')), 'Einladung zeigt nicht, dass es ein Ligaspiel ist');
+    await B.run(`LG.cur = null; lgLoad(${JSON.stringify(lgId)}).then(L => { LG.cur = L; return lgPlay(${i}); })`);
+    await until(() => A.run('!!AM') && B.run('!!AM'), 4000, 'Ligaspiel auf beiden Geräten gestartet');
+    check(A.run('AM.ctx.title') === 'Ligaspiel', 'Match heißt nicht Ligaspiel');
+    let n = 0;
+    while (!A.run('AM.M.done') && n++ < 200) {
+      const d = myTurn(A) ? A : myTurn(B) ? B : null;
+      if (!d) { await sleep(15); continue; }
+      d.run(d === A ? `(() => { const r = AM.M.rem[AM.M.turn]; if (canFinish(r)) commit({ score: r, finished: true, dartsUsed: 3, dblAtt: 1 }); else submitUser(Math.min(180, r - 40)); })()` : 'submitUser(41)');
+      await until(() => same()[0] === same()[1], 4000, 'gleicher Stand im Ligaspiel ' + n);
+    }
+    await until(() => (DB.get('leagues/' + lgId).fx[i] || {}).w === 'uA', 4000, 'Ergebnis in der Liga');
+    await until(() => Object.keys(DB.get('leagues/' + lgId).fx[i].av || {}).length === 2, 4000, 'Averages beider Spieler');
+    const f = DB.get('leagues/' + lgId).fx[i];
+    check(f.s.uA === 2 && f.s.uB === 0, 'Legs falsch eingetragen ' + JSON.stringify(f.s));
+    A.run('closeModal(); finishMatch()'); B.run('closeModal(); finishMatch()');
+    check(A.run('LG.cur && LG.cur.id') === lgId, 'Nach dem Ligaspiel nicht zurück in der Liga');
+    const T = A.run(`lgTable(DB_L = ${JSON.stringify(DB.get('leagues/' + lgId))}).map(t => [t.uid, t.pts, t.lf, t.la].join(':'))`);
+    check(T[0] === 'uA:2:2:0' && T[2] === 'uB:0:0:2', 'Tabelle falsch ' + JSON.stringify(T));
+  });
+  await step('Liga: Ergebnis wird nachgetragen, wenn die App beim Matchende zu war', async () => {
+    const L = DB.get('leagues/' + lgId), i = L.fx.findIndex(f => [f.a, f.b].sort().join() === 'uB,uC');
+    // fertiges Duell direkt in die Datenbank (als wäre es woanders zu Ende gespielt worden)
+    DB.set('duels/lgx', { v: 2, a: 'uC', b: 'uB', st: 'done', win: 0, res: [2, 1], at: Date.now(), vis: [], lg: { id: lgId, i, s: 1, n: 'Stammtisch' } });
+    const fx = clone(L.fx); fx[i].d = 'lgx'; DB.set('leagues/' + lgId, Object.assign(clone(L), { fx }));
+    await C.run('lgRefresh(true)');
+    const f = DB.get('leagues/' + lgId).fx[i];
+    check(f.w === 'uC' && f.s.uC === 2 && f.s.uB === 1, 'Ergebnis nicht nachgetragen ' + JSON.stringify(f));
+  });
+  await step('Liga: letztes Spiel schließt die Saison, Meister-Zeremonie, neue Saison', async () => {
+    const L = DB.get('leagues/' + lgId), i = L.fx.findIndex(f => !f.w);
+    DB.set('duels/lgy', { v: 2, a: 'uA', b: 'uC', st: 'done', win: 0, res: [2, 0], at: Date.now(), vis: [], lg: { id: lgId, i, s: 1, n: 'Stammtisch' } });
+    await C.run(`lgReportDuel(Object.assign({ id: 'lgy' }, ${JSON.stringify(DB.get('duels/lgy'))}))`);
+    const E = DB.get('leagues/' + lgId);
+    check(E.st === 'done' && E.hist.length === 1 && E.hist[0].uid === 'uA' && E.hist[0].pts === 4, 'Saison nicht richtig abgeschlossen ' + JSON.stringify([E.st, E.hist]));
+    await A.run(`lgLoad(${JSON.stringify(lgId)}).then(L => { LG.cur = L; renderLeague(L.id, true); })`);
+    check(A.run(`APP.lgSeen[${JSON.stringify(lgId)}] === 1 && APP.lgTitles.length === 1`), 'Meister-Zeremonie/Titel fehlt');
+    await A.run('lgNextSeason()');
+    const N = DB.get('leagues/' + lgId);
+    check(N.st === 'open' && N.season === 2 && !N.fx.length && N.hist.length === 1, 'Neue Saison falsch ' + JSON.stringify([N.st, N.season]));
+    await C.run(`lgLoad(${JSON.stringify(lgId)}).then(L => { LG.cur = L; return lgLeave(); })`);
+    check(DB.get('leagues/' + lgId).members.join() === 'uA,uB', 'Austreten klappt nicht');
+    check(!C.run('LG.list.length'), 'Ausgetretene Liga noch in der Liste');
+  });
+
   /* ---- Google-Konto: Passwort für die iPhone-App festlegen ---- */
   await step('Konto: Google-Login nur auf der Website, Passwort für die App festlegen', async () => {
     check(B.run(`acctFormHTML(false).includes('acctGoogle()')`), 'Website zeigt keinen Google-Knopf');
@@ -474,9 +561,10 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     const left = [...DB.keys()].filter(k => /^(pub\/uA|codes\/)/.test(k) && (k === 'pub/uA' || DB.get(k).uid === 'uA'));
     check(!left.length, 'Reste von A: ' + left.join(', '));
     check(![...DB.entries()].some(([k, v]) => k.startsWith('duels/') && v.a === 'uA'), 'Duelle von A nicht gelöscht');
+    check(!DB.has('leagues/' + lgId), 'Liga von A (Gründer) nicht gelöscht');
   });
 
-  for (const d of [A, A2, B]) for (const e of d.errors) fails.push(d.name + ': ' + e);
+  for (const d of [A, A2, B, C]) for (const e of d.errors) fails.push(d.name + ': ' + e);
   for (const x of denials) fails.push('Von den Firestore-Regeln abgelehnt: ' + x);
   if (fails.length) { console.log('\nFEHLER:\n- ' + fails.join('\n- ')); process.exit(1); }
   console.log('Alles in Ordnung.');

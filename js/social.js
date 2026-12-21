@@ -4,6 +4,7 @@
    - pub/{uid}     öffentliche Spielerkarte (nur Statistik + Name), für Angemeldete lesbar
    - codes/{code}  Freundescode → uid
    - reqs/{id}     Freundschaftsanfragen (open → ok/no, rm = Freundschaft beendet)
+   - leagues/{id}  Freundesliga (league.js): Mitglieder, Spielplan, Ergebnisse
    - duels/{id}    Fernduell: beide Spieler am eigenen Board. Gespielt wird mit der
                    normalen Match- bzw. Cricket-Engine; über das Netz gehen nur die
                    Aufnahmen (vis), jedes Gerät rechnet den Stand selbst nach.
@@ -78,6 +79,9 @@ async function socDeleteAll() {
   }
   const q = await D.getDocs(D.query(socCol('duels'), D.where('a', '==', uid))).catch(() => null);
   if (q) for (const d of q.docs) await D.deleteDoc(d.ref).catch(() => { });
+  // Ligen: eigene löschen, aus fremden austreten
+  const ql = await D.getDocs(D.query(socCol('leagues'), D.where('members', 'array-contains', uid))).catch(() => null);
+  if (ql) for (const d of ql.docs) { const x = d.data(); await (x.owner === uid ? D.deleteDoc(d.ref) : D.updateDoc(d.ref, { members: x.members.filter(u => u !== uid) })).catch(() => { }); }
   delete SYNCM.fcode; delete SYNCM.fcodeUid; saveSyncMeta();
 }
 
@@ -197,7 +201,7 @@ function socFriendCard(uid) {
 /* ---------------- Online-Seite ---------------- */
 function onlineTileHTML() {
   const n = SOC.inv.length + SOC.inReq.length;
-  return `<button class="feature onl-feature" onclick="renderOnline()"><div class="f-text"><span class="kicker">Online${n ? ` <i class="onl-badge">${n}</i>` : ''}</span><b>Freunde & Fernduell</b><small>Bestenliste mit Freunden oder live gegeneinander</small></div><div class="f-icon">${ic('users', 26)}</div></button>`;
+  return `<button class="feature onl-feature" onclick="renderOnline()"><div class="f-text"><span class="kicker">Online${n ? ` <i class="onl-badge">${n}</i>` : ''}</span><b>Freunde, Fernduell & Liga</b><small>Bestenliste, live gegeneinander oder eine Saison mit Tabelle</small></div><div class="f-icon">${ic('users', 26)}</div></button>`;
 }
 function renderOnline(tab) {
   if (tab) ONL_TAB = tab;
@@ -210,7 +214,7 @@ function renderOnline(tab) {
   }
   const nReq = SOC.inReq.length;
   const off = navigator.onLine ? '' : `<div class="sg-tip flat onl-off">${ic('info', 18)}<p>Du bist offline. Freunde, Bestenliste und Fernduell brauchen Internet – dein Spiel läuft trotzdem normal weiter.</p></div>`;
-  const seg = off + `<div class="seg onl-seg"><button class="${ONL_TAB === 'friends' ? 'on' : ''}" onclick="renderOnline('friends')">Freunde${nReq ? ` <i class="onl-badge">${nReq}</i>` : ''}</button><button class="${ONL_TAB === 'duel' ? 'on' : ''}" onclick="renderOnline('duel')">Fernduell${SOC.inv.length ? ` <i class="onl-badge">${SOC.inv.length}</i>` : ''}</button></div>`;
+  const seg = off + `<div class="seg onl-seg"><button class="${ONL_TAB === 'friends' ? 'on' : ''}" onclick="renderOnline('friends')">Freunde${nReq ? ` <i class="onl-badge">${nReq}</i>` : ''}</button><button class="${ONL_TAB === 'duel' ? 'on' : ''}" onclick="renderOnline('duel')">Fernduell${SOC.inv.length ? ` <i class="onl-badge">${SOC.inv.length}</i>` : ''}</button><button class="${ONL_TAB === 'league' ? 'on' : ''}" onclick="renderOnline('league')">Liga</button></div>`;
   let body = '';
   if (ONL_TAB === 'friends') {
     const inR = SOC.inReq.map(r => `<div class="li onl-row req"><span class="onl-dic live">${ic('users', 18)}</span><div class="nmc"><b>${esc(r.fromName || 'Spieler')}</b><small>möchte mit dir befreundet sein</small></div>
@@ -223,7 +227,8 @@ function renderOnline(tab) {
       ${outR ? `<div class="list onl-out">${outR}</div>` : ''}
       <div class="sec">Bestenliste <span>du und deine Freunde</span></div>${FB.user ? lbHTML() : '<div class="li mut small">Lade …</div>'}
       ${socFriends().length ? '' : '<p class="hint">Noch keine Freunde – tauscht eure Codes aus. Sobald dein Freund die Anfrage annimmt, steht ihr beide in der Liste.</p>'}`;
-  } else body = duelListHTML();
+  } else if (ONL_TAB === 'league') body = lgListHTML();
+  else body = duelListHTML();
   shell(top, seg + body);
   // im Hintergrund nachladen und dann neu zeichnen
   if (!SOC.busy) {
@@ -236,6 +241,7 @@ function renderOnline(tab) {
         await socReqRefresh();
         await socLoadFriends();
         await duelRefresh(true);
+        await lgRefresh(ONL_TAB === 'league');
         ok = true;
       } catch (e) { toast(esc(socErr(e))); }
       finally { SOC.busy = false; }
@@ -245,14 +251,16 @@ function renderOnline(tab) {
 }
 function renderOnlineQuiet() {
   if (!document.querySelector('.onl-seg')) return;
-  const y = window.scrollY, b = SOC.busy, v = ($('#fr_code') || {}).value, w = ($('#du_code') || {}).value;
+  const y = window.scrollY, b = SOC.busy, v = ($('#fr_code') || {}).value, w = ($('#du_code') || {}).value, l = ($('#lg_code') || {}).value;
   SOC.busy = true; renderOnline(); SOC.busy = b; window.scrollTo(0, y);
   if (v && $('#fr_code')) $('#fr_code').value = v;
   if (w && $('#du_code')) $('#du_code').value = w;
+  if (l && $('#lg_code')) $('#lg_code').value = l;
 }
 
 /* ---------------- Fernduell: Übersicht ---------------- */
 function duelFmtText(d) {
+  if (d.lg) return `Liga „${d.lg.n || ''}“ · ` + duelFmtText({ ...d, lg: null });
   if (d.game === 'cricket') return `Cricket ${CR_VARIANTS[(d.opts || {}).variant] || ''} · First to ${(d.opts || {}).legs || 1}`;
   return `${d.start} · ${d.fmt ? fmtText(d.fmt) : 'First to ' + (d.legs || 1)}`;
 }
@@ -271,6 +279,8 @@ async function duelRefresh(force) {
   SOC.mine = all.filter(d => d.v === 2 && !seen.has(d.id) && seen.add(d.id) && d.st !== 'done' && d.at > old).sort((x, y) => y.at - x.at);
   // fertige Duelle, die hier noch nicht gezählt sind (z. B. Gegner hat aufgegeben, während die App zu war)
   for (const d of all) if (d.st === 'done' && d.v === 2 && !rmLocal(d.id)) duelRecordDoc(d);
+  // fertige Ligaspiele, deren Ergebnis noch nicht in der Tabelle steht
+  for (const d of all) if (d.st === 'done' && d.lg && d.win != null && d.b && !(APP.lgRep || []).includes(d.id) && typeof lgReportDuel === 'function') lgReportDuel(d).catch(() => { });
   if (force === undefined) await socReqRefresh().catch(() => { });
   return true;
 }
@@ -432,7 +442,7 @@ function rmPlayers(d, me) {
 function rmStart(d) {
   if (anyGameRunning()) { toast('Beende zuerst dein laufendes Spiel'); return duelLeave(); }
   const me = d.a === FB.user.uid ? 0 : 1, players = rmPlayers(d, me);
-  const remote = { id: d.id, me, oppUid: me === 0 ? d.b : d.a, fmt: duelFmtText(d) };
+  const remote = { id: d.id, me, oppUid: me === 0 ? d.b : d.a, fmt: duelFmtText(d), lg: d.lg || null };
   speak('Game on!');
   if (d.game === 'cricket') {
     CG = crNewGame(players, d.opts, d.starter);
@@ -441,7 +451,7 @@ function rmStart(d) {
     crEnter();
   } else {
     const M = newMatch(players, d.fmt, d.starter, d.start || 501);
-    AM = { M, ctx: { kind: 'local', remote, title: 'Fernduell', sub: `${d.start} · ${fmtText(d.fmt)}`, start: d.start }, undo: [], dIn: [], rv: 0, rq: [] };
+    AM = { M, ctx: { kind: 'local', remote, title: d.lg ? 'Ligaspiel' : 'Fernduell', sub: `${d.start} · ${fmtText(d.fmt)}`, start: d.start }, undo: [], dIn: [], rv: 0, rq: [] };
     persist();
     enterMatch();
   }
@@ -577,6 +587,7 @@ function rmDone(kind) {
     const ref = socRef('duels', R.id), s = await tx.get(ref);
     if (s.exists() && s.data().st !== 'done') tx.update(ref, { st: 'done', win, res: sc, at: Date.now() });
   })).catch(() => { });
+  if (R.lg && typeof lgAfterDuel === 'function') lgAfterDuel(kind, G, R, win, sc);
 }
 // nach „Weiter“ im Ergebnis: in die eigene Duell-Liste übernehmen
 function rmFinish(kind, G) {
@@ -591,6 +602,8 @@ function rmFinish(kind, G) {
   duelAddResult({ id: R.id, at: Date.now(), opp: players[opp].name, oppUid: R.oppUid, w: win === me, sc: `${arr[me]}–${arr[opp]}`, fmt: R.fmt + (mpr ? ` · MPR ${mpr}` : ''), a, quit: G.rmQuit || null });
   SOC.last = { uid: R.oppUid, name: players[opp].name, opt: kind === 'x01' ? { game: 'x01', start: G.M.start, mode: G.M.fmt.sets ? 'sets' : 'legs', to: G.M.fmt.sets || G.M.fmt.legs, din: !!G.M.fmt.din } : { game: 'cricket', variant: G.opts.variant, to: G.opts.legs } };
 }
+// nach dem Ergebnis zurück: Ligaspiel → Liga, sonst Fernduell-Übersicht
+function rmBack(R) { return R && R.lg && typeof renderLeague === 'function' ? renderLeague(R.lg.id) : renderOnline('duel'); }
 function duelAddResult(x) {
   APP.duels = APP.duels || [];
   if (APP.duels.some(y => y.id === x.id)) return;

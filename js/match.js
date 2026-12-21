@@ -720,7 +720,7 @@ function finishMatch(rematch) {
   clearActive(A.ctx);
   if (!isCareerCtx(A.ctx)) {
     recordLocalMatch(A.M);
-    if (A.ctx.remote && typeof rmFinish === 'function') { rmFinish('x01', A); return renderOnline('duel'); }
+    if (A.ctx.remote && typeof rmFinish === 'function') { rmFinish('x01', A); return rmBack(A.ctx.remote); }
     if (A.ctx.cup && typeof cupMatchDone === 'function') return cupMatchDone(A.ctx.cup, A.M);
     if (A.ctx.spar && typeof sparDone === 'function') return sparDone(A.ctx.spar, A.M);
     if (A.ctx.friendly != null && typeof friendlyDone === 'function') return friendlyDone(A.ctx.friendly, A.M);
