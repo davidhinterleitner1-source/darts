@@ -177,6 +177,7 @@ function renderCricket() {
     ${input}
   </div>`);
   if (typeof fitScreen === 'function') fitScreen('cr');
+  if (typeof liveTick === 'function') liveTick();
 }
 function crDartLabel(d) {
   if (!d.n) return d.miss ? `<small>${d.miss}</small>` : '–';
@@ -303,18 +304,21 @@ function crMenu() {
   if (CG.remote) return gameMenu('Fernduell', `Cricket · ${CR_VARIANTS[CG.opts.variant]}`, esc(CG.players.map(p => firstName(p.name)).join(' – ')), [
     { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
     { ic: 'clock', t: 'Pausieren', s: 'Das Duell bleibt offen – über Spielen fortsetzen', act: 'crPause()' },
+    ...(typeof liveMenuItem === 'function' ? [liveMenuItem()] : []),
     { ic: 'exit', t: 'Aufgeben', s: 'dein Gegner gewinnt', act: "rmQuit('cr')", cls: 'danger' }]);
   gameMenu('Spiel-Menü', `Cricket · ${CR_VARIANTS[CG.opts.variant]}`, esc(CG.players.map(p => firstName(p.name)).join(' – ')), [
     { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
     { ic: 'clock', t: 'Pausieren', s: 'Stand bleibt gespeichert – später weiterspielen', act: 'crPause()' },
+    ...(typeof liveMenuItem === 'function' ? [liveMenuItem()] : []),
     { ic: 'close', t: 'Spiel abbrechen', s: 'wird nicht gewertet', act: 'crAbort()', cls: 'danger' }]);
 }
-function crPause() { if (CG.remote && typeof rmDetach === 'function') rmDetach(); crPersist(); CG = null; go('play'); }
+function crPause() { if (CG.remote && typeof rmDetach === 'function') rmDetach(); crPersist(); CG = null; if (typeof liveTick === 'function') liveTick(); go('play'); }
 function crAbort() {
   if (!confirm('Spiel abbrechen? Es wird nicht gewertet.')) return;
-  CG = null; APP.activeCricket = null; saveApp(); go('play');
+  CG = null; APP.activeCricket = null; saveApp(); if (typeof liveTick === 'function') liveTick(); go('play');
 }
 function crEnd() {
+  if (typeof liveTick === 'function') liveTick();
   const G = CG, n = G.players.length, W = G.players[G.winner];
   const rows = [
     ['MPR', s => s.visits ? (s.marks / s.visits).toFixed(2) : '0.00', s => s.visits ? s.marks / s.visits : 0],

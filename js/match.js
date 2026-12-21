@@ -294,6 +294,7 @@ function renderMatch() {
     ${input}
   </div>`);
   fitScreen('x01');
+  if (typeof liveTick === 'function') liveTick();
   if (typeof remTween === 'function') remTween();
   if (typeof matchHintMaybe === 'function') matchHintMaybe();
 }
@@ -624,12 +625,14 @@ function pauseMenu() {
   if (AM.ctx.remote) return gameMenu(`Fernduell · ${esc(AM.ctx.remote.fmt)}`, scoreText(AM.M), esc(AM.M.p.map(p => firstName(p.name)).join(' – ')), [
     { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
     { ic: 'clock', t: 'Pausieren', s: 'Das Duell bleibt offen – über Spielen fortsetzen', act: 'pauseMatch()' },
+    ...(typeof liveMenuItem === 'function' ? [liveMenuItem()] : []),
     { ic: 'exit', t: 'Aufgeben', s: 'dein Gegner gewinnt', act: "rmQuit('x01')", cls: 'danger' }],
     'Eine falsche Aufnahme korrigierst du mit dem Zurück-Pfeil, solange dein Gegner noch nicht geworfen hat.');
   const career = isCareerCtx(AM.ctx);
   gameMenu(`Match-Menü · ${esc(AM.ctx.title)}`, scoreText(AM.M), `${esc(AM.M.p.map(p => firstName(p.name)).join(' – '))} · ${fmtText(AM.M.fmt)}`, [
     { ic: 'play', t: 'Weiterspielen', s: 'zurück ans Board', cls: 'primary' },
     { ic: 'clock', t: 'Pausieren', s: 'Stand bleibt gespeichert – später weiterspielen', act: 'pauseMatch()' },
+    ...(typeof liveMenuItem === 'function' ? [liveMenuItem()] : []),
     { ic: career ? 'exit' : 'close', t: career ? 'Aufgeben' : 'Match abbrechen', s: career ? 'zählt als Niederlage' : 'wird nicht gewertet', act: career ? 'forfeit()' : 'abortLocal()', cls: 'danger' }],
     'Tipp: Tippe oben in der Score-Leiste auf eine eigene Aufnahme, um sie zu korrigieren.');
 }
@@ -640,6 +643,7 @@ function pauseMatch() {
   if (AM.ctx.remote && typeof rmDetach === 'function') rmDetach();
   persist();
   AM = null;
+  if (typeof liveTick === 'function') liveTick();
   go(career ? 'career' : 'play');
 }
 function forfeit() {
@@ -653,6 +657,7 @@ function abortLocal() {
   document.removeEventListener('keydown', onKey);
   const ctx = AM.ctx; AM = null; busy = false;
   clearActive(ctx);
+  if (typeof liveTick === 'function') liveTick();
   go('play');
 }
 
@@ -682,6 +687,7 @@ function resultHTML(o) {
 }
 function matchEnd() {
   if (!AM) return;
+  if (typeof liveTick === 'function') liveTick();
   const M = AM.M, n = M.p.length;
   const career = isCareerCtx(AM.ctx);
   const W = M.p[M.winner];

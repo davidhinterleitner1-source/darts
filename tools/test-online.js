@@ -23,8 +23,9 @@ let autoId = 0;
 
 // Regeln wie in der Firebase-Konsole (Build 73)
 function rule(op, p, uid, before, after) {
-  if (!uid) return false;
   const [col, id] = p.split('/');
+  if (col === 'live' && op === 'get') return true;             // Live-Link: jeder darf zuschauen, auch ohne Konto
+  if (!uid) return false;
   const B = () => { if (!before) throw new Error('resource == null'); return before; };
   try {
     switch (col) {
@@ -47,6 +48,11 @@ function rule(op, p, uid, before, after) {
         if (op === 'update') return B().a === uid || B().b === uid || (B().st === 'wait' && after.b === uid);
         if (op === 'delete') return B().a === uid;
         return false;
+      case 'live':
+        if (op === 'create') return after.owner === uid;
+        if (op === 'update') return B().owner === uid && after.owner === uid;
+        if (op === 'delete') return B().owner === uid;
+        return false;
       case 'leagues':
         if (op === 'get') return B().st === 'open' || B().members.includes(uid);
         if (op === 'create') return after.owner === uid && after.members.includes(uid);
@@ -64,6 +70,7 @@ function ruleList(col, uid, wh) {
   if (col === 'pub' || col === 'codes') return true;
   if (col === 'reqs') return eq('from', uid) || eq('to', uid);
   if (col === 'duels') return eq('st', 'wait') || eq('a', uid) || eq('b', uid) || eq('inv', uid);
+  if (col === 'live') return false;
   if (col === 'leagues') return eq('st', 'open') || wh.some(w => w.f === 'members' && w.op === 'array-contains' && w.v === uid);
   return false;
 }
@@ -468,6 +475,38 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     await C.run(`lgLoad(${JSON.stringify(lgId)}).then(L => { LG.cur = L; return lgLeave(); })`);
     check(DB.get('leagues/' + lgId).members.join() === 'uA,uB', 'Austreten klappt nicht');
     check(!C.run('LG.list.length'), 'Ausgetretene Liga noch in der Liste');
+  });
+
+  /* ---- Live zuschauen per Link ---- */
+  await step('Live: Übertragung starten, Aufnahmen kommen an, Zuschauer-Seite zeigt sie', async () => {
+    const W = require(path.join(ROOT, 'js', 'watch.js'));
+    A.run(`AM = { M: newMatch([{ name: 'Anna Alt', country: 'AUT' }, { name: 'Gast' }], { legs: 2, sets: 0 }, 0, 501), ctx: { kind: 'local', title: 'Training gegen Gast', sub: '501' }, undo: [], dIn: [], rv: 0 }; persist(); enterMatch();`);
+    await A.run('liveStart()');
+    const id = A.run('APP.settings.liveId');
+    check(/^[A-Za-z0-9]{20}$/.test(id || ''), 'Keine Live-Kennung');
+    check(A.run('liveURL()').endsWith('watch.html#' + id), 'Live-Link falsch');
+    const path0 = 'live/' + id;
+    await until(() => DB.get(path0) && DB.get(path0).st === 'live' && DB.get(path0).g.p[0].rem === 501, 3000, 'Startstand übertragen');
+    A.run('submitUser(180)');
+    await until(() => DB.get(path0).g.p[0].rem === 321 && DB.get(path0).g.turn === 1, 3000, 'Aufnahme übertragen');
+    const html = W.wHTML(DB.get(path0));
+    check(html.includes('Anna Alt') && html.includes('321') && html.includes('Training gegen Gast'), 'Zuschauer-Seite zeigt den Stand nicht');
+    // Zuschauer ohne Konto: lesen ja, auflisten nein
+    check(rule('get', path0, null, DB.get(path0), null) && !ruleList('live', null, []), 'Regeln: Zuschauen ohne Konto falsch');
+    check(!rule('update', path0, 'uB', DB.get(path0), { ...DB.get(path0), owner: 'uB' }), 'Fremde dürfen den Live-Stand ändern');
+    // großer Moment: 180 erkannt
+    const prev = clone(DB.get(path0)); prev.g.nv = 0; prev.g.vis = []; W.wMoment(prev);
+    check((W.wMoment(DB.get(path0)) || {}).big === '180', '180 wird beim Zuschauen nicht hervorgehoben');
+    // Cricket-Ansicht rendert ohne Fehler
+    const cr = { st: 'live', at: Date.now(), name: 'Anna', g: { k: 'cr', t: 'Cricket', sub: 'Standard · First to 1', legNo: 1, round: 2, turn: 0, done: false, w: -1, cur: ['T20'], p: [{ n: 'Anna', pts: 40, legs: 0, mpr: 2.5, m: [3, 2, 1, 0, 0, 0, 0] }, { n: 'Ben', pts: 0, legs: 0, mpr: 1, m: [0, 0, 0, 0, 0, 0, 1] }] } };
+    check(W.wHTML(cr).includes('Bull') && W.wHTML(cr).includes('T20'), 'Cricket-Zuschauen fehlerhaft');
+    // Pause → „kein Match“, danach beenden
+    A.run('pauseMatch()');
+    await until(() => DB.get(path0).st === 'idle', 3000, 'Pause übertragen');
+    check(W.wHTML(DB.get(path0)).includes('kein Match'), 'Zuschauer sieht die Pause nicht');
+    await A.run('liveStop()');
+    check(DB.get(path0).st === 'off' && W.wHTML(DB.get(path0)).includes('beendet'), 'Beenden kommt nicht an');
+    A.run('APP.activeMatch = null; saveApp()');
   });
 
   /* ---- Google-Konto: Passwort für die iPhone-App festlegen ---- */

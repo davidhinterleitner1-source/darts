@@ -269,7 +269,8 @@ async function lgDelete() {
 }
 async function lgShare() {
   const L = LG.cur; if (!L) return;
-  const text = `Spiel mit in meiner Darts-Liga „${L.name}“ (${lgFmtText(L)})! Liga-Code: ${L.code} – in der Darts-App unter Spielen → Online → Liga eingeben.`;
+  let text = `Spiel mit in meiner Darts-Liga „${L.name}“ (${lgFmtText(L)})! Liga-Code: ${L.code} – in der Darts-App unter Spielen → Online → Liga eingeben.`;
+  if (typeof tr === 'function') text = tr(text);
   try { if (navigator.share) return await navigator.share({ text }); } catch (e) { return; }
   try { await navigator.clipboard.writeText(L.code); toast('Code kopiert'); } catch (e) { toast('Code: ' + L.code); }
 }

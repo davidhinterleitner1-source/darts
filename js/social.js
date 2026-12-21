@@ -79,6 +79,8 @@ async function socDeleteAll() {
   }
   const q = await D.getDocs(D.query(socCol('duels'), D.where('a', '==', uid))).catch(() => null);
   if (q) for (const d of q.docs) await D.deleteDoc(d.ref).catch(() => { });
+  // Live-Link löschen
+  if (APP.settings.liveId) { await D.deleteDoc(socRef('live', APP.settings.liveId)).catch(() => { }); APP.settings.liveOn = 0; }
   // Ligen: eigene löschen, aus fremden austreten
   const ql = await D.getDocs(D.query(socCol('leagues'), D.where('members', 'array-contains', uid))).catch(() => null);
   if (ql) for (const d of ql.docs) { const x = d.data(); await (x.owner === uid ? D.deleteDoc(d.ref) : D.updateDoc(d.ref, { members: x.members.filter(u => u !== uid) })).catch(() => { }); }
