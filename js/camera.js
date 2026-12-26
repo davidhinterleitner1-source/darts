@@ -253,6 +253,18 @@ function camGrab(max) {
   x.drawImage(v, 0, 0, w, h);
   return { d: x.getImageData(0, 0, w, h).data, w, h };
 }
+const camCropKey = () => { const c = CAM.crop; return c ? [c.x, c.y, c.w, c.h].map(v => v.toFixed(5)).join() : ''; };
+// ein weiteres ruhiges Bild ins Mittel aufnehmen (höchstens 5; first = Bewegung war dazwischen, neu beginnen)
+function camAcc(first) {
+  const v = CAM.video, c = CAM.crop || { x: 0, y: 0, w: 1, h: 1 }, sw = c.w * v.videoWidth, sh = c.h * v.videoHeight, k = Math.min(1, 1600 / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
+  let A = CAM.acc;
+  if (!A) { A = CAM.acc = { cv: document.createElement('canvas'), n: 0, key: '' }; }
+  if (A.cv.width !== w || A.cv.height !== h) { A.cv.width = w; A.cv.height = h; A.n = 0; }
+  if (first || A.key !== camCropKey()) { A.n = 0; A.key = camCropKey(); }
+  A.n = Math.min(5, A.n + 1);
+  const g = A.cv.getContext('2d', { willReadFrequently: true });
+  g.globalAlpha = 1 / A.n; g.drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, sw, sh, 0, 0, w, h); g.globalAlpha = 1;
+}
 // Board-Ausschnitt in voller Auflösung – zwei Puffer im Wechsel (Referenz und aktuelles Bild)
 function camHiGrab() {
   const v = CAM.video; if (!v || !v.videoWidth) return null;
@@ -261,7 +273,9 @@ function camHiGrab() {
   CAM.hiK ^= 1;
   let cv = CAM.hi[CAM.hiK];
   if (!cv || cv.width !== w || cv.height !== h) { cv = CAM.hi[CAM.hiK] = document.createElement('canvas'); cv.width = w; cv.height = h; }
-  cv.getContext('2d', { willReadFrequently: true }).drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, sw, sh, 0, 0, w, h);
+  const A = CAM.flat && CAM.acc;   // Ring-Kamera: Mittel der ruhigen Bilder (die Stahlspitze geht sonst im Rauschen unter)
+  if (A && A.n >= 2 && A.key === camCropKey() && A.cv.width === w && A.cv.height === h) cv.getContext('2d', { willReadFrequently: true }).drawImage(A.cv, 0, 0);
+  else cv.getContext('2d', { willReadFrequently: true }).drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, sw, sh, 0, 0, w, h);
   CAM.hiAt = Date.now();
   return cv;
 }
@@ -325,6 +339,27 @@ function camDiff(a, b, thr, shadow) {
   }
   return { m: out, n };
 }
+/* USB-Kameras rauschen stark: verstreute Einzelpunkte ändern sich in jedem Bild. Ein Dart (oder eine Hand) ist dagegen
+   eine geschlossene Fläche – nur Stellen behalten, an denen sich auch die Nachbarn geändert haben. */
+function camDense(D, W, H) {
+  const m = D.m, core = new Uint8Array(m.length), out = new Uint8Array(m.length); let n = 0;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x; if (!m[i]) continue;
+    if (m[i - W - 1] + m[i - W] + m[i - W + 1] + m[i - 1] + m[i + 1] + m[i + W - 1] + m[i + W] + m[i + W + 1] >= 4) core[i] = 1;
+  }
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {   // den Rand der Fläche wieder dazunehmen
+    const i = y * W + x; if (!m[i]) continue;
+    if (core[i] || core[i - 1] || core[i + 1] || core[i - W] || core[i + W]) { out[i] = 1; n++; }
+  }
+  return { m: out, n };
+}
+// Mittel der letzten ruhigen Bilder (weniger Rauschen)
+function camMean(L) {
+  if (L.length < 2) return L[0];
+  const n = L.length, o = new Uint8Array(L[0].length);
+  for (let i = 0; i < o.length; i++) { let v = 0; for (let k = 0; k < n; k++) v += L[k][i]; o[i] = v / n + .5; }
+  return o;
+}
 // wie länglich ist eine Fläche? Ein Dart ist von der Seite immer ein Strich
 function camElong(px, W) { return camShape(px, W).el; }
 // Schwerpunkt, Längsachse (Einheitsvektor) und Länglichkeit einer Fläche
@@ -355,10 +390,10 @@ function camTick() {
 }
 // Bild hat sich beruhigt: was ist seit dem letzten Stand dazugekommen?
 function camChange(g, emit = camEvent) {
-  const W = CAM.w, d = camDiff(g, CAM.ref, 26, true), hiOld = CAM.hiRef;
+  const W = CAM.w, d0 = camDiff(g, CAM.ref, 26, true), d = CAM.flat ? camDense(d0, W, CAM.h) : d0, hiOld = CAM.hiRef;
   CAM.ref = g;
   // Ring-Kamera: ein Dart direkt vor der Kamera füllt viel vom Bild – erst eine sehr große Änderung ist eine Hand
-  const minPx = Math.max(12, CAM.maskN * .0004), maxPx = CAM.maskN * (CAM.flat ? .3 : .09);
+  const minPx = Math.max(12, CAM.maskN * (CAM.flat ? .0006 : .0004)), maxPx = CAM.maskN * (CAM.flat ? .3 : .09);
   if (d.n < minPx) { if (Date.now() - CAM.hiAt > 8000) CAM.hiRef = camHiGrab(); return; }
   CAM.hiRef = camHiGrab();
   if (d.n > maxPx) { CAM.clean = g; return emit({ reset: true }); }   // Hand, Person oder Licht – neu anfangen
@@ -582,14 +617,31 @@ function camTipHi(px, A, B, hint) {
     return (D[i] * (1 - fx) + D[i + 1] * fx) * (1 - fy) + (D[i + rw] * (1 - fx) + D[i + rw + 1] * fx) * fy;
   };
   const nx = -ay, ny = ax, tr = [], gapMax = Math.max(3.5, .014 * scl);   // über einen Draht hinweg (≈ 2 mm)
-  let off = 0, gap = 0;
+  /* Ring-Kamera: vor einem ähnlich hellen Feld (Silber auf Hell, dunkles Barrel auf Schwarz) verschwindet die Spur ein Stück.
+     Geht sie dahinter auf derselben Linie deutlich weiter, dort fortsetzen (höchstens ~20 mm weit schauen). */
+  const ahead = (L0, o) => {
+    if (!CAM.flat) return null;
+    const need = Math.max(5, .025 * scl), far = .12 * scl; let run = 0, bad = 0, st0 = 0;
+    for (let L = L0; L > L0 - far - need; L -= .5) {
+      const x = mx + L * ax + o * nx, y = my + L * ay + o * ny; if (x < 3 || y < 3 || x > rw - 4 || y > rh - 4) return null;
+      const v = Math.max(smp(x, y), smp(x + nx, y + ny), smp(x - nx, y - ny)), side = Math.max(smp(x + 6 * nx, y + 6 * ny), smp(x - 6 * nx, y - 6 * ny));
+      if (v > 1.3 * lo && v > 1.8 * side) { if (!run) { st0 = L; bad = 0; } run += .5; if (run >= need) return st0; }
+      else if (run && ++bad > 2) run = 0;
+      if (!run && L < L0 - far) return null;
+    }
+    return null;
+  };
+  let off = 0, gap = 0, jumps = 0;
   for (let L = 0; L > -600; L -= .5) {
     const px_ = mx + L * ax + off * nx, py_ = my + L * ay + off * ny;
     if (px_ < 1 || py_ < 1 || px_ > rw - 2 || py_ > rh - 2) break;
     let best = 0, sw = 0, st2 = 0;
     for (let t = -2.5; t <= 2.5; t += .5) { const v = smp(px_ + t * nx, py_ + t * ny); if (v > best) best = v; if (v > lo) { sw += v - lo; st2 += (v - lo) * t; } }
     if (best >= lo) { gap = 0; if (sw) off += Math.max(-.2, Math.min(.2, st2 / sw * .5)); tr.push([L, best, off]); }
-    else if ((gap += .5) > gapMax) break;
+    else if ((gap += .5) > gapMax) {
+      const J = jumps < 2 ? ahead(L, off) : null; if (J == null) break;
+      jumps++; gap = 0; L = J + .5;
+    }
   }
   if (tr.length < 3) return null;
   // Stärke der Spitze = Median der letzten ~5 mm der Spur (nur Stahlspitze – das Barrel ist oft viel kräftiger)
@@ -802,6 +854,72 @@ function camRefine(F, H0, ranges, fitK, k0) {
   const rms = ok.length ? Math.sqrt(ok.reduce((s, o) => s + o[4] * o[4], 0) / ok.length) : 99;
   return { h, k1: k, rms, fit: ok.length / feats.length };
 }
+/* Ring-Kamera: die roten und grünen Felder liegen auf zwei Ellipsen (Doppel und Triple), abwechselnd rot und grün.
+   Ellipsen durch die Schwerpunkte der Felder suchen (RANSAC), die Felder jeder Ellipse zu einem Ring zusammenlegen.
+   Rote Farbsäume am Board-Rand oder Aufdrucke liegen nicht abwechselnd auf einer Ellipse und fallen heraus. */
+function camRingGroups(comps, lab, w, h, cls) {
+  // Kacheln (~1 % der Bildbreite): jede mit genug Farbe wird ein Punkt mit ihrer Farbe – so zählen große Felder mehr als Farbtupfer
+  const cs = Math.max(6, Math.round(Math.max(w, h) / 110)), gw = Math.ceil(w / cs), gh = Math.ceil(h / cs);
+  const acc = new Map();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, v = cls[i]; if (!v) continue;
+    const k = ((y / cs) | 0) * gw + ((x / cs) | 0); let a = acc.get(k);
+    if (!a) acc.set(k, a = { n: 0, r: 0, sx: 0, sy: 0, ids: new Map() });
+    a.n++; if (v === 1) a.r++; a.sx += x; a.sy += y; a.ids.set(lab[i], (a.ids.get(lab[i]) || 0) + 1);
+  }
+  const P = [];
+  for (const a of acc.values()) if (a.n >= cs * cs * .08) {
+    let id = 0, m = 0; for (const [k, v] of a.ids) if (v > m) { m = v; id = k; }
+    P.push({ x: a.sx / a.n, y: a.sy / a.n, col: a.r * 2 >= a.n ? 1 : 2, id });
+  }
+  if (P.length < 30) return null;
+  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const fit = S => { const C = camConic(S.map(c => [c.x, c.y])); if (!C) return null;
+    const det = C[0] * C[4] - C[1] * C[3]; if (!det) return null;
+    const ex = (C[1] * C[5] - C[4] * C[2]) / det, ey = (C[3] * C[2] - C[0] * C[5]) / det;
+    if (!(ex > 0 && ex < w && ey > 0 && ey < h)) return null;
+    const rad = S.reduce((a, c) => a + Math.hypot(c.x - ex, c.y - ey), 0) / S.length;
+    return rad > 8 * cs ? { C, ex, ey, rad } : null; };
+  const tolOf = E => Math.max(1.5 * cs, .035 * E.rad);
+  const inl = (E, L) => { const t = tolOf(E); return L.filter(c => camConicDist(E.C, c.x, c.y) < t); };
+  // abwechselnd rot und grün und rundherum verteilt (Winkel um die Ellipsenmitte)
+  const score = (S, E) => { let r = 0, g = 0; const bins = new Set(); for (const c of S) { c.col === 1 ? r++ : g++; bins.add(Math.floor((Math.atan2(c.y - E.ey, c.x - E.ex) + Math.PI) / (2 * Math.PI) * 24)); }
+    return r >= 5 && g >= 5 && bins.size >= 14 ? Math.min(r, g) * 2 + Math.max(r, g) * .5 + bins.size * 3 : 0; };
+  const best = L => {
+    let B = null;
+    if (L.length < 20) return null;
+    for (let it = 0; it < 2500; it++) {
+      const S = []; let tries = 0;
+      while (S.length < 5 && tries++ < 40) { const c = L[(rnd() * L.length) | 0]; if (S.every(o => Math.hypot(o.x - c.x, o.y - c.y) > 5 * cs)) S.push(c); }
+      if (S.length < 5) continue;
+      const E = fit(S); if (!E) continue;
+      const I = inl(E, L), v = score(I, E);
+      if (v > 0 && (!B || v > B.v)) B = { v, E, I };
+    }
+    if (!B) return null;
+    for (let k = 0; k < 3; k++) { const E = fit(B.I); if (!E) break; const I = inl(E, L), v = score(I, E); if (v < B.v) break; B = { v, E, I }; }
+    return B;
+  };
+  const A = best(P); if (!A) return null;
+  const B = best(P.filter(c => !A.I.includes(c)));
+  let [D, T] = !B ? [A, null] : B.E.rad > A.E.rad ? [B, A] : [A, B];
+  if (T && !(T.E.rad > .45 * D.E.rad && T.E.rad < .8 * D.E.rad && Math.hypot(T.E.ex - D.E.ex, T.E.ey - D.E.ey) < .35 * D.E.rad)) { D = A; T = null; }
+  if (CAM.debug) CAM.debug.push({ ring: [D.I.length, Math.round(D.E.rad)], tr: T && [T.I.length, Math.round(T.E.rad)], P: P.length });
+  // Felder, die überwiegend auf der Ellipse liegen, werden ein Ring
+  const merge = G => {
+    const tot = new Map(), on = new Map();
+    for (const c of P) tot.set(c.id, (tot.get(c.id) || 0) + 1);
+    for (const c of G.I) on.set(c.id, (on.get(c.id) || 0) + 1);
+    const ids = new Set([...on].filter(([k, v]) => k && v >= .5 * tot.get(k)).map(([k]) => k)); if (!ids.size) return null;
+    const id = ids.values().next().value;
+    let n = 0, sx = 0, sy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (let i = 0; i < lab.length; i++) { if (!ids.has(lab[i])) continue; lab[i] = id; const x = i % w, y = (i / w) | 0; n++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const c = comps[id - 1]; Object.assign(c, { n, cx: sx / n, cy: sy / n, x0, y0, x1, y1, bw: x1 - x0 + 1, bh: y1 - y0 + 1 });
+    return c;
+  };
+  const Rm = merge(D); if (!Rm) return null;
+  return { R: Rm, T: T ? merge(T) : null };
+}
 // Board im Bild suchen: Doppelring als größter rot-grüner Ring, Bull als Mitte, dann Feinabgleich
 function camFindBoard(I, F, opt = {}) {
   const { d, w, h } = I, N = w * h, cls = new Uint8Array(N);
@@ -812,20 +930,23 @@ function camFindBoard(I, F, opt = {}) {
   const lab = new Int32Array(N), comps = [], st = [];
   for (let i0 = w + 1; i0 < N - w - 1; i0++) {
     if (lab[i0] || !on(i0)) continue;
-    const id = comps.length + 1; let n = 0, sx = 0, sy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0;
+    const id = comps.length + 1; let n = 0, sx = 0, sy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0, nr = 0, ng = 0;
     lab[i0] = id; st.push(i0);
     while (st.length) {
       const k = st.pop(), x = k % w, y = (k / w) | 0;
-      n++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      n++; sx += x; sy += y; if (cls[k] === 1) nr++; else if (cls[k] === 2) ng++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const xx = x + dx, yy = y + dy; if (xx < 1 || yy < 1 || xx >= w - 1 || yy >= h - 1) continue;
         const j = yy * w + xx; if (!lab[j] && on(j)) { lab[j] = id; st.push(j); }
       }
     }
-    comps.push({ id, n, cx: sx / n, cy: sy / n, x0, y0, x1, y1, bw: x1 - x0 + 1, bh: y1 - y0 + 1 });
+    comps.push({ id, n, cx: sx / n, cy: sy / n, x0, y0, x1, y1, bw: x1 - x0 + 1, bh: y1 - y0 + 1, col: nr >= ng ? 1 : 2 });
   }
-  let R = null;
-  for (const c of comps) {
+  // Ring-Kamera: Doppel- und Triple-Ring zerfallen in einzelne Felder (dicke Drähte, dünne Ringe hinten) –
+  // die Felder zu den beiden Ringen zusammensetzen
+  const grp = opt.flat ? camRingGroups(comps, lab, w, h, cls) : null;
+  let R = grp ? grp.R : null;
+  if (!R) for (const c of comps) {
     const lim = opt.flat ? 9 : 4;   // Ring-Kamera: Board sehr flach im Bild
     if (c.n < 80 || c.bw < 24 || c.bh < 12 || c.bw > lim * c.bh || c.bh > lim * c.bw || c.n > .45 * c.bw * c.bh) continue;
     if (lab[Math.round(opt.flat ? (c.y0 + c.y1) / 2 : c.cy) * w + Math.round(opt.flat ? (c.x0 + c.x1) / 2 : c.cx)] === c.id) continue;   // ein Ring hat in der Mitte ein Loch
@@ -884,7 +1005,8 @@ function camFindBoard(I, F, opt = {}) {
   const DI = (x, y) => { if (!kI) return [x, y]; const dx = x - cxI, dy = y - cyI, f = 1 + kI * (dx * dx + dy * dy) / sI2; return [cxI + dx * f, cyI + dy * f]; };
   let T = null, PT0 = [], kI = 0;
   if (opt.flat) {
-    for (const c of comps) {
+    if (grp) T = grp.T;
+    else for (const c of comps) {
       if (c === R || c.n < 60 || c.x0 <= R.x0 || c.x1 >= R.x1 || c.y0 <= R.y0 || c.y1 >= R.y1 || c.bw < .35 * R.bw || c.bw > .85 * R.bw) continue;
       if (lab[Math.round((c.y0 + c.y1) / 2) * w + Math.round((c.x0 + c.x1) / 2)] === c.id) continue;
       if (!T || c.n > T.n) T = c;
@@ -907,6 +1029,8 @@ function camFindBoard(I, F, opt = {}) {
     let lo = bk - .02, hi = bk + .02;
     for (let it = 0; it < 24; it++) { const m1 = hi - .618 * (hi - lo), m2 = lo + .618 * (hi - lo); if (bad(m1) < bad(m2)) hi = m2; else lo = m1; }
     kI = (lo + hi) / 2;
+    // am Rand des Suchbereichs ist die Schätzung unzuverlässig (z. B. Darts im Ring) – dann ohne, der Feinabgleich bestimmt k selbst
+    if (kI > .26 || kI < -.46 || !(bad(kI) < .8 * bad(0))) kI = 0;
   }
   const P = und(P0, kI);
   const C = fitC(P);
@@ -928,7 +1052,18 @@ function camFindBoard(I, F, opt = {}) {
   if (opt.flat) {
     const C2 = PT0.length >= 120 ? fitC(und(PT0, kI)) : null, cc = C2 ? camConicCenter(C, C2) : null;
     if (CAM.debug) CAM.debug.push({ T: T && [T.bw, T.bh], cc, kI });
-    if (cc && cc[0] > R.x0 && cc[0] < R.x1 && cc[1] > R.y0 - .2 * R.bh && cc[1] < R.y1) [mx, my] = cc;
+    if (cc && cc[0] > R.x0 && cc[0] < R.x1 && cc[1] > R.y0 - .2 * R.bh && cc[1] < R.y1) {
+      [mx, my] = cc;
+      // genauer: das Bull selbst (rot-grüner Fleck nahe dieser Mitte) – im Bild verzerrt, darum Mitte im verzerrten Bild suchen
+      const [qx, qy] = DI(cc[0], cc[1]), r2 = .14 * Re;
+      let n = 0, sx = 0, sy = 0;
+      for (let y = Math.max(0, Math.floor(qy - r2)); y <= Math.min(h - 1, qy + r2); y++) for (let x = Math.max(0, Math.floor(qx - r2)); x <= Math.min(w - 1, qx + r2); x++) {
+        const i = y * w + x; if (!cls[i] || Math.hypot(x - qx, y - qy) > r2) continue;
+        const c = comps[lab[i] - 1]; if (!c || c === R || c === T || Math.max(c.bw, c.bh) > .3 * Re) continue;
+        n++; sx += x; sy += y;
+      }
+      if (n > .002 * Re * Re) [mx, my] = und([[sx / n, sy / n]], kI)[0];
+    }
   }
   if (CAM.debug) CAM.debug.push({ R: [R.cx, R.cy, R.bw, R.bh], e: [ex, ey], m: [mx, my], bn, Re });
   const H0 = camFromConic(C, mx, my); if (!H0) return dbg('Perspektive');
@@ -1226,6 +1361,7 @@ async function camToggle() {
     camRerender();
     return;
   }
+  if (await mcSeen()) return toast('Die Ring-Kameras sind noch nicht eingerichtet: Profil → Kamera-Erkennung → Ring-Kameras');
   // am PC: das Bild und die Treffer kommen vom Handy am Board
   if (camDesk()) { toast('Verbinde mit dem Handy …'); return camLinkView(true); }
   if (await camStart()) {
@@ -1236,7 +1372,8 @@ async function camToggle() {
 }
 
 /* ---------- Seite: einrichten und testen ---------- */
-async function camPage() {
+async function camPage(phone) {
+  if (!phone && await mcSeen()) return mcPage();   // Ring-Kameras stecken am PC: gleich dorthin (Zurück führt zur Handy-Seite)
   CAM.page = true; CAM.visit = []; CAM.calPts = [];
   show(`<div class="page cam-page">
     <div class="pagehead"><button class="iconbtn" onclick="camLeave()">${ic('back')}</button><div class="t"><span class="kicker">Beta</span><h1>Kamera-Erkennung</h1></div></div>
@@ -1536,7 +1673,7 @@ async function camLinkView(match) {
 const MC = { on: false, cams: [], cur: null, timer: 0, pend: [], page: false, lastReset: 0, devs: [], aligned: false };
 // Zustand, den jede Kamera für sich hat – vor der Arbeit mit einer Kamera in CAM eingesetzt (camUse)
 const CAM_KEYS = ['video', 'stream', 'cv', 'ctx', 'w', 'h', 'prev', 'ref', 'clean', 'mask', 'maskN', 'H', 'Hi', 'k1', 'dsx', 'dsy', 'crop', 'hull',
-  'pose', 'hi', 'hiK', 'hiRef', 'hiAt', 'onBoard', 'cal', 'dbg', 'still', 'moving', 'flat', 'vw', 'vh'];
+  'pose', 'hi', 'hiK', 'hiRef', 'hiAt', 'last3', 'nh', 'acc', 'onBoard', 'cal', 'dbg', 'still', 'moving', 'flat', 'vw', 'vh'];
 function camUse(c) {
   if (MC.cur === c) return;
   if (MC.cur) for (const k of CAM_KEYS) MC.cur[k] = CAM[k];
@@ -1546,54 +1683,88 @@ function camUse(c) {
 const mcHas = () => !!(APP.settings.camMulti && (APP.settings.camMulti.cams || []).some(c => c.cal));
 function mcSave() {
   if (MC.cur) camUse(MC.cur);
-  APP.settings.camMulti = { aligned: !!MC.aligned, cams: MC.cams.map(c => ({ id: c.id, label: c.label, cal: c.calRec || null })) };
+  const old = APP.settings.camMulti || {}, now = MC.cams.map(c => ({ id: c.id, label: c.label, cal: c.calRec || null }));
+  // Kameras, die gerade kein Bild liefern, nicht vergessen – ihre Kalibrierung gilt beim nächsten Start wieder
+  for (const c of old.cams || []) if (now.length < 3 && c.cal && (MC.fail || []).some(f => f.id === c.id)) now.push(c);
+  APP.settings.camMulti = { aligned: !!MC.aligned, picked: !!old.picked, cams: now };
   saveApp();
 }
+const mcWait = ms => new Promise(r => setTimeout(r, ms));
+async function mcList() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { return []; } }
+// Kamera-Liste. null = kein Zugriff (Grund in MC.err). Ist der Zugriff schon erlaubt, wird dafür keine Kamera geöffnet –
+// eine eben erst geschlossene Kamera ist unter Windows sonst kurz „belegt“
 async function mcDevices() {
-  try { const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); s.getTracks().forEach(t => t.stop()); }
-  catch (e) { return null; }
-  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  MC.err = '';
+  let devs = await mcList();
+  if (devs.some(d => d.label)) return devs;
+  try { const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); s.getTracks().forEach(t => t.stop()); await mcWait(300); }
+  catch (e) { MC.err = (e && e.name) || 'Error'; }
+  devs = await mcList();
+  if (devs.some(d => d.label)) return devs;   // erlaubt, nur die erste Kamera ist gerade belegt
+  return MC.err === 'NotFoundError' ? [] : MC.err ? null : devs;
 }
+const mcExt = devs => devs.filter(d => !/integr|facetime|built.?in|front|virtual|obs|droidcam|ir camera|hello/i.test(d.label));
+// hängen hier Ring-Kameras am PC? (nur wenn der Zugriff schon einmal erlaubt wurde – sonst sind die Namen leer)
+async function mcSeen() { return camDesk() && camSupported() && mcExt((await mcList()).filter(d => d.label)).length >= 2; }
 // Laptop-Webcam & Co. auslassen, wenn genug andere Kameras da sind
 function mcAutoPick(devs) {
-  const ext = devs.filter(d => !/integr|facetime|built.?in|front|virtual|obs|droidcam|ir camera|hello/i.test(d.label));
+  const ext = mcExt(devs);
   return (ext.length >= 2 ? ext : devs).slice(0, 3).map(d => d.deviceId);
 }
-async function mcOpen(id) {
-  // so hoch wie möglich; drei Kameras an einem USB-Anschluss schaffen das nicht immer → kleiner versuchen
-  for (const [w, h] of [[1920, 1080], [1280, 720], [640, 480]]) {
-    try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: id }, width: { ideal: w }, height: { ideal: h } } }); }
-    catch (e) { if (e && e.name === 'NotAllowedError') return null; }
+async function mcOpen(id, sizes = [[1920, 1080], [1280, 720], [640, 480]]) {
+  // so hoch wie möglich; drei Kameras an einem USB-Anschluss schaffen das nicht immer → kleiner versuchen.
+  // „Belegt“ ist oft nur kurz (gerade erst geschlossen) – darum mit Pause nochmal
+  for (let k = 0; k < 2; k++) {
+    for (const [w, h] of sizes) {
+      try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: id }, width: { ideal: w }, height: { ideal: h } } }); }
+      catch (e) { MC.err = (e && e.name) || 'Error'; if (MC.err === 'NotAllowedError') return null; await mcWait(250); }
+    }
+    await mcWait(600);
   }
   return null;
 }
+// Bild anzeigen und warten, bis wirklich eines kommt
+async function mcVideo(stream, dock) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = stream;
+  dock.appendChild(v);
+  v.play().catch(() => { });
+  for (let k = 0; k < 40 && !(v.videoWidth && v.readyState >= 2); k++) await mcWait(100);
+  if (v.videoWidth && v.readyState >= 2) return v;
+  v.remove(); return null;
+}
+const mcWhy = n => n === 'NotReadableError' || n === 'AbortError' ? 'belegt – ein anderes Programm oder ein anderer Browser-Tab benutzt sie' : n === 'leer' ? 'liefert kein Bild – andere USB-Buchse direkt am PC versuchen' : 'lässt sich nicht öffnen – Stecker prüfen';
+const mcFailText = () => { const F = MC.fail || [], why = [...new Set(F.map(f => mcWhy(f.err)))]; return `<b>${F.length === 1 ? 'Eine Kamera fehlt' : F.length + ' Kameras fehlen'}</b>: ${why.join(' · ')}`; };
 async function mcStart(o = {}) {
   if (MC.on) mcStop();
   camLinkClose(); if (CAM.on) camStop();
+  const gen = MC.gen = (MC.gen || 0) + 1, gone = () => gen !== MC.gen;   // zweimal getippt: nur der letzte Start zählt
+  MC.fail = [];
   let src = o.streams ? o.streams.map((s, i) => ({ stream: s, id: 'sim' + i, label: 'Test ' + (i + 1) })) : null;
   if (!src) {
     const devs = MC.devs = await mcDevices();
-    if (!devs) { camSay('Kamera nicht erlaubt – im Browser (Schloss neben der Adresse) freigeben'); return false; }
+    if (gone()) return false;
+    if (!devs) { camSay(MC.err === 'NotAllowedError' ? 'Kamera nicht erlaubt – im Browser (Schloss neben der Adresse) freigeben' : 'Die Kameras sind gerade belegt – andere Programme und Browser-Tabs mit Kamera schließen, dann nochmal.'); return false; }
     if (!devs.length) { camSay('Keine USB-Kameras gefunden – sind sie eingesteckt?'); return false; }
-    const want = o.ids || ((APP.settings.camMulti && APP.settings.camMulti.cams) || []).map(c => c.id).filter(id => devs.some(d => d.deviceId === id));
-    const ids = want.length ? want : mcAutoPick(devs);
-    src = [];
-    for (const id of ids.slice(0, 3)) {
-      const st = await mcOpen(id), d = devs.find(x => x.deviceId === id);
-      if (st) src.push({ stream: st, id, label: (d && d.label || 'Kamera').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '') });
-    }
-    if (!src.length) { camSay('Die Kameras lassen sich nicht öffnen – USB-Kabel prüfen und andere Programme mit Kamera schließen.'); return false; }
+    const cm = APP.settings.camMulti || {}, ids = (o.ids || (cm.cams || []).map(c => c.id)).filter(id => devs.some(d => d.deviceId === id));
+    // nicht von Hand gewählt: fehlende Kameras dazunehmen (beim letzten Mal war vielleicht eine nicht eingesteckt)
+    if (!o.ids && !cm.picked) for (const id of mcAutoPick(devs)) if (ids.length < 3 && !ids.includes(id)) ids.push(id);
+    src = ids.slice(0, 3).map((id, i) => { const d = devs.find(x => x.deviceId === id); return { id, label: ((d && d.label) || 'Kamera').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, ''), nr: i + 1 }; });
   }
   let dock = document.getElementById('mc-dock');
   if (!dock) { dock = document.createElement('div'); dock.id = 'mc-dock'; document.body.appendChild(dock); }
-  MC.cams = []; MC.cur = null;
+  const cams = [], drop = () => cams.forEach(c => { c.stream.getTracks().forEach(t => t.stop()); c.video.remove(); });
   for (const s of src) {
-    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = s.stream;
-    dock.appendChild(v);
-    try { await v.play(); } catch (e) { }
-    await new Promise(r => { if (v.videoWidth) r(); else v.onloadedmetadata = () => r(); setTimeout(r, 3000); });
-    MC.cams.push({ id: s.id, label: s.label, stream: s.stream, video: v, flat: true, onBoard: [], hi: [], hiK: 0, vw: v.videoWidth || 1280, vh: v.videoHeight || 720 });
+    let st = s.stream || await mcOpen(s.id), v = st ? await mcVideo(st, dock) : null;
+    // offen, aber schwarz/leer: meist reicht die USB-Leitung nicht für alle – mit kleinerem Bild nochmal
+    if (st && !v && !s.stream && !gone()) { st.getTracks().forEach(t => t.stop()); await mcWait(400); st = await mcOpen(s.id, [[1280, 720], [640, 480]].slice(cams.length ? 1 : 0)); v = st ? await mcVideo(st, dock) : null; if (st && !v) MC.err = 'leer'; }
+    if (gone()) { if (st) st.getTracks().forEach(t => t.stop()); if (v) v.remove(); drop(); return false; }
+    if (!v) { if (st) { st.getTracks().forEach(t => t.stop()); MC.err = 'leer'; } MC.fail.push({ id: s.id, label: 'Kamera ' + (s.nr || cams.length + 1), err: MC.err }); continue; }
+    const tr = st.getVideoTracks && st.getVideoTracks()[0];
+    if (tr && !s.stream) tr.onended = () => { if (MC.on && MC.cams.some(c => c.stream === st)) camSay('Eine Kamera wurde getrennt – Stecker prüfen und die Kameras neu starten.'); };
+    cams.push({ id: s.id, label: s.label, stream: st, video: v, flat: true, onBoard: [], hi: [], hiK: 0, vw: v.videoWidth, vh: v.videoHeight });
   }
+  if (!cams.length) { dock.remove(); camSay(mcFailText()); return false; }
+  MC.cams = cams; MC.cur = null;
   const saved = (APP.settings.camMulti && APP.settings.camMulti.cams) || [];
   MC.cams.forEach((c, i) => {
     const r = (saved.find(x => x.id === c.id) || (o.streams ? saved[i] : null) || {}).cal || null;
@@ -1627,19 +1798,26 @@ function mcTick() {
     if (!CAM.H || !CAM.video || !CAM.video.videoWidth) continue;
     const g = camGray(); if (!g) continue;
     if (!CAM.mask) CAM.mask = camMask();
-    if (!CAM.prev || !CAM.ref) { CAM.prev = CAM.ref = CAM.clean = g; CAM.hiRef = camHiGrab(); continue; }
-    const mot = camDiff(g, CAM.prev, 22).n;
+    if (!CAM.prev || !CAM.ref) { CAM.prev = CAM.ref = CAM.clean = g; CAM.hiRef = camHiGrab(); CAM.last3 = [g]; CAM.nh = []; continue; }
+    const mot = camDense(camDiff(g, CAM.prev, 22), CAM.w, CAM.h).n, lim = Math.max(6, CAM.maskN * .0006);
     CAM.prev = g;
-    if (mot > Math.max(6, CAM.maskN * .0004)) { CAM.moving = true; CAM.still = 0; c.moveAt = Date.now(); moved = true; continue; }
+    // Grundrauschen dieser Kamera: was sich in den Bildern der letzten Sekunden meistens ändert (gedeckelt – eine Hand ist viel mehr)
+    const nh = CAM.nh || (CAM.nh = []); nh.push(mot); if (nh.length > 40) nh.shift();
+    const fl = nh.length < 5 ? 0 : Math.min(CAM.maskN * .003, [...nh].sort((a, b) => a - b)[nh.length >> 1]);
+    if (mot > lim + 1.8 * fl) { CAM.moving = true; CAM.still = 0; CAM.last3 = []; c.moveAt = Date.now(); moved = true; continue; }
+    const l3 = CAM.last3 || (CAM.last3 = []); l3.push(g); if (l3.length > 4) l3.shift();
+    camAcc(l3.length === 1);
     if (++CAM.still < 3) continue;
-    if (CAM.moving || CAM.still % 5 === 0) { CAM.moving = false; camChange(g, ev => mcObs(c, ev)); }
+    if (CAM.moving || CAM.still % 5 === 0) { CAM.moving = false; camChange(camMean(l3), ev => mcObs(c, ev)); }
   }
   // hat eine Kamera Bewegung gesehen, schauen alle nach, sobald ihr Bild ruhig ist (ein Dart ist für manche zu klein für „Bewegung“)
   if (moved) for (const c of MC.cams) { if (c === MC.cur) CAM.moving = true; else c.moving = true; }
   // warten, bis alle Kameras den Wurf gemeldet haben (höchstens ~1 s), dann zusammenrechnen
   if (MC.pend.length) {
-    const age = Date.now() - MC.pend[0].t, act = MC.cams.filter(c => c.H).length, got = new Set(MC.pend.filter(o => o.p).map(o => o.c)).size;
-    if (MC.cams.every(c => !c.moveAt || Date.now() - c.moveAt > 300) && (age > 1000 || (age > 250 && got >= act))) mcFuse();
+    const age = Date.now() - MC.pend[0].t, act = MC.cams.filter(c => c.H).length, got = new Set(MC.pend.filter(o => o.p).map(o => o.c)).size, any = new Set(MC.pend.map(o => o.c)).size;
+    const quiet = MC.cams.every(c => !c.moveAt || Date.now() - c.moveAt > 300);
+    // eine unruhige Kamera (Rauschen, Flackern) darf die anderen nicht ewig aufhalten: ab zwei Meldungen nach 1,6 s trotzdem
+    if ((quiet && (age > 1000 || (age > 250 && got >= act))) || (age > 1600 && any >= Math.min(2, act))) mcFuse();
   }
 }
 // Ring-Kamera: ein Punkt über dem Board landet (auf die Board-Ebene gerechnet) weit hinter der Spitze, in Blickrichtung.
@@ -1775,7 +1953,8 @@ function mcAlign(D) {
       res.sort((a, b) => a.s - b.s);
       if (MC.log) MC.log.push({ align: MC.cams.indexOf(o.c), res: res.slice(0, 3).map(r => r.k + ':' + r.s.toFixed(1)) });
       const best = res[0], next = res[1];
-      if (!best || best.s > 12 || (next && next.s < 4 * best.s + 2)) continue;
+      // echte Kameras liegen nie so genau wie gerechnete: ein größerer Rest ist ok, wenn alle anderen Stufen viel schlechter passen
+      if (!best || (best.s > 12 ? best.s > 60 || !next || next.s < 6 * best.s : next && next.s < 4 * best.s + 2)) continue;
       if (best.k) { mcRotCam(o.c, best.k * 36); Object.assign(o, mcTerms(o, best.k * 36).reduce((a, t) => t.p ? { ...a, p: t.p, W: t.W } : { ...a, L: { n: t.n, c: t.c, w: t.w } }, {})); }
       o.c.calRec.al = true; changed = any = true;
       break;   // Bezug neu rechnen (jetzt mit dieser Kamera)
@@ -1849,7 +2028,13 @@ async function mcCalAuto() {
     camUse(c);
     const prev = CAM.Hi ? CAM.Hi.slice() : null;
     let res;
-    try { res = camFindBoard(camGrab(1400), camGrab(2000), { flat: true, prev }); } catch (e) { console.warn('Kalibrierung', e); res = { err: 1 }; }
+    for (let k = 0; k < 3; k++) {   // jedes Bild rauscht anders – bei Pech mit dem nächsten nochmal
+      if (k) await mcWait(150);
+      if (!MC.on) { CAM.busy = false; return; }
+      camUse(c);
+      try { res = camFindBoard(camGrab(1400), camGrab(2000), { flat: true, prev }); } catch (e) { console.warn('Kalibrierung', e); res = { err: 1 }; }
+      if (res && !res.err) break;
+    }
     if (!res || res.err) { msgs.push(`Kamera ${i + 1}: <b>Board nicht gefunden</b>`); continue; }
     if (!prev) keep = false;
     c.calRec = { pts: camCalFromH(res.Hn), k1: +res.k1.toFixed(4), vw: c.vw, vh: c.vh, al: !!(prev && c.calRec && c.calRec.al) };
@@ -1904,10 +2089,11 @@ async function mcPage() {
   if (!(await mcStart())) return;
   mcTiles();
   if (first || MC.wiz) return mcWizStart();   // beim ersten Mal führt der Assistent durch alles
-  if (MC.cams.every(c => c.calRec)) camPageInfo(MC.aligned ? 'Bereit – wirf einen Dart' : 'Bereit. Wirf einen Dart <b>außerhalb vom Bull</b> – daran richten sich die Kameras aufeinander aus.');
+  if (MC.fail.length) camPageInfo(mcFailText());
+  else if (MC.cams.every(c => c.calRec)) camPageInfo(MC.aligned ? 'Bereit – wirf einen Dart' : 'Bereit. Wirf einen Dart <b>außerhalb vom Bull</b> – daran richten sich die Kameras aufeinander aus.');
   else { camPageInfo(`${MC.cams.length} Kamera${MC.cams.length > 1 ? 's' : ''} gefunden – kalibriere …`); setTimeout(() => { if (MC.on && MC.page) mcCalAuto(); }, 1500); }
 }
-function mcLeave() { mcStop(); MC.page = false; MC.wiz = null; CAM.page = false; camPage(); }
+function mcLeave() { mcStop(); MC.page = false; MC.wiz = null; CAM.page = false; camPage(true); }
 function mcTiles() {
   const grid = document.getElementById('mc-grid'); if (!grid) return;
   grid.innerHTML = MC.cams.map((c, i) => `<div class="mc-tile" data-i="${i}" onclick="mcTap20(event, ${i})" style="aspect-ratio:${c.vw}/${c.vh}"><canvas class="mc-ov"></canvas><span class="mc-lab">Kamera ${i + 1}</span></div>`).join('');
@@ -1924,7 +2110,7 @@ async function mcChosen() {
   const ids = [...document.querySelectorAll('.mc-pick input:checked')].map(x => x.value).slice(0, 3);
   if (!ids.length) return camPageInfo('Mindestens eine Kamera wählen.');
   const old = (APP.settings.camMulti && APP.settings.camMulti.cams) || [];
-  APP.settings.camMulti = { aligned: false, cams: ids.map(id => ({ id, label: '', cal: (old.find(c => c.id === id) || {}).cal || null })) };
+  APP.settings.camMulti = { aligned: false, picked: true, cams: ids.map(id => ({ id, label: '', cal: (old.find(c => c.id === id) || {}).cal || null })) };
   saveApp(); mcPage();
 }
 // Netz und Treffer über jedes Kamerabild legen
@@ -2035,7 +2221,7 @@ function mcQuality(c) {
   return { mean: Math.round(mean), sd: Math.round(sd), sharp: +lap.toFixed(1), res: `${c.vw}×${c.vh}`, tips };
 }
 function mcWizStart() {
-  MC.wiz = { step: 0, q: MC.cams.map(mcQuality), t: Date.now() };
+  MC.wiz = { step: 0, q: MC.cams.map(mcQuality), t: Date.now() }; camPageInfo('');
   if (MC.cur) camUse(MC.cur);
   mcWizRender();
 }
@@ -2062,15 +2248,15 @@ function mcWizRender() {
   let body = '', acts = '';
   if (W.step === 0) {
     const q = W.q || [];
-    body = `<b>${MC.cams.length} Kamera${MC.cams.length === 1 ? '' : 's'} gefunden</b>${MC.cams.length < 3 ? '<p class="wiz-warn">Ein Ring hat meist drei Kameras – sind alle eingesteckt? Mit zwei geht es auch, aber verdeckte Spitzen werden seltener erkannt.</p>' : ''}
+    body = `<b>${MC.cams.length} Kamera${MC.cams.length === 1 ? '' : 's'} gefunden</b>${(MC.fail || []).length ? `<p class="wiz-warn">${mcFailText()}</p>` : MC.cams.length < 3 ? '<p class="wiz-warn">Ein Ring hat meist drei Kameras – sind alle eingesteckt? Mit zwei geht es auch, aber verdeckte Spitzen werden seltener erkannt.</p>' : ''}
       <div class="wiz-q">${MC.cams.map((c, i) => { const x = q[i]; return `<div><b>Kamera ${i + 1}</b><small>${esc(c.label || '')}${x ? ` · ${x.res}` : ''}</small>${!x ? '<em class="warn">kein Bild</em>' : x.tips.length ? x.tips.map(t => `<em class="warn">${esc(t)}</em>`).join('') : '<em class="ok">Bild gut</em>'}</div>`; }).join('')}</div>
       <p class="small mut">Siehst du in jedem Bild unten das ganze Board? Die Kameras sollen flach übers Board schauen, rundherum verteilt.</p>`;
-    acts = `<button class="btn ghost" onclick="MC.wiz.q=MC.cams.map(mcQuality);mcWizRender()">Nochmal prüfen</button><button class="btn" onclick="mcWizGo(1)">Weiter</button>`;
+    acts = `<button class="btn ghost" onclick="mcPage()">Kameras neu starten</button><button class="btn" onclick="mcWizGo(1)">Weiter</button>`;
   } else if (W.step === 1) {
     const bad = MC.cams.map((c, i) => c.calRec ? null : i + 1).filter(Boolean);
     body = `<b>Board leer machen und kalibrieren</b><p class="small">Alle Darts raus, Licht an. Jede Kamera sucht das Board selbst und rechnet die Linsen-Verzerrung heraus.</p>
       ${W.calTried && bad.length && !CAM.busy ? `<p class="wiz-warn">Nicht gefunden: Kamera ${bad.join(', ')}. Sieht sie das ganze Board (auch die Doppel-Ringe hinten)? Ist das Bild hell genug? Kein Dart, keine Hand im Bild?</p>` : ''}`;
-    acts = `<button class="btn" onclick="mcWizCal()" ${CAM.busy ? 'disabled' : ''}>${ic('target', 16)} ${W.calTried ? 'Nochmal kalibrieren' : 'Kalibrieren'}</button>`;
+    acts = `<button class="btn" onclick="mcWizCal()" ${CAM.busy ? 'disabled' : ''}>${ic('target', 16)} ${W.calTried ? 'Nochmal kalibrieren' : 'Kalibrieren'}</button>${W.calTried && !CAM.busy && bad.length && MC.cams.length - bad.length >= 2 ? `<button class="btn ghost" onclick="mcWizGo(MC.aligned ? 3 : 2)">Mit ${MC.cams.length - bad.length} Kameras weiter</button>` : ''}`;
   } else if (W.step === 2) {
     body = `<b>Einen Dart werfen – außerhalb vom Bull</b><p class="small">Am ersten Dart, den alle Kameras sehen, richten sie sich aufeinander aus. Im Bull geht das nicht (dort ist jede Drehung gleich).</p>
       ${Date.now() - W.t > 25000 ? '<p class="wiz-warn">Noch nichts? Den Dart ins Board stecken und kurz warten – oder einen zweiten Dart werfen.</p>' : ''}`;
@@ -2117,7 +2303,7 @@ function camDiag() {
   const st = APP.settings || {};
   return {
     an: !!(CAM.on || MC.on), modus: MC.on ? 'Ring' : CAMLINK.role ? 'Handy→PC (' + CAMLINK.role + ')' : CAM.on ? 'Handy' : 'aus',
-    handyKalibriert: !!st.camCal, ring: (st.camMulti && st.camMulti.cams || []).map((c, i) => ({ cam: i + 1, name: c.label || '', kalibriert: !!c.calRec, ausgerichtet: !!(c.calRec && c.calRec.al) })),
+    handyKalibriert: !!st.camCal, ring: (st.camMulti && st.camMulti.cams || []).map((c, i) => ({ cam: i + 1, name: c.label || '', kalibriert: !!c.cal, ausgerichtet: !!(c.cal && c.cal.al) })), fehler: (MC.fail || []).map(f => f.label + ': ' + f.err),
     laufend: MC.on ? MC.cams.map((c, i) => ({ cam: i + 1, aufloesung: `${c.vw}×${c.vh}`, kalibriert: !!c.calRec })) : CAM.on ? [{ aufloesung: `${CAM.vw || 0}×${CAM.vh || 0}` }] : [],
     ausgerichtet: !!MC.aligned, letzte: (CAMPACK.ev || []).slice(-40)
   };

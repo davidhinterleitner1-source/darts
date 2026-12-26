@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 106;
+const APP_BUILD = 107;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Ring-Kameras an echten Kameras verbessert: Das Board wird jetzt auch bei dünnen Ringen, dicken Drähten und steckenden Darts gefunden, Bildrauschen blockiert die Erkennung nicht mehr, belegte oder fehlende Kameras werden genau gemeldet, und die Seite öffnet am PC direkt die Ring-Kameras',
     'Live zuschauen per Link: im Match-Menü die Übertragung starten und den Link teilen – Freunde sehen Spielstand, Averages, Checkout-Wege und mit Kamera die Darts am Board live im Browser, ohne App und ohne Konto',
     'Freundesliga online: eine Saison mit Tabelle für bis zu 8 Freunde – Liga gründen, Code teilen, jeder spielt gegen jeden als Fernduell (X01 oder Cricket, auf Wunsch mit Rückrunde), Ergebnisse tragen sich selbst ein, am Ende Meister-Zeremonie mit Pokal und neue Saison.',
     'Die App gibt es jetzt auch auf Englisch: unter Profil → Sprache oder direkt bei der Anmeldung umschalten – Karriere, Zeitung, Interviews, Mails und alle Spiele sind komplett übersetzt, Zahlen und Daten im englischen Format.',
