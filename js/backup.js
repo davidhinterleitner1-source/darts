@@ -52,6 +52,9 @@ function syncWhenIdle() {
 })();
 
 /* ---------------- Daten sammeln & anwenden ---------------- */
+// Die Kamera-Einrichtung gehört zum Gerät: Ein geladener Stand bringt sie nur mit, wenn es hier noch keine gibt – sonst wäre am PC
+// der Kamera-Ring weg, sobald am Handy weitergespielt wurde. Und sie ist kein Spielstand: Kameras einrichten macht dieses Gerät nicht „neuer“
+const DEV_SET = ['camMulti', 'camCal', 'camAuto'];
 function collectBackup() {
   SYNC.quiet++;
   try {
@@ -92,6 +95,7 @@ function applyBackup(d) {
     }
     const app = Object.assign(defaultApp(), d.app);
     app.settings = Object.assign(defaultApp().settings, app.settings);
+    for (const k of DEV_SET) if (APP && APP.settings && APP.settings[k] != null) app.settings[k] = APP.settings[k];
     ok = ok && put(META_KEY, d.meta || {}) && put(APP_KEY, app) && put(PHOTO_KEY, d.photos || {});
     if (!ok) {
       for (const k of keys) kvDel(k);
@@ -129,10 +133,11 @@ async function packJSON(obj) {
 async function unpackJSON(enc, u8) { return JSON.parse(enc === 'gz' ? await gunzipBytes(u8) : new TextDecoder().decode(u8)); }
 function toB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 function fromB64(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-// Fingerabdruck des Spielstands ohne flüchtige Zeitstempel – verhindert unnötiges Hin- und Herladen
+// Fingerabdruck des Spielstands ohne flüchtige Zeitstempel und Kamera-Einrichtung – verhindert unnötiges Hin- und Herladen
 async function stateHash(d) {
+  const st = (d.app && d.app.settings) || {}, app = DEV_SET.some(k => k in st) ? { ...d.app, settings: Object.fromEntries(Object.entries(st).filter(([k]) => !DEV_SET.includes(k))) } : d.app;
   const meta = Object.fromEntries(Object.entries(d.meta || {}).map(([k, v]) => [k, v && typeof v === 'object' ? { ...v, updated: 0 } : v]));
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([d.app, d.slots, d.photos, meta])));
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([app, d.slots, d.photos, meta])));
   return toB64(new Uint8Array(buf));
 }
 function fmtKB(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }

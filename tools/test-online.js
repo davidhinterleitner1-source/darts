@@ -254,6 +254,31 @@ const step = async (name, fn) => { const n0 = fails.length; try { await Promise.
     const m = A.run('loadSlot(1) && S.money'); A.run('unloadCareer()');
     check(m === 9999, 'Gerät A hat den neueren Stand nicht geladen (Geld ' + m + ')');
   });
+  await step('Abgleich: Kamera-Einrichtung bleibt auf jedem Gerät und zählt nicht als neuer Stand', async () => {
+    const ring = { aligned: true, cams: [{ id: 'usb0', label: 'USB Camera', cal: { x: [1, 2, 3] } }] }, get = (D, k) => JSON.stringify(D.run(`APP.settings.${k}`) || null);
+    const money = (D, v) => { const m = D.run(`loadSlot(1) && (S.money${v ? ' = ' + v + ', save(), S.money' : ''})`); D.run('unloadCareer()'); return m; };
+    await A.run('acctSyncNow(true)'); await A2.run('acctSyncNow(true)'); await sleep(20);
+    // Ring am PC eingerichtet, danach am Handy weitergespielt: Der PC lädt den Stand vom Handy und behält den Ring
+    A.run(`APP.settings.camMulti = ${JSON.stringify(ring)}; saveApp()`); await sleep(20); money(A2, 6666); await A2.run('acctSyncNow(true)'); await A.run('acctSyncNow(true)');
+    check(money(A) === 6666 && get(A, 'camMulti') === JSON.stringify(ring), 'Kamera-Ring verschwindet, wenn am Handy weitergespielt wurde: ' + get(A, 'camMulti') + ' Geld ' + money(A));
+    A.run('delete APP.settings.camMulti; saveApp()'); await A.run('acctSyncNow(true)'); await sleep(20);
+    // am Handy weitergespielt, danach am PC nur den Kamera-Ring eingerichtet: Der Stand vom Handy gilt, der Ring bleibt
+    A2.run('APP.settings.camCal = [[1, 1]]; saveApp()'); money(A2, 7777); await A2.run('acctSyncNow(true)'); await sleep(20);
+    A.run(`APP.settings.camMulti = ${JSON.stringify(ring)}; APP.settings.camAuto = true; saveApp()`); await A.run('acctSyncNow(true)');
+    check(money(A) === 7777, 'Kamera-Einrichtung am PC hat den neueren Stand vom Handy überschrieben (Geld ' + money(A) + ')');
+    check(get(A, 'camMulti') === JSON.stringify(ring) && A.run('APP.settings.camAuto') === true, 'Kamera-Ring am PC ist nach dem Abgleich weg: ' + get(A, 'camMulti'));
+    check(JSON.stringify(A.run('JSON.parse(localStorage.getItem(APP_KEY)).settings.camMulti')) === JSON.stringify(ring), 'Kamera-Ring am PC nicht gespeichert');
+    check(get(A, 'camCal') === '[[1,1]]', 'Ohne eigene Handy-Kalibrierung gilt die mitgebrachte: ' + get(A, 'camCal'));
+    // und umgekehrt: Der PC spielt weiter, das Handy behält seine Kalibrierung
+    await sleep(20); A.run('APP.settings.camCal = [[9, 9]]; saveApp()'); money(A, 9999); await A.run('acctSyncNow(true)'); await A2.run('acctSyncNow(true)');
+    check(money(A2) === 9999 && get(A2, 'camCal') === '[[1,1]]', 'Handy-Kalibrierung überschrieben: ' + get(A2, 'camCal') + ' Geld ' + money(A2));
+    // neues Gerät (oder Browser-Daten gelöscht): die Einrichtung kommt aus dem Konto zurück
+    A2.run('delete APP.settings.camMulti; saveApp()'); money(A, 9998); await A.run('acctSyncNow(true)'); await A2.run('acctSyncNow(true)');
+    check(get(A2, 'camMulti') === JSON.stringify(ring), 'Einrichtung kommt nicht aus dem Konto zurück: ' + get(A2, 'camMulti'));
+    // nur an der Kamera etwas geändert: nichts hochzuladen
+    const at = DB.get('users/uA/sync/hdr').savedAt; await sleep(20); A.run('APP.settings.camMulti.aligned = false; saveApp()'); await A.run('acctSyncNow(true)');
+    check(DB.get('users/uA/sync/hdr').savedAt === at, 'Kamera-Änderung allein wurde als neuer Stand hochgeladen');
+  });
   await step('Abgleich: Fremdes Konto kann den Stand nicht lesen', async () => {
     let denied = false;
     try { await B.run(`FB.mods.D.getDoc(FB.mods.D.doc(FB.db, 'users', 'uA', 'sync', 'hdr'))`); } catch (e) { denied = e.code === 'permission-denied'; }

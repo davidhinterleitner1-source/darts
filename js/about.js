@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 109;
+const APP_BUILD = 110;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Ring-Kameras starten zuverlässig: Im Match, in Cricket, den Partyspielen und im Training gehen sie jetzt von selbst an. Klappt es nicht, bleibt der Grund stehen (zum Beispiel „Ein anderes Programm benutzt die Kameras“), und sobald sie frei sind, geht es von selbst weiter. Fehlt eine Kamera, spielst du mit den anderen und sie kommt später dazu. Die Kamera-Einrichtung bleibt am PC, auch wenn du am Handy weitergespielt hast',
     'Ring-Kameras: Fehlt beim Ziehen ein Dart, steht jetzt „Nur 2 Darts gesehen“ in der Leiste (Match, Cricket, Partyspiele, Training). Ein Tipp darauf holt die Aufnahme zurück, die erkannten Darts stehen wieder da, du trägst nur den fehlenden nach',
     'Ring-Kameras mit neuer Erkennung: Alle Kameras suchen jeden Dart jetzt gemeinsam im Raum. Dicht beieinander steckende, verdeckte und angestoßene Darts werden erkannt, Ziehen wird nicht mehr als Wurf gezählt, Abpraller lösen nichts aus, und die Ausrichtung stellt sich beim Start selbst nach. Ist ein Dart unsicher, steht ein Fragezeichen dabei und die andere Möglichkeit ist einen Tipp entfernt.',
     'Ring-Kameras an echten Kameras verbessert: Das Board wird jetzt auch bei dünnen Ringen, dicken Drähten und steckenden Darts gefunden, Bildrauschen blockiert die Erkennung nicht mehr, belegte oder fehlende Kameras werden genau gemeldet, und die Seite öffnet am PC direkt die Ring-Kameras',

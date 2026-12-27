@@ -155,7 +155,7 @@ async function camStart(stream) {
   CAM.on = true; CAM.prev = CAM.ref = CAM.mask = CAM.clean = CAM.hiRef = null; CAM.onBoard = []; CAM.moving = false; CAM.still = 0;
   camSetCal(APP.settings.camCal);
   clearInterval(CAM.timer); CAM.timer = setInterval(camTick, 110);
-  camLayout();
+  camLayout(); camRun();
   return true;
 }
 function camStop() {
@@ -163,7 +163,7 @@ function camStop() {
   if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
   CAM.stream = null; CAM.hi = []; CAM.hiRef = null; CAM.gcv = null;
   const dock = document.getElementById('cam-dock'); if (dock) dock.remove();
-  document.querySelectorAll('.cambtn').forEach(b => b.classList.remove('on'));
+  document.querySelectorAll('.cambtn').forEach(b => b.classList.remove('on')); camRun();
 }
 // Hinweis auf der Kamera-Seite, sonst als kurze Meldung
 function camSay(t) { const e = document.getElementById('cam-info'); if (e) e.innerHTML = t; else if (typeof toast === 'function') toast(String(t).replace(/<[^>]+>/g, '')); }
@@ -825,7 +825,7 @@ function camCalSave(pts) {
   camSetCal(APP.settings.camCal); camDraw();
 }
 async function camCalAuto() {
-  if (!CAM.on || !CAM.video || !CAM.video.videoWidth) { camSay('Erst die Kamera starten.'); return null; }
+  if (!CAM.on || !CAM.video || !CAM.video.videoWidth) { camSay('Noch kein Kamerabild da.'); return null; }
   if (CAM.busy) return null;
   CAM.busy = true; CAM.calibrating = false;
   camSay('Suche das Board …');
@@ -1077,7 +1077,7 @@ function camTrainVisit() {
 // Darts gezogen, bevor drei erkannt wurden (z. B. einer daneben): die Aufnahme so werten
 function camTrainPulled() { const D = (CAM.tv || []).slice(); if (!D.length) return; camTrainVisit(); camShort(D); }
 function camTrainStrip() {
-  if (!(CAM.on || MC.on || CAMLINK.role === 'view')) return '';
+  if (!(CAM.on || MC.on || CAMLINK.role === 'view')) return mcBar();
   const v = CAM.tv || [];
   return `${mcBar()}<div class="cam-trv">${ic('photo', 14)}<span>Kamera</span>${[0, 1, 2].map(k => `<b class="${v[k] ? 'dfix' : 'e'}" ${v[k] ? `onclick="camTvFix(${k})"` : ''}>${v[k] ? (v[k].m ? segLabel(v[k]) : '0') : '·'}</b>`).join('')}</div>`;
 }
@@ -1111,32 +1111,27 @@ function camHitLog(aim, b, pid) {
   saveApp();
 }
 function camBtn() {
-  if (!camSupported() || !(APP.settings.camCal || (camDesk() && mcHas()))) return '';
-  // im letzten Match liefen die Ring-Kameras: im nächsten von selbst wieder einschalten
-  if (MC.auto && !MC.on) { const t = MC.auto; MC.auto = 0; if (Date.now() - t < 3 * 36e5) setTimeout(() => { if (!MC.on && !CAM.on && camGameOn()) camToggle(); }, 500); }
-  return `<button class="cambtn ${CAM.on || MC.on ? 'on' : ''}" data-st="${MC.on ? MC.st : ''}" onclick="camToggle()" title="Kamera-Erkennung">${ic('photo')}</button>`;
+  if (!camSupported() || !(APP.settings.camCal || (camDesk() && (mcHas() || MC.seen)))) return '';
+  mcAuto();
+  return `<button class="cambtn ${CAM.on || MC.on || MC.up ? 'on' : ''}" data-st="${MC.up ? (MC.up.why ? 'bad' : 'cal') : MC.on ? MC.st : ''}" onclick="camToggle()" title="Kamera-Erkennung">${ic('photo')}</button>`;
+}
+// Sind die Ring-Kameras eingerichtet und stecken sie am PC, gehen sie in jedem Spiel von selbst an – bis man sie dort ausschaltet
+function mcAuto() {
+  if (MC.on || MC.up || CAM.on || CAMLINK.role || APP.settings.camAuto === false || !camDesk() || !mcHas() || Date.now() < (MC.autoAt || 0)) return;
+  MC.autoAt = Date.now() + 5000;   // nicht bei jedem Neuzeichnen
+  setTimeout(async () => { if (await mcSeen() && !MC.on && !MC.up && !CAM.on && !CAMLINK.role && APP.settings.camAuto !== false && camGameOn()) mcMatch(); }, 500);
 }
 function camOff() {
-  camLinkClose(); camStop(); mcStop(); toast('Kamera aus');
+  if (MC.on || MC.up) { APP.settings.camAuto = false; saveApp(); toast('Kameras aus – sie bleiben aus, bis du sie wieder einschaltest'); } else toast('Kamera aus');
+  camLinkClose(); camStop(); mcStop();
   for (const G of [typeof AM !== 'undefined' && AM, typeof CG !== 'undefined' && CG, typeof PG !== 'undefined' && PG]) if (G) G.camWait = false;   // wieder normal per OK/automatisch
 }
 async function camToggle() {
-  if (MC.on) return mcMenu();
+  if (MC.on || MC.up) return mcMenu();
   if (CAM.on || CAMLINK.role === 'view') return camOff();
   CAM.page = false;
-  // am PC mit eingerichteten Ring-Kameras (USB): die übernehmen
-  if (camDesk() && mcHas()) {
-    MC.page = false; toast('Ring-Kameras starten – das Board muss leer sein');
-    if (!(await mcStart())) return;
-    document.querySelectorAll('.cambtn').forEach(b => { b.classList.add('on'); b.dataset.st = 'cal'; });
-    camRerender();
-    const R = await mcSetup(); if (!R) return;
-    if (R.ask) return toast('Die Ring-Kameras sind noch nicht eingerichtet: Profil → Kamera-Erkennung → Ring-Kameras');
-    if (!R.ok) return toast('Board nicht gefunden – ist es leer und gut beleuchtet? Neuer Versuch: Kamera-Knopf → „Board ist leer“');
-    toast(`Kameras bereit (${MC.act.length}) – Darts werden eingetragen, die Aufnahme zählt beim Ziehen`);
-    return;
-  }
-  if (await mcSeen()) return toast('Die Ring-Kameras sind noch nicht eingerichtet: Profil → Kamera-Erkennung → Ring-Kameras');
+  if (camDesk() && mcHas()) { APP.settings.camAuto = true; saveApp(); return mcMatch(); }   // am PC mit eingerichteten Ring-Kameras (USB): die übernehmen
+  if (await mcSeen()) return mcNew();
   // am PC: das Bild und die Treffer kommen vom Handy am Board
   if (camDesk()) { toast('Verbinde mit dem Handy …'); return camLinkView(true); }
   if (await camStart()) {
@@ -1145,43 +1140,67 @@ async function camToggle() {
     camRerender();
   }
 }
+// USB-Kameras hängen am PC, sind aber noch nicht eingerichtet: Der Kamera-Knopf im Spiel führt hin, das Spiel wird dafür pausiert
+function mcNew() {
+  modal(`<span class="kicker">Ring-Kameras</span><h2>Kameras gefunden, aber noch nicht eingerichtet</h2>
+    <p class="mut">Das machst du einmal, es dauert etwa eine Minute: Board leer machen, die App führt dich durch. Danach gehen die Kameras in jedem Spiel von selbst an.</p>
+    <div class="cam-act"><button class="btn" onclick="mcGoNew()">Jetzt einrichten</button><button class="btn ghost" onclick="closeModal()">Später</button></div>`);
+}
+function mcGoNew() {
+  closeModal();
+  if (camCrOn()) crPause(); else if (camPgOn()) pgPause(); else if (camTrainOn()) { quitTraining(); if (TR) return; } else if (AM) pauseMatch();
+  mcPage();
+}
+// Ring-Kameras im Spiel einschalten und einstellen. Was gerade los ist, steht die ganze Zeit in der Leiste (mcBar)
+async function mcMatch(msg) {
+  MC.page = false; toast(msg || 'Kameras gehen an – bitte alle Darts aus dem Board nehmen');
+  if (!(await mcUp())) return;
+  camRerender(); mcShow();
+  const R = await mcSetup(); if (!R) return;
+  if (R.ask) return toast('Die App weiß noch nicht, wo die 20 ist – tippe auf „Die 20 fehlt noch“');
+  if (!R.ok) return toast('Board nicht gefunden – ist es leer und gut beleuchtet?');
+  toast('Kameras bereit – Darts werden eingetragen, die Aufnahme zählt beim Ziehen');
+  const no = mcGone(); if (no) toast(no);
+}
 
 /* ---------- Seite: einrichten und testen ---------- */
 async function camPage(phone) {
-  if (!phone && await mcSeen()) return mcPage();   // Ring-Kameras stecken am PC: gleich dorthin (Zurück führt zur Handy-Seite)
-  CAM.page = true; CAM.visit = []; CAM.calPts = [];
-  show(`<div class="page cam-page">
+  if (!phone && camDesk() && camSupported() && (mcHas() || await mcSeen())) return mcPage();   // am PC mit Kamera-Ring: gleich dorthin (Zurück führt zur Handy-Seite)
+  CAM.page = true; CAM.visit = []; CAM.calPts = []; const pc = camDesk();
+  show(`<div class="page cam-page" data-run="0">
     <div class="pagehead"><button class="iconbtn" onclick="camLeave()">${ic('back')}</button><div class="t"><span class="kicker">Beta</span><h1>Kamera-Erkennung</h1></div></div>
     <div class="cam-slot"></div>
     <div class="cam-info" id="cam-info">Kamera wird gestartet …</div>
-    <div class="cam-darts" id="cam-darts"></div>
-    <div class="cam-act">
+    ${pc ? `<div class="cam-act cam-ring one"><button class="btn" onclick="mcPage()">${ic('target', 16)} Ring-Kameras (USB, 3 Kameras)${mcHas() ? ' – eingerichtet' : ''}</button></div>` : ''}
+    <div class="cam-darts need" id="cam-darts"></div>
+    <div class="cam-act need">
       <button class="btn" onclick="camAutoCal()">${ic('target', 16)} Automatisch kalibrieren</button>
       <button class="btn ghost" onclick="camCalStart()">Von Hand</button>
     </div>
-    <div class="cam-act">
+    <div class="cam-act need">
       <button class="btn ghost" onclick="camClear()">Board ist leer</button>
       <button class="btn ghost" onclick="camRotate()">Netz drehen</button>
     </div>
-    <div class="cam-act cam-link">
-      <button class="btn ghost" onclick="camLinkCam()">${ic('photo', 16)} Handy ist die Kamera</button>
+    <div class="cam-act cam-link${pc ? ' one' : ''}">
+      ${pc ? '' : `<button class="btn ghost" onclick="camLinkCam()">${ic('photo', 16)} Handy ist die Kamera</button>`}
       <button class="btn ghost" onclick="camLinkView()">${ic('expand', 16)} Bild vom Handy</button>
     </div>
     <div class="cam-act cam-pack"><button class="btn ghost" onclick="camPackSave()">${ic('dl', 16)} Testpaket speichern</button></div>
-    ${camDesk() ? `<div class="cam-act cam-ring"><button class="btn" onclick="mcPage()">${ic('target', 16)} Ring-Kameras (USB, 3 Kameras)${mcHas() ? ' – eingerichtet' : ''}</button></div>` : ''}
     <p class="small mut cam-help">Handy aufrecht aufs Stativ, schräg seitlich vom Board (etwa 30–45° von der Seite, nicht genau von vorne – sonst verdecken die Flights die Spitzen), das ganze Board im Bild. Board leer machen und „Automatisch kalibrieren“ – die App findet das Board selbst und gleicht das Netz an allen Drähten ab. Bequem einrichten: am Handy „Handy ist die Kamera“, am PC „Bild vom Handy“ (gleiches Konto, gleiches WLAN). Erkannt wird immer am Handy in voller Bildqualität, der PC zeigt die Treffer. Im Match und im Training startest du die Kamera mit dem Kamera-Knopf oben – die Aufnahme zählt, sobald du die Darts ziehst; vorher kannst du jeden Dart antippen und korrigieren. Die Bilder bleiben auf deinen Geräten; „Testpaket speichern“ legt die letzten Kamerabilder als Datei ab, falls ein Dart falsch erkannt wurde.</p>
   </div>`);
   camPageSlots();
   // am PC (Maus statt Finger) nicht die eigene Webcam starten – dort holt man sich das Bild vom Handy
   if (camDesk()) return camPageInfo('<b>Am PC:</b> Stell das Handy ans Board, tippe dort „Handy ist die Kamera“ und klick hier auf <b>„Bild vom Handy“</b>. Hast du einen Kamera-Ring mit USB-Kameras: <b>„Ring-Kameras“</b>.');
   if (!camSupported()) return camPageInfo('Dieses Gerät erlaubt hier keine Kamera.');
-  if (!(await camStart())) return camPageInfo('Keine Kamera hier. Am PC: „Bild vom Handy“ antippen. Am Handy: Zugriff erlauben (Einstellungen → Darts Career bzw. Safari → Kamera) und die Seite neu öffnen.');
+  if (!(await camStart())) return camPageInfo('Die Kamera geht nicht an. Erlaube den Zugriff (Einstellungen → Darts Career bzw. Safari → Kamera), dann nochmal versuchen.<br><button class="btn" onclick="camPage(true)">Nochmal versuchen</button>');
   CAM.page = true; camLayout(); setTimeout(camLayout, 600);   // nach dem Einblenden der Seite neu ausrichten
   if (CAM.H) camPageInfo('Bereit – wirf einen Dart');
   else setTimeout(() => { if (CAM.on && CAM.page && !CAM.H) camCalAuto(); }, 1200);   // Bild erst scharf werden lassen
 }
 function camLeave() { CAM.page = false; camLinkClose(); document.body.classList.remove('cam-linked'); camStop(); go('profile'); }
 function camPageInfo(t) { const e = document.getElementById('cam-info'); if (e) e.innerHTML = t; }
+// Knöpfe, die ein Kamerabild brauchen, gibt es auf der Kamera-Seite erst, wenn eines da ist (class="need")
+function camRun() { document.querySelectorAll('.cam-page').forEach(p => { p.dataset.run = CAM.on || MC.on ? 1 : 0; }); }
 function camPageSlots() {
   const e = document.getElementById('cam-darts'); if (!e) return;
   const sum = CAM.visit.reduce((a, d) => a + (d.m ? (d.n === 25 ? (d.m === 2 ? 50 : 25) : d.n * d.m) : 0), 0);
@@ -1189,13 +1208,13 @@ function camPageSlots() {
     + `<b>${sum}</b>`;
 }
 function camClear() {
-  if (MC.on) return mcClear();
+  if (MC.page) return MC.on ? mcClear() : mcPage();
   if (CAMLINK.role === 'view') camLinkSend({ clear: 1 });
   CAM.ref = null; CAM.clean = null; CAM.prev = null; CAM.hiRef = null; CAM.onBoard = []; CAM.visit = []; CAM.dbg = null;
   camPageSlots(); camDraw(); camPageInfo('Bereit – wirf einen Dart'); camPackLater('leer', 400);
 }
 function camAutoCal() {
-  if (MC.on) return mcCalAuto();
+  if (MC.page) return MC.on ? mcCalAuto() : mcPage();
   if (CAMLINK.role === 'view') {
     if (camLinkSend({ autocal: 1 })) camPageInfo('Das Handy sucht das Board …');
     else camPageInfo('Noch keine Verbindung zum Handy.');
@@ -1444,65 +1463,87 @@ async function camLinkView(match) {
      • an kleinen Vorschaubildern erkennen, wann sich etwas bewegt und wann alles wieder ruhig ist (mcTick)
      • dann ein paar scharfe Bilder mitteln, auswerten lassen (mcEvaluate) und das Ergebnis ans Spiel geben (mcResult)
    ========================================================= */
-const MC = { on: false, cams: [], act: [], timer: 0, page: false, devs: [], aligned: false, gen: 0, st: 'off', g: null, shape: null, darts: [], late: [], few: null, miss: null, askN: 0, wait: new Map(), wk: null };
+const MC = { on: false, up: null, seen: false, cams: [], act: [], fail: [], starts: [], timer: 0, page: false, devs: [], aligned: false, gen: 0, st: 'off', g: null, shape: null, darts: [], late: [], few: null, miss: null, askN: 0, wait: new Map(), wk: null };
 // Zustand für die Anzeige: st → Text
-const MC_TXT = { cal: 'Kameras stellen sich ein …', ready: 'Bereit – wirf', calc: 'Wertet aus …', hand: 'Etwas ist vor dem Board', pull: 'Darts ziehen', bad: 'Kameras prüfen' };
+const MC_TXT = { cal: 'Kameras stellen sich ein …', ready: 'Bereit – wirf', calc: 'Wertet aus …', hand: 'Etwas ist vor dem Board', pull: 'Darts ziehen', bad: 'Board nicht gefunden', ask: 'Die 20 fehlt noch' };
 const camUse = c => { CAM.video = c.video; };   // die Bildprüfung im Assistenten arbeitet mit CAM.video
 const mcHas = () => !!(APP.settings.camMulti && (APP.settings.camMulti.cams || []).some(c => c.cal));
 const mcAl = c => !!(c.calRec && c.calRec.al);
-const mcNr = c => MC.cams.indexOf(c) + 1;
+const mcNr = c => c.nr || MC.cams.indexOf(c) + 1;
 function mcSave() {
-  const old = APP.settings.camMulti || {}, now = MC.cams.map(c => ({ id: c.id, label: c.label, cal: c.calRec || null }));
-  // Kameras, die gerade kein Bild liefern, nicht vergessen – ihre Kalibrierung gilt beim nächsten Start wieder
-  for (const c of old.cams || []) if (now.length < 3 && c.cal && (MC.fail || []).some(f => f.id === c.id)) now.push(c);
-  APP.settings.camMulti = { aligned: !!MC.aligned, picked: !!old.picked, cams: now, g: MC.g || null, shape: MC.shape || null };
+  const old = APP.settings.camMulti || {}, L = []; for (const c of MC.cams) L[mcNr(c) - 1] = { id: c.id, label: c.label, cal: c.calRec || null };
+  // Kameras, die gerade fehlen, nicht vergessen: Ihre Kalibrierung gilt beim nächsten Start wieder, und Kamera 2 bleibt Kamera 2
+  for (const f of MC.fail) { const c = (old.cams || []).find(x => x.id === f.id); if (c && c.cal && !L[f.nr - 1]) L[f.nr - 1] = c; }
+  APP.settings.camMulti = { aligned: !!MC.aligned, picked: !!old.picked, cams: L.filter(Boolean), g: MC.g || null, shape: MC.shape || null };
   saveApp();
 }
 const mcWait = ms => new Promise(r => setTimeout(r, ms));
 async function mcList() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { return []; } }
-// Kamera-Liste. null = kein Zugriff (Grund in MC.err). Ist der Zugriff schon erlaubt, wird dafür keine Kamera geöffnet –
+const camPerm = async () => { try { return (await navigator.permissions.query({ name: 'camera' })).state; } catch (e) { return ''; } };   // 'granted', 'prompt', 'denied' oder '' (unbekannt)
+// getUserMedia mit Zeitgrenze (0 = keine): Manche Treiber antworten nie, solange ein anderes Programm die Kamera hat. Kommt das Bild später doch noch, gleich wieder zumachen
+const mcGum = (video, ms) => new Promise((ok, no) => {
+  let late = false; const t = ms ? setTimeout(() => { late = true; no({ name: 'TimeoutError', message: 'keine Antwort' }); }, ms) : 0;
+  navigator.mediaDevices.getUserMedia({ audio: false, video }).then(s => { if (late) return s.getTracks().forEach(x => x.stop()); clearTimeout(t); ok(s); }, e => { clearTimeout(t); if (!late) no(e); });
+});
+// Fehler des Browsers → Grund (siehe MC_WHY). Der Wortlaut bleibt für den Fehlerbericht stehen
+function mcErr(e) {
+  const n = (e && e.name) || 'Error', m = String((e && e.message) || ''); MC.msg = m ? n + ': ' + m : n;
+  return MC.err = n === 'NotAllowedError' ? (/system/i.test(m) ? 'system' : /dismiss/i.test(m) ? 'ask' : 'deny') : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'none'
+    : n === 'TimeoutError' || /timeout/i.test(m) ? 'time' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'other';
+}
+// Kamera-Liste. Leer = keine da oder kein Zugriff (Grund in MC.err). Ist der Zugriff schon erlaubt, wird dafür keine Kamera geöffnet –
 // eine eben erst geschlossene Kamera ist unter Windows sonst kurz „belegt“
 async function mcDevices() {
   MC.err = '';
   let devs = await mcList();
+  if (!devs.length) { MC.err = 'none'; return devs; }
   if (devs.some(d => d.label)) return devs;
-  try { const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); s.getTracks().forEach(t => t.stop()); await mcWait(300); }
-  catch (e) { MC.err = (e && e.name) || 'Error'; }
+  const p = await camPerm(), up = MC.up; if (up && p === 'prompt') { up.ask = true; mcShow(); }   // der Browser fragt jetzt nach: auf die Antwort warten, so lange es dauert
+  try { const s = await mcGum(true, p === 'granted' ? 12000 : 0); s.getTracks().forEach(t => t.stop()); await mcWait(300); } catch (e) { mcErr(e); }
+  if (up) up.ask = false;
   devs = await mcList();
-  if (devs.some(d => d.label)) return devs;   // erlaubt, nur die erste Kamera ist gerade belegt
-  return MC.err === 'NotFoundError' ? [] : MC.err ? null : devs;
+  return !MC.err || devs.some(d => d.label) ? devs : [];   // Namen da: erlaubt, nur die erste Kamera ist gerade belegt
 }
 const mcExt = devs => devs.filter(d => !/integr|facetime|built.?in|front|virtual|obs|droidcam|ir camera|hello/i.test(d.label));
-// hängen hier Ring-Kameras am PC? (nur wenn der Zugriff schon einmal erlaubt wurde – sonst sind die Namen leer)
-async function mcSeen() { return camDesk() && camSupported() && mcExt((await mcList()).filter(d => d.label)).length >= 2; }
+// hängen hier Ring-Kameras am PC? (nur wenn der Zugriff schon einmal erlaubt wurde – sonst sind die Namen leer). MC.seen = letzte Antwort
+async function mcSeen() { return MC.seen = camDesk() && camSupported() && mcExt((await mcList()).filter(d => d.label)).length >= 2; }
 // Laptop-Webcam & Co. auslassen, wenn genug andere Kameras da sind
 function mcAutoPick(devs) {
   const ext = mcExt(devs);
   return (ext.length >= 2 ? ext : devs).slice(0, 3).map(d => d.deviceId);
 }
-async function mcOpen(id, sizes = [[1280, 720], [640, 480]]) {
-  // 1280 × 720 reicht für Zehntelmillimeter und läuft auch zu dritt an einem USB-Anschluss; sonst kleiner versuchen.
-  // „Belegt“ ist oft nur kurz (gerade erst geschlossen) – darum mit Pause nochmal
-  for (let k = 0; k < 2; k++) {
-    for (const [w, h] of sizes) {
-      try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: id }, width: { ideal: w }, height: { ideal: h } } }); }
-      catch (e) { MC.err = (e && e.name) || 'Error'; if (MC.err === 'NotAllowedError') return null; await mcWait(250); }
-    }
-    await mcWait(600);
-  }
-  return null;
+/* Welche Kameras sollen laufen? Die gespeicherten in ihrer Reihenfolge – so bleibt Kamera 2 immer Kamera 2. Fehlt eine oder kennt der
+   Browser sie unter neuem Namen (Browser-Daten gelöscht, anderer Browser), rückt eine andere nach – außer man hat selbst gewählt */
+function mcPick(devs) {
+  const cm = APP.settings.camMulti || {}, old = (cm.cams || []).slice(0, 3).map(c => c.id), dev = id => devs.find(d => d.deviceId === id);
+  const free = (cm.picked && old.some(id => dev(id)) ? [] : old.length ? mcExt(devs).map(d => d.deviceId) : mcAutoPick(devs)).filter(id => !old.includes(id));
+  const ids = old.map(id => dev(id) ? id : free.shift() || id); while (ids.length < 3 && free.length) ids.push(free.shift());
+  return ids.map((id, i) => ({ id, nr: i + 1, label: ((dev(id) || {}).label || 'Kamera').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, ''), err: dev(id) ? '' : 'none' }));
 }
-// Bild anzeigen und warten, bis wirklich eines kommt
-async function mcVideo(stream, dock) {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = stream;
-  dock.appendChild(v);
-  v.play().catch(() => { });
+// eine Kamera öffnen und warten, bis wirklich ein Bild kommt. null = ging nicht (Grund in MC.err)
+async function mcOpen(s, dock, w, h) {
+  let st; MC.err = MC.msg = '';
+  try { st = s.stream || await mcGum({ deviceId: { exact: s.id }, width: { ideal: w }, height: { ideal: h } }, 12000); } catch (e) { mcErr(e); return null; }
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = st; dock.appendChild(v); v.play().catch(() => { });
   for (let k = 0; k < 40 && !(v.videoWidth && v.readyState >= 2); k++) await mcWait(100);
-  if (v.videoWidth && v.readyState >= 2) return v;
-  v.remove(); return null;
+  if (v.videoWidth && v.readyState >= 2) return { st, v };
+  mcShut({ st, v }); MC.err = 'black'; MC.msg = 'kein Bild'; return null;
 }
-const mcWhy = n => n === 'NotReadableError' || n === 'AbortError' ? 'belegt – ein anderes Programm oder ein anderer Browser-Tab benutzt sie' : n === 'leer' ? 'liefert kein Bild – andere USB-Buchse direkt am PC versuchen' : 'lässt sich nicht öffnen – Stecker prüfen';
-const mcFailText = () => { const F = MC.fail || [], why = [...new Set(F.map(f => mcWhy(f.err)))]; return `<b>${F.length === 1 ? 'Eine Kamera fehlt' : F.length + ' Kameras fehlen'}</b>: ${why.join(' · ')}`; };
+const mcShut = r => { if (r) { r.st.getTracks().forEach(t => t.stop()); r.v.remove(); } };
+// offene Kamera übernehmen
+function mcPlug(c, r, real) {
+  const v = r.v, tr = r.st.getVideoTracks && r.st.getVideoTracks()[0];
+  Object.assign(c, { stream: r.st, video: v, vw: v.videoWidth, vh: v.videoHeight, nh: [], q: 0, fr: null, fr0: null, frAt: Date.now(), dead: false, sm: null, cap: null });
+  if (v.requestVideoFrameCallback) { c.fr = 0; const f = () => { if (c.dead || c.video !== v) return; c.fr++; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }   // zählt echte neue Bilder – je nach USB-Anschluss kommen 10 bis 30 in der Sekunde
+  if (tr && real) tr.onended = () => { if (c.video === v) mcLost(c); };
+  return c;
+}
+// Warum fehlt eine einzelne Kamera?
+const MC_ERR = { busy: 'belegt – ein anderes Programm benutzt sie', time: 'antwortet nicht – Stecker kurz abziehen und wieder anstecken', black: 'liefert kein Bild – andere USB-Buchse direkt am PC versuchen', none: 'nicht angesteckt', other: 'lässt sich nicht öffnen – Stecker prüfen' };
+const MC_WAIT = 'wieder da – rechnet mit, sobald das Board leer ist';
+const mcFailText = () => MC.fail.map(f => f.back ? `<b>Kamera ${f.nr}:</b> ${MC_WAIT}` : `<b>Kamera ${f.nr} fehlt:</b> ${MC_ERR[f.err] || MC_ERR.other}`).join('<br>');
+// alles, was gerade nicht mitrechnet ('' = alle da)
+const mcGone = () => [mcFailText(), ...MC.cams.filter(c => c.dead || !c.x).map(c => `<b>Kamera ${mcNr(c)}:</b> ${c.back ? MC_WAIT : c.dead ? 'liefert kein Bild mehr – Stecker prüfen, dann kommt sie von selbst zurück' : 'findet das Board nicht'}`)].filter(Boolean).join('<br>');
 
 /* ---------- Rechen-Faden ---------- */
 // Auftrag an js/ring.js. T = Bildpuffer, die ohne Kopieren übergeben werden. Ohne Worker wird direkt gerechnet.
@@ -1528,62 +1569,166 @@ async function mcWorker() {
 }
 
 /* ---------- Starten und stoppen ---------- */
+/* Kameras öffnen, ein Anlauf. true = sie laufen (wer fehlt, steht in MC.fail) · false = keine ging auf (Grund in MC.why) · null = abgebrochen
+   oder neu gestartet. Mit Ausdauer startet mcUp. */
 async function mcStart(o = {}) {
   if (MC.on) mcStop();
   camLinkClose(); if (CAM.on) camStop();
-  const gen = MC.gen = MC.gen + 1, gone = () => gen !== MC.gen;   // zweimal getippt: nur der letzte Start zählt
-  MC.fail = [];
-  let src = o.streams ? o.streams.map((s, i) => ({ stream: s, id: 'sim' + i, label: 'Test ' + (i + 1) })) : null;
-  if (!src) {
-    const devs = MC.devs = await mcDevices();
-    if (gone()) return false;
-    if (!devs) { camSay(MC.err === 'NotAllowedError' ? 'Kamera nicht erlaubt – im Browser (Schloss neben der Adresse) freigeben' : 'Die Kameras sind gerade belegt – andere Programme und Browser-Tabs mit Kamera schließen, dann nochmal.'); return false; }
-    if (!devs.length) { camSay('Keine USB-Kameras gefunden – sind sie eingesteckt?'); return false; }
-    const cm = APP.settings.camMulti || {}, ids = (o.ids || (cm.cams || []).map(c => c.id)).filter(id => devs.some(d => d.deviceId === id));
-    // nicht von Hand gewählt: fehlende Kameras dazunehmen (beim letzten Mal war vielleicht eine nicht eingesteckt)
-    if (!o.ids && !cm.picked) for (const id of mcAutoPick(devs)) if (ids.length < 3 && !ids.includes(id)) ids.push(id);
-    src = ids.slice(0, 3).map((id, i) => { const d = devs.find(x => x.deviceId === id); return { id, label: ((d && d.label) || 'Kamera').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, ''), nr: i + 1 }; });
-  }
+  const gen = MC.gen = MC.gen + 1, gone = () => gen !== MC.gen, t0 = Date.now(), up = MC.up;   // zweimal getippt: nur der letzte Start zählt
+  MC.fail = []; MC.why = MC.err = MC.msg = '';
+  let all;
+  if (o.streams) all = o.streams.map((s, i) => ({ stream: s, id: 'sim' + i, nr: i + 1, label: 'Test ' + (i + 1) }));
+  else { const devs = await mcDevices(); if (gone()) return null; MC.devs = devs; all = devs.length ? mcPick(devs) : []; }
+  const src = all.filter(s => !s.err);
+  if (!src.length) { MC.why = MC.err || 'none'; mcStartNote(t0); return false; }
   let dock = document.getElementById('mc-dock');
   if (!dock) { dock = document.createElement('div'); dock.id = 'mc-dock'; document.body.appendChild(dock); }
-  const cams = [], drop = () => cams.forEach(c => { c.stream.getTracks().forEach(t => t.stop()); c.video.remove(); });
-  for (const s of src) {
-    let st = s.stream || await mcOpen(s.id), v = st ? await mcVideo(st, dock) : null;
-    // offen, aber schwarz/leer: meist reicht die USB-Leitung nicht für alle – mit kleinerem Bild nochmal
-    if (st && !v && !s.stream && !gone()) { st.getTracks().forEach(t => t.stop()); await mcWait(400); st = await mcOpen(s.id, cams.length ? [[640, 480]] : undefined); v = st ? await mcVideo(st, dock) : null; if (st && !v) MC.err = 'leer'; }
-    if (gone()) { if (st) st.getTracks().forEach(t => t.stop()); if (v) v.remove(); drop(); return false; }
-    if (!v) { if (st) { st.getTracks().forEach(t => t.stop()); MC.err = 'leer'; } MC.fail.push({ id: s.id, label: 'Kamera ' + (s.nr || cams.length + 1), err: MC.err }); continue; }
-    const c = { id: s.id, label: s.label, stream: st, video: v, vw: v.videoWidth, vh: v.videoHeight, nh: [], q: 0, fr: null, frAt: Date.now() }, tr = st.getVideoTracks && st.getVideoTracks()[0];
-    if (v.requestVideoFrameCallback) { c.fr = 0; const f = () => { c.fr++; if (!c.dead) v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }   // zählt echte neue Bilder – je nach USB-Anschluss kommen 10 bis 30 in der Sekunde
-    if (tr && !s.stream) tr.onended = () => mcLost(c);
-    cams.push(c);
+  // War zuletzt alles belegt: erst nur an einer nachsehen, jedes Mal an einer anderen – das geht schnell und stört das andere Programm nicht
+  const look = up && (up.why === 'busy' || up.why === 'time') ? up.n % src.length : -1, order = look < 0 ? src : [...src.slice(look), ...src.slice(0, look)];
+  for (let k = 0; k < 3; k++) {
+    const L = order.filter(s => !s.r && !(k && s.stream) && !(k > 1 && s.err === 'black')); if (!L.length || (k && L.length === src.length && !L.some(s => s.err === 'black'))) break;   // alle zu: hier nicht weiter probieren
+    if (k) await mcWait(500);
+    for (const s of L) {
+      if (gone()) break;
+      if (up) { Object.assign(up, { nr: s.nr, of: all.length, since: Date.now() }); mcShow(); }
+      // 1280 × 720 reicht für Zehntelmillimeter. „Belegt“ ist oft nur kurz, darum nochmal; offen, aber schwarz: Die USB-Leitung reicht nicht für alle, also ein kleineres Bild
+      s.r = await (k === 2 || s.err === 'black' ? mcOpen(s, dock, 640, 480) : mcOpen(s, dock, 1280, 720)); s.err = s.r ? '' : MC.err; s.msg = MC.msg;
+      if (['deny', 'ask', 'system'].includes(s.err)) break;   // ohne Erlaubnis geht auch keine andere auf
+      if (look >= 0 && !k && s === order[0] && s.err && !gone()) { dock.remove(); MC.fail = up.fail; MC.why = s.err; mcStartNote(t0); return false; }
+    }
+    if (gone()) { src.forEach(s => mcShut(s.r)); return null; }
   }
-  if (!cams.length) { dock.remove(); camSay(mcFailText()); return false; }
+  const cams = src.filter(s => s.r).map(s => mcPlug({ id: s.id, nr: s.nr, label: s.label }, s.r, !s.stream));
+  MC.fail = all.filter(s => !s.r).map(s => ({ id: s.id, nr: s.nr, label: s.label, err: s.err || MC.err || 'other', msg: s.msg || '' }));
+  if (!cams.length) { dock.remove(); MC.why = ['deny', 'system', 'ask', 'busy', 'time', 'black'].find(e => MC.fail.some(f => f.err === e)) || MC.fail[0].err; mcStartNote(t0); return false; }
   await mcWorker();
-  if (gone()) { drop(); return false; }
+  if (gone()) { src.forEach(s => mcShut(s.r)); return null; }
   const cm = APP.settings.camMulti || {}, saved = cm.cams || [];
-  Object.assign(MC, { cams, act: [], on: true, ready: false, calib: false, busy: false, moved: false, takeout: 0, hand: 0, handAt: 0, again: 0, tries: 0, nd: 0, darts: [], late: [], shots: null, quietAt: 0, busyAt: 0, told: false, tickAt: 0, openAt: Date.now(), auto: 0, stuck: 0, failAt: 0, ask: false, g: cm.g || null, shape: cm.shape || null, st: 'cal', few: null, miss: null });
+  Object.assign(MC, { cams, act: [], on: true, ready: false, calib: false, busy: false, moved: false, takeout: 0, hand: 0, handAt: 0, again: 0, tries: 0, nd: 0, darts: [], late: [], shots: null, quietAt: 0, busyAt: 0, told: false, tickAt: 0, openAt: Date.now(), stuck: 0, failAt: 0, ask: false, g: cm.g || null, shape: cm.shape || null, st: 'cal', few: null, miss: null });
   MC.cams.forEach((c, i) => { c.calRec = (saved.find(x => x.id === c.id) || (o.streams ? saved[i] : null) || {}).cal || null; mcApply(c); });
   MC.aligned = MC.cams.some(c => c.calRec) && MC.cams.filter(c => c.calRec).every(mcAl);
   clearInterval(MC.timer); MC.timer = setInterval(mcTick, 40);
-  return true;
+  MC.fail.forEach(f => { if (f.err === 'busy' || f.err === 'none') mcRejoin(f); });   // wer noch fehlt, kommt später dazu
+  mcStartNote(t0); return true;
 }
-// eine Kamera liefert nichts mehr (abgesteckt, eingefroren): mit den anderen weitermachen
-function mcLost(c) {
-  if (!MC.on || c.dead || !MC.cams.includes(c)) return;
-  c.dead = true; camSay(`Kamera ${mcNr(c)} liefert kein Bild mehr – ich mache mit den anderen weiter. Stecker prüfen und die Kameras neu starten.`);
+// Startversuche fürs Testpaket und den Fehlerbericht aufheben (gleiche hintereinander nur einmal)
+function mcStartNote(t0) {
+  const e = { an: MC.on ? MC.cams.length : 0, why: MC.why, fail: MC.fail.map(f => f.nr + ' ' + (f.msg || f.err)).join(' | ') || (MC.on ? '' : MC.msg) }, L = MC.starts, p = L[L.length - 1];
+  if (p && !e.an && p.why === e.why && p.fail === e.fail) { p.x++; p.bis = Date.now(); return; }
+  L.push({ t: t0, ms: Date.now() - t0, x: 1, ...e }); if (L.length > 12) L.shift();
 }
 function mcStop() {
   clearInterval(MC.timer); MC.timer = 0; MC.gen++;
   for (const c of MC.cams) { c.dead = true; if (c.stream) c.stream.getTracks().forEach(t => t.stop()); if (c.video) c.video.remove(); }
+  for (const c of [...MC.cams, ...MC.fail]) { mcShut(c.back); c.back = null; }
   if (MC.on) CAM.video = null;
   if (MC.wk) { MC.wk.terminate(); MC.wk = null; }
   for (const f of MC.wait.values()) f({ err: 'aus' });
   MC.wait.clear();
-  Object.assign(MC, { cams: [], act: [], on: false, ready: false, busy: false, calib: false, darts: [], late: [], shots: null, st: 'off' });
+  Object.assign(MC, { up: null, cams: [], act: [], on: false, ready: false, busy: false, calib: false, darts: [], late: [], shots: null, st: 'off', shown: '' });
   const d = document.getElementById('mc-dock'); if (d) d.remove();
-  document.querySelectorAll('.cambtn').forEach(b => { b.classList.remove('on'); b.dataset.st = ''; });
-  const s = document.getElementById('mc-st'); if (s) s.remove();
+  mcShow();
+}
+
+/* ---------- Kamera fällt aus ---------- */
+// Eine Kamera liefert nichts mehr (Wackelkontakt, eingefroren): mit den anderen weitermachen und nachsehen, ob sie wiederkommt.
+// Sind alle weg (Ring abgesteckt, ein anderes Programm hat sie übernommen), neu starten, sobald es wieder geht
+function mcLost(c) {
+  if (!MC.on || c.dead || !MC.cams.includes(c)) return;
+  c.dead = true; camPackEv({ lost: mcNr(c) });
+  if (MC.cams.every(x => x.dead)) return void (MC.page ? mcPage() : mcMatch('Die Kameras liefern kein Bild mehr – ich starte sie neu, sobald es geht'));
+  camSay(`Kamera ${mcNr(c)} liefert kein Bild mehr – ich mache mit den anderen weiter. Stecker prüfen, dann kommt sie von selbst zurück.`);
+  mcRejoin(c);
+}
+// Eine Kamera fehlt (c = Kamera oder Eintrag aus MC.fail): nachsehen, ob sie ein Bild liefert – immer seltener, denn jeder Versuch stört auch die anderen am selben Kabel
+async function mcRejoin(c) {
+  const gen = MC.gen, off = () => gen !== MC.gen; let p = 4000; if (c.stream) c.stream.getTracks().forEach(t => t.stop());
+  while (!off()) {
+    await mcWait(p); if (off() || document.hidden || MC.calib || !(await mcList()).some(d => d.deviceId === c.id)) continue;
+    const dock = document.getElementById('mc-dock'); if (off() || !dock) return;
+    const r = await mcOpen({ id: c.id }, dock, 1280, 720); if (off()) return mcShut(r);
+    if (!r) { p = Math.min(60000, p * 2); continue; }
+    c.back = r; if (MC.ready && !MC.busy && !MC.moved && !MC.nd && !MC.darts.length) mcTakeBack(); return;
+  }
+}
+// Mitrechnen darf sie erst, wenn das Board leer ist: Sie hat nicht gesehen, was inzwischen stecken blieb
+function mcTakeBack() {
+  const L = [...MC.cams, ...MC.fail].filter(c => c.back); if (!L.length) return;
+  for (const c of L) {
+    const r = c.back, f = MC.fail.indexOf(c), k = f < 0 ? c : { id: c.id, nr: c.nr, label: c.label, calRec: (((APP.settings.camMulti || {}).cams || []).find(x => x.id === c.id) || {}).cal || null }; c.back = null;
+    if (f < 0) c.video.remove(); else { MC.fail.splice(f, 1); MC.cams.push(k); MC.cams.sort((a, b) => a.nr - b.nr); }
+    mcPlug(k, r, true); mcApply(k); camPackEv({ back: k.nr }); toast(`Kamera ${k.nr} ist wieder da`);
+  }
+  if (MC.wiz) MC.wiz.q = MC.cams.map(mcQuality); if (MC.page) mcTiles();
+  setTimeout(() => mcSetup().then(R => { if (MC.page && R && !MC.wiz) R.ok ? mcReady() : mcTuned(R); }), 0);
+}
+
+/* ---------- Starten mit Ausdauer ---------- */
+/* Geht keine Kamera auf (ein anderes Programm hat sie, Stecker ab, Zugriff gesperrt), bleibt der Grund stehen – auf der Kamera-Seite
+   als Kasten, im Spiel als Leiste –, und die App probiert es von selbst weiter, bis die Kameras laufen.
+   MC.up = { why: Grund ('' = startet gerade), nr/of/since: Kamera, die dran ist, ask: der Browser fragt nach, go: sofort nochmal } */
+const MC_WHY = {   // Grund: [Leiste im Spiel, Überschrift, was tun]
+  busy: ['Kameras belegt', 'Ein anderes Programm benutzt die Kameras', 'Meistens ist das Autodarts, sonst OBS, Zoom oder ein zweiter Browser. Beende es ganz, auch unten rechts neben der Uhr – dort läuft es oft weiter. <b>Sobald die Kameras frei sind, geht es hier von selbst weiter.</b>'],
+  time: ['Kameras antworten nicht', 'Die Kameras antworten nicht', 'Läuft noch ein anderes Programm mit Kamera, zum Beispiel Autodarts? Beende es. Hilft das nicht: Stecker kurz abziehen und wieder anstecken. <b>Danach geht es hier von selbst weiter.</b>'],
+  black: ['Kein Kamerabild', 'Die Kameras liefern kein Bild', 'Stecker kurz abziehen und wieder anstecken, am besten direkt am PC statt an einem Verteiler. <b>Danach geht es hier von selbst weiter.</b>'],
+  none: ['Kein Kamera-Ring', 'Keine USB-Kamera gefunden', 'Ist der Kamera-Ring am PC angesteckt? <b>Sobald der PC die Kameras sieht, geht es hier von selbst weiter.</b>'],
+  deny: ['Kameras gesperrt', 'Dein Browser sperrt die Kameras', 'Klick links neben der Adresse auf das kleine Symbol und stell „Kamera“ auf „Zulassen“. <b>Danach geht es hier von selbst weiter.</b> Falls nicht, lade die Seite neu.'],
+  ask: ['Kameras erlauben', 'Darf die App die Kameras benutzen?', 'Klick auf „Nochmal versuchen“ und dann oben links auf „Zulassen“.'],
+  system: ['Kameras gesperrt', 'Dein PC sperrt die Kameras', 'In Windows: Einstellungen → Datenschutz → Kamera. Schalte dort den Zugriff ein, auch für Desktop-Apps. <b>Danach geht es hier von selbst weiter.</b>'],
+  other: ['Kameras starten nicht', 'Die Kameras starten nicht', 'Beende andere Programme mit Kamera, zieh den Stecker kurz ab und steck ihn wieder an. <b>Danach geht es hier von selbst weiter.</b>']
+};
+async function mcUp() {
+  if (MC.on) mcStop();
+  const up = MC.up = { why: '', n: 0, fail: [] }, here = () => MC.up === up && (MC.page ? !!document.querySelector('#app .mc-page') : camGameOn());
+  // Seite oder Spiel verlassen: aufhören, auch mitten im Öffnen. Im nächsten Spiel geht es weiter (mcAuto)
+  const leave = () => { if (MC.up !== up) return; if (MC.page) MC.wiz = null; Object.assign(MC, { page: false, autoAt: 0 }); mcStop(); };
+  const t = setInterval(() => { if (MC.up !== up) return; if (!here()) leave(); else if (mcUpHTML() !== up.h) mcShow(); }, 500);   // antwortet eine Kamera lange nicht, steht das auch da
+  try {
+    while (here()) {
+      up.n++; up.go = false; mcShow(); const r = await mcStart(); if (MC.up !== up) return false;
+      if (r) { MC.up = null; return true; }
+      if (r === null) break;
+      up.nr = 0; if (up.go) { await mcWait(300); continue; }   // währenddessen „Nochmal“ getippt oder etwas angesteckt: gleich noch ein Anlauf
+      up.why = MC.why; up.fail = MC.fail; mcShow(); await mcUpWait(up, here);
+    }
+  } finally { clearInterval(t); }
+  leave(); return false;
+}
+// Pause bis zum nächsten Versuch: 3 Sekunden, nach ein paar Minuten 10. Sofort geht es bei „Nochmal“, wenn etwas angesteckt wird oder man auf diese Seite zurückkommt.
+// Fehlt die Erlaubnis, wird nicht ständig neu gefragt, sondern gewartet, bis sie da ist
+async function mcUpWait(up, here) {
+  const n = up.n < 40 ? 12 : 40;
+  for (let k = 1; here() && !up.go; k++) {
+    await mcWait(250); if (k % n || document.hidden) continue;
+    if ((up.why !== 'deny' && up.why !== 'ask') || (await camPerm()) === 'granted') return;
+  }
+}
+function mcRetry() { const up = MC.up; if (!up) return MC.page ? mcPage() : mcMatch(); up.why = ''; up.go = true; mcShow(); }
+if (typeof addEventListener === 'function') {
+  const go = () => { const up = MC.up; if (up && up.why && up.why !== 'ask') up.go = true; };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) go(); });
+  try { navigator.mediaDevices.addEventListener('devicechange', () => setTimeout(() => { go(); mcSeen(); }, 700)); } catch (e) { }
+  mcSeen();
+}
+const mcSlow = () => !!(MC.up && MC.up.nr && Date.now() - MC.up.since > 4000);   // die Kamera, die gerade dran ist, antwortet nicht
+function mcUpHTML() {
+  const up = MC.up, W = MC_WHY[up.why];
+  if (up.ask) return '<b>Dein Browser fragt nach den Kameras.</b> Klick oben links auf „Zulassen“.';
+  if (!W) return !up.nr ? 'Kameras werden gestartet …' : !mcSlow() ? `Kamera ${up.nr} von ${up.of} wird gestartet …` : `Kamera ${up.nr} antwortet noch nicht …<br><small class="mut">Benutzt gerade ein anderes Programm die Kameras, zum Beispiel Autodarts?</small>`;
+  const L = up.fail.map(f => (f.msg || '').split(':')[0]), code = [...new Set(L.filter(Boolean))].map(m => `Kamera ${up.fail.filter((f, i) => L[i] === m).map(f => f.nr).join(', ')}: ${m}`).join(' · ');
+  return `<div class="mc-up"><b class="t">${W[1]}</b><p>${W[2]}</p>
+    <div class="cam-act one"><button class="btn" onclick="mcRetry()">Nochmal versuchen</button>${!MC.page && up.why === 'none' && APP.settings.camCal ? '<button class="btn ghost" onclick="closeModal();mcStop();camLinkView(true)">Bild vom Handy nehmen</button>' : ''}</div>
+    <small class="mut mc-try">${up.why === 'ask' ? '' : '<i></i><span>Ich sehe alle paar Sekunden nach</span>'}${code ? `<em>${esc(code)}</em>` : ''}</small></div>`;
+}
+// alles auffrischen, was den Zustand der Kameras zeigt: Kamera-Knopf, Leiste im Spiel, offenes Fenster, Kasten und Knöpfe auf der Kamera-Seite
+function mcShow() {
+  const up = MC.up, h = up ? up.h : '', st = up ? (up.why || up.ask || mcSlow() ? 'bad' : 'cal') : MC.on ? MC.st : '';
+  document.querySelectorAll('.cambtn').forEach(b => { b.classList.toggle('on', !!(CAM.on || MC.on || up)); b.dataset.st = st; });
+  camRun(); if (up) up.h = mcUpHTML();
+  if (MC.page) { if (up && up.h !== h) camPageInfo(up.h); return; }
+  const b = document.querySelector('#app .mc-bar'), was = b && b.hidden; document.querySelectorAll('.mc-bar').forEach(e => { e.outerHTML = mcBar(); });
+  if (was && (up || MC.on) && (camCrOn() || (typeof AM !== 'undefined' && AM && AM.M && !camTrainOn() && !camPgOn()))) fitScreen(camCrOn() ? 'cr' : 'x01');   // die Leiste kommt dazu: Das Match soll weiter auf eine Seite passen
+  const w = document.getElementById('mc-upbox'); if (w) { if (!up) closeModal(); else if (up.h !== h) w.innerHTML = up.h; }
 }
 // Anzeige: Punkt am Kamera-Knopf (grün = bereit, gelb = Darts ziehen/warten), Text im Match und auf der Kamera-Seite
 function mcState(st) {
@@ -1593,13 +1738,17 @@ function mcState(st) {
   document.querySelectorAll('.cambtn').forEach(b => { b.dataset.st = st; });
   document.querySelectorAll('.mc-st').forEach(e => { e.dataset.st = st; e.innerHTML = MC_TXT[st] || ''; });
 }
-// Leiste im Spiel, vom Oche aus lesbar: letzter Dart und Zustand (bereit, wertet aus, Darts ziehen …)
-const mcBar = () => { if (!MC.on || MC.page) return ''; const few = camFewHTML(), last = mcLastHit(); return `<div class="mc-bar${few && !last ? ' few' : ''}">${last || few}${mcStHTML()}</div>`; };
+// Leiste im Spiel, vom Oche aus lesbar: letzter Dart und Zustand (startet, bereit, wertet aus, Darts ziehen …). Antippen öffnet das Kamera-Fenster
+const mcPill = (st, t) => `<button class="mc-st" data-st="${st}" onclick="mcMenu()">${t}</button>`;
+function mcBar() {
+  const up = MC.up; if (MC.page || !(MC.on || up)) return '<div class="mc-bar" hidden></div>';
+  if (up) { const w = up.ask ? 'ask' : up.why || (mcSlow() ? 'time' : ''); return `<div class="mc-bar">${w ? mcPill('bad', MC_WHY[w][0]) : mcPill('cal', 'Kameras starten …')}</div>`; }
+  const few = camFewHTML(), last = mcLastHit(); return `<div class="mc-bar${few && !last ? ' few' : ''}">${last || few}${mcPill(MC.st, MC_TXT[MC.st] || '')}</div>`;
+}
 function mcLastHit() {
   const L = camCur(), d = L[L.length - 1] || (camTrainOn() ? MC.hit : null); if (!d || !d.cam) return '';
   return `<b>${camCrOn() ? crDartLabel(d) : d.m ? segLabel(d) : '0'}${d.q ? '?' : ''}</b>`;
 }
-const mcStHTML = () => MC.on ? `<span class="mc-st" data-st="${MC.st}">${MC_TXT[MC.st] || ''}</span>` : '';
 // Ist die Aufnahme schon komplett? Dann heißt es „Darts ziehen“ statt „wirf“
 function mcFull() {
   if (MC.page) return CAM.visit.length >= 3;
@@ -1739,7 +1888,7 @@ async function mcSetup(o = {}) {
   if (gen !== MC.gen) return null;
   MC.calib = false; MC.moved = false; MC.ask = !!(R && R.ask); if (!R || !R.ok) MC.failAt = Date.now();
   if (!R || (!R.ok && !R.ask)) MC.cams.forEach(c => { c.tmp = null; });
-  mcState(R && R.ok ? 'ready' : 'bad'); mcDraw(); return R || { ok: false, lost: [], mm: [] };
+  mcState(R && R.ok ? 'ready' : R && R.ask ? 'ask' : 'bad'); mcDraw(); return R || { ok: false, lost: [], mm: [] };
 }
 const mcMM = R => MC.cams.filter(c => c.x).map(c => `Kamera ${mcNr(c)}: ±${Math.max(.1, c.calRec.mm || .1).toFixed(1).replace('.', ',')} mm`).join(' · ');
 function mcTuned(R) {   // Ergebnis auf der Kamera-Seite anzeigen
@@ -1790,7 +1939,7 @@ function mcLook() {
 const mcDrop = () => { MC.shots = null; };
 function mcTick() {
   if (!MC.on) return;
-  if (MC.page ? !document.querySelector('#app .mc-page') : !camGameOn()) { const a = !MC.page; mcStop(); if (a) MC.auto = Date.now(); return; }   // Match verlassen: im nächsten gehen sie von selbst wieder an
+  if (MC.page ? !document.querySelector('#app .mc-page') : !camGameOn()) { if (MC.page) MC.wiz = null; MC.page = false; MC.autoAt = 0; return void mcStop(); }   // Seite oder Match verlassen. Im nächsten gehen sie von selbst wieder an (mcAuto)
   if (document.hidden) return;
   const now = Date.now(); if (MC.tickAt && now - MC.tickAt > 1500) { MC.hand = 9; MC.cams.forEach(c => { c.frAt = now; }); }   // war weg (anderer Tab): unbekannt, ob jemand am Board war
   MC.tickAt = now;
@@ -1803,7 +1952,7 @@ function mcTick() {
   }
   if (!MC.quietAt) MC.quietAt = now;
   const calm = now - MC.quietAt; if (calm > 300) MC.busyAt = 0;
-  if (!MC.ready && !MC.calib && !MC.page && !MC.ask && MC.moved && calm > 1500 && now - MC.failAt > 6000) return void mcSetup();   // Einlesen hat nicht geklappt, danach hat sich etwas getan (Licht an, Darts raus): nochmal
+  if (!MC.ready && !MC.calib && !MC.ask && !(MC.page && MC.wiz) && MC.moved && calm > 1500 && now - MC.failAt > 6000) return void mcSetup().then(R => { if (MC.page && R) R.ok ? mcReady() : mcTuned(R); });   // Einlesen hat nicht geklappt, danach hat sich etwas getan (Licht an, Darts raus): nochmal
   if (!MC.ready || MC.busy) return;
   mcLate();
   if (!MC.moved && !MC.shots && !L.diff && !(MC.again && now >= MC.again)) {
@@ -1857,6 +2006,7 @@ async function mcResult(R, hand) {
     MC.stuck = now; if (!MC.nd) { setTimeout(() => mcSetup(), 0); return; } toast('Das Kamerabild hat sich stark verändert – Darts ziehen, dann Kamera-Knopf → „Board ist leer“');
   }
   mcState(R.ev === 'hand' ? 'hand' : MC.again ? 'calc' : MC.takeout ? 'pull' : 'ready'); mcDraw();
+  if (R.ev === 'empty') mcTakeBack();
 }
 const mcNote = d => ({ d: segLabel(d.seg), at: camRound([d.x, d.y]), p: +d.p.toFixed(2), alt: d.alt ? segLabel(d.alt) : null, mm: +d.mm.toFixed(1), ok: d.ok, s: +d.s.toFixed(2), sd: [+d.sx.toFixed(2), +d.sy.toFixed(2)] });
 function mcHit(d, weak) {
@@ -1874,53 +2024,59 @@ function mcLate() {
 async function mcPage() {
   camLinkClose(); if (CAM.on) camStop();
   CAM.page = true; MC.page = true; CAM.visit = []; CAM.calibrating = false;
-  show(`<div class="page cam-page mc-page">
-    <div class="pagehead"><button class="iconbtn" onclick="mcLeave()">${ic('back')}</button><div class="t"><span class="kicker">Beta</span><h1>Ring-Kameras</h1></div><span class="mc-st" data-st="cal"></span></div>
+  show(`<div class="page cam-page mc-page" data-run="0">
+    <div class="pagehead"><button class="iconbtn" onclick="mcLeave()">${ic('back')}</button><div class="t"><span class="kicker">Beta</span><h1>Ring-Kameras</h1></div><span class="mc-st" data-st="off"></span></div>
     <div id="mc-wiz"></div>
     <div class="mc-grid" id="mc-grid"></div>
     <div class="cam-info" id="cam-info">Kameras werden gestartet …</div>
-    <div class="cam-darts" id="cam-darts"></div>
-    <div class="cam-act">
+    <div class="cam-darts need" id="cam-darts"></div>
+    <div class="cam-act need">
       <button class="btn" onclick="camAutoCal()">${ic('target', 16)} Automatisch kalibrieren</button>
       <button class="btn ghost" onclick="camClear()">Board ist leer</button>
     </div>
-    <div class="cam-act">
+    <div class="cam-act need">
       <button class="btn ghost" onclick="camRotate()">Netz drehen</button>
-      <button class="btn ghost" onclick="mcChoose()">Kameras wählen</button>
+      <button class="btn ghost" onclick="mcWizStart()">${ic('list', 16)} Einrichtungs-Assistent</button>
     </div>
     <div class="cam-act">
-      <button class="btn ghost" onclick="mcWizStart()">${ic('list', 16)} Einrichtungs-Assistent</button>
+      <button class="btn ghost" onclick="mcChoose()">Kameras wählen</button>
       <button class="btn ghost" onclick="camPackSave()">${ic('dl', 16)} Testpaket speichern</button>
     </div>
-    <p class="small mut cam-help">Für Kamera-Ringe mit drei USB-Kameras (z. B. selbst gedruckt oder fertig gekauft), angesteckt an diesen PC. Gleichmäßiges Licht (LED-Ring) hilft sehr. Beim Start muss das Board leer sein: Die App misst dann jeden Draht nach und stellt die Kameras von selbst genau ein, auch die 20 findet sie allein. Danach rechnen alle Kameras gemeinsam, wo ein Dart steckt. Im Match startest du die Ring-Kameras mit dem Kamera-Knopf oben. Die Bilder bleiben auf diesem PC. Wird ein Dart falsch erkannt: im Match antippen und berichtigen. Die Bilder dieses Wurfs hebt die App dann auf (nur auf diesem PC, höchstens acht Würfe), und „Testpaket speichern“ legt sie in eine Datei – damit lässt sich die Erkennung nachbessern.</p>
+    <p class="small mut cam-help">Für Kamera-Ringe mit drei USB-Kameras (z. B. selbst gedruckt oder fertig gekauft), angesteckt an diesen PC. Gleichmäßiges Licht (LED-Ring) hilft sehr. Beim Start muss das Board leer sein: Die App misst dann jeden Draht nach und stellt die Kameras von selbst genau ein, auch die 20 findet sie allein. Danach rechnen alle Kameras gemeinsam, wo ein Dart steckt. Im Match gehen die Kameras von selbst an, aus- und einschalten geht mit dem Kamera-Knopf oben. Andere Programme mit Kamera (zum Beispiel Autodarts) musst du vorher beenden – die Kameras kann immer nur eines benutzen. Die Bilder bleiben auf diesem PC. Wird ein Dart falsch erkannt: im Match antippen und berichtigen. Die Bilder dieses Wurfs hebt die App dann auf (nur auf diesem PC, höchstens acht Würfe), und „Testpaket speichern“ legt sie in eine Datei – damit lässt sich die Erkennung nachbessern.</p>
   </div>`);
   camPageSlots();
   if (!camSupported()) return camPageInfo('Dieser Browser erlaubt hier keine Kamera.');
   const first = !mcHas();
-  if (!(await mcStart())) return;
-  mcTiles(); mcState('cal');
+  if (!(await mcUp())) return;
+  mcTiles(); camRun(); mcState('cal');
   if (first || MC.wiz) { mcState('off'); return mcWizStart(); }   // beim ersten Mal führt der Assistent durch alles
   camPageInfo('Kameras stellen sich ein – das Board muss leer sein …');
   const R = await mcSetup(); if (!R) return;
   if (!R.ok) return mcTuned(R);
-  camPageInfo(MC.fail.length ? mcFailText() : `Bereit – wirf einen Dart<br><small class="mut">${mcMM()}</small>`);
+  mcReady();
+}
+// Kameras sind eingestellt: Genauigkeit zeigen und sagen, wenn eine fehlt
+function mcReady() {
+  const no = mcGone();
+  camPageInfo(no ? `<p class="wiz-warn">${no}</p>Mit den anderen geht es trotzdem – wirf einen Dart.<br><button class="btn ghost sm" onclick="mcPage()">Kameras neu starten</button>` : `Bereit – wirf einen Dart<br><small class="mut">${mcMM()}</small>`);
 }
 function mcLeave() { mcStop(); MC.page = false; MC.wiz = null; CAM.page = false; camPage(true); }
 function mcTiles() {
   const grid = document.getElementById('mc-grid'); if (!grid) return;
-  grid.innerHTML = MC.cams.map((c, i) => `<div class="mc-tile" data-i="${i}" onclick="mcTap20(event, ${i})" style="aspect-ratio:${c.vw}/${c.vh}"><canvas class="mc-ov"></canvas><span class="mc-lab">Kamera ${i + 1}</span></div>`).join('');
+  grid.innerHTML = MC.cams.map((c, i) => `<div class="mc-tile" data-i="${i}" onclick="mcTap20(event, ${i})" style="aspect-ratio:${c.vw}/${c.vh}"><canvas class="mc-ov"></canvas><span class="mc-lab">Kamera ${mcNr(c)}</span></div>`).join('');
   MC.cams.forEach((c, i) => { const t = grid.querySelector(`.mc-tile[data-i="${i}"]`); if (t && c.video) { t.prepend(c.video); c.video.play().catch(() => { }); } });
   setTimeout(mcDraw, 50);
 }
 function mcChoose() {
-  const devs = MC.devs || [], on = new Set(MC.cams.map(c => c.id));
-  if (!devs.length) return camPageInfo('Keine Kameras zur Auswahl.');
-  camPageInfo(`<div class="mc-pick">${devs.map((d, i) => `<label><input type="checkbox" value="${esc(d.deviceId)}" ${on.has(d.deviceId) ? 'checked' : ''}> ${esc(d.label || 'Kamera ' + (i + 1))}</label>`).join('')}
-    <button class="btn" onclick="mcChosen()">Übernehmen</button></div>`);
+  const devs = MC.devs || [], cm = APP.settings.camMulti || {}, on = MC.on ? MC.cams.map(c => c.id) : (cm.cams || []).map(c => c.id);
+  if (!devs.length) return toast('Noch keine Kamera gefunden');
+  if (MC.up) mcStop();   // solange man wählt, nicht weiter probieren
+  camPageInfo(`<div class="mc-pick">${devs.map((d, i) => `<label><input type="checkbox" value="${esc(d.deviceId)}" ${on.includes(d.deviceId) ? 'checked' : ''}> ${i + 1}. ${esc(d.label || 'Kamera')}</label>`).join('')}
+    <div class="cam-act"><button class="btn" onclick="mcChosen()">Übernehmen</button><button class="btn ghost" onclick="mcPage()">Zurück</button></div></div>`);
 }
 async function mcChosen() {
   const ids = [...document.querySelectorAll('.mc-pick input:checked')].map(x => x.value).slice(0, 3);
-  if (!ids.length) return camPageInfo('Mindestens eine Kamera wählen.');
+  if (!ids.length) return toast('Mindestens eine Kamera wählen.');
   const old = APP.settings.camMulti || {};
   APP.settings.camMulti = { ...old, aligned: false, picked: true, cams: ids.map(id => ({ id, label: '', cal: ((old.cams || []).find(c => c.id === id) || {}).cal || null })) };
   saveApp(); mcPage();
@@ -1957,13 +2113,19 @@ function mcDraw() {
   });
 }
 if (typeof addEventListener === 'function') addEventListener('resize', () => { if (MC.on) mcDraw(); });
-// Kamera-Knopf im Match, wenn die Ring-Kameras laufen: nachsehen, was sie gesehen haben, neu einlesen, Testpaket, ausschalten
+/* Kamera-Fenster im Spiel (Kamera-Knopf oder Leiste): was die Kameras gesehen haben, neu einlesen, neu starten, ausschalten.
+   Laufen sie noch nicht, steht hier, woran es liegt und was zu tun ist */
 function mcMenu() {
-  modal(`<span class="kicker">Ring-Kameras</span><h2>${mcStHTML()}</h2>
-    <div class="mc-grid mc-mini">${MC.cams.map((c, i) => `<div class="mc-tile still" data-i="${i}" style="aspect-ratio:${c.vw}/${c.vh}"><canvas></canvas><span class="mc-lab">${i + 1}</span></div>`).join('')}</div>
-    <p class="mut small nomt">So haben die Kameras den letzten Stand gesehen. Ein falscher Dart lässt sich im Match antippen und korrigieren.</p>
-    <div class="cam-act"><button class="btn" onclick="closeModal();mcAgain()">Board ist leer</button><button class="btn ghost" onclick="closeModal();camPackSave()">Testpaket speichern</button></div>
-    <div class="cam-act"><button class="btn ghost" onclick="closeModal();camOff()">Kameras ausschalten</button><button class="btn ghost" onclick="closeModal()">Weiterspielen</button></div>`);
+  if (MC.up) return modal(`<span class="kicker">Ring-Kameras</span><div id="mc-upbox" class="cam-info">${mcUpHTML()}</div><div class="cam-act"><button class="btn ghost" onclick="closeModal();camOff()">Ohne Kameras spielen</button><button class="btn ghost" onclick="closeModal()">Schließen</button></div>`);
+  if (!MC.on) return;
+  const no = MC.ready ? mcGone() : '';
+  modal(`<span class="kicker">Ring-Kameras</span><h2><span class="mc-st" data-st="${MC.st}">${MC_TXT[MC.st] || ''}</span></h2>
+    <div class="mc-grid mc-mini">${MC.cams.map((c, i) => `<div class="mc-tile still" data-i="${i}" style="aspect-ratio:${c.vw}/${c.vh}"><canvas></canvas><span class="mc-lab">${mcNr(c)}</span></div>`).join('')}</div>
+    ${no ? `<p class="wiz-warn">${no}</p>` : ''}
+    <p class="mut small nomt">${MC.st === 'bad' ? 'Die App findet das Board in den Bildern nicht. Alle Darts raus, Licht an, keine Hand im Bild – dann auf „Board ist leer“ tippen.' : MC.st === 'ask' ? 'Die App konnte die 20 nicht sicher finden. Das stellst du einmal ein, das Spiel wird dafür pausiert.' : 'So haben die Kameras den letzten Stand gesehen. Ein falscher Dart lässt sich im Match antippen und korrigieren.'}</p>
+    <div class="cam-act">${MC.st === 'ask' ? '<button class="btn" onclick="mcGoNew()">Jetzt einrichten</button>' : '<button class="btn" onclick="closeModal();mcAgain()">Board ist leer</button>'}<button class="btn ghost" onclick="closeModal();camPackSave()">Testpaket speichern</button></div>
+    <div class="cam-act"><button class="btn ghost" onclick="closeModal();mcMatch()">Kameras neu starten</button><button class="btn ghost" onclick="closeModal();camOff()">Kameras ausschalten</button></div>
+    <div class="cam-act one"><button class="btn ghost" onclick="closeModal()">Weiterspielen</button></div>`);
   setTimeout(mcDraw, 30);
 }
 async function mcAgain() {
@@ -2053,7 +2215,7 @@ function camTyped(d) { if (MC.on && MC.ready && !CAM.tap && !MC.page && d.m) cam
 const camBlobURL = b => b ? new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); }) : Promise.resolve(null);
 async function camPackSave() {
   const vids = camPackVideos(), fix = await camFixList();
-  if (!vids.length && !CAMPACK.shots.length && !fix.length) return toast('Erst die Kamera starten – dann sind Bilder für das Testpaket da');
+  if (!vids.length && !CAMPACK.shots.length && !fix.length) return toast('Noch keine Kamerabilder da – sie entstehen, sobald die Kameras laufen');
   toast('Testpaket wird erstellt …');
   camPackShot('jetzt');
   const shots = [], F = [], urls = L => L ? Promise.all(L.map(camBlobURL)) : null;
@@ -2063,7 +2225,7 @@ async function camPackSave() {
   const pkg = { app: 'darts-kamera-test', v: 2, build: typeof APP_BUILD !== 'undefined' ? APP_BUILD : null, at: now.toISOString(),
     mode: MC.on ? 'ring' : CAMLINK.role === 'view' ? 'handy-am-pc' : 'handy',
     cams: vids.map(x => ({ label: x.label, w: x.w, h: x.h, cal: x.cal })), aligned: MC.on ? !!MC.aligned : null, g: MC.on ? MC.g : null, shape: MC.on ? MC.shape : null,
-    events: CAMPACK.ev, shots, fix: F };
+    starts: MC.starts, events: CAMPACK.ev, shots, fix: F };
   const r = await shareFile(`darts-kamera-test-${ymd()}-${hm}.json`, JSON.stringify(pkg), 'Kamera-Testpaket');
   if (r === 'download') toast('Testpaket gespeichert<small>Die Datei bleibt bei dir, bis du sie weitergibst</small>');
   else if (r === 'shared') toast('Testpaket übergeben');
@@ -2095,11 +2257,12 @@ function mcQuality(c) {
   return { mean: Math.round(mean), sd: Math.round(sd), sharp: +lap.toFixed(1), res: `${c.vw}×${c.vh}`, tips };
 }
 function mcWizStart() {
+  if (!MC.on) return mcPage();
   MC.wiz = { step: 0, q: MC.cams.map(mcQuality), t: Date.now() }; camPageInfo('');
   mcWizRender();
 }
 function mcWizGo(step) { if (!MC.wiz) return; MC.wiz.step = step; MC.wiz.t = Date.now(); if (step === 3) { CAM.visit = []; camPageSlots(); } mcWizRender(); }
-function mcWizClose() { MC.wiz = null; const e = document.getElementById('mc-wiz'); if (e) e.innerHTML = ''; camPageInfo(MC.ready ? 'Bereit – wirf einen Dart' : 'Bereit'); }
+function mcWizClose() { MC.wiz = null; const e = document.getElementById('mc-wiz'); if (e) e.innerHTML = ''; camPageInfo(MC.ready ? 'Bereit – wirf einen Dart' : 'Noch nicht eingerichtet. Mach das Board leer und tippe auf „Automatisch kalibrieren“.'); }
 // nach jeder Erkennung: ist der aktuelle Schritt geschafft?
 function mcWizUpdate() {
   const W = MC.wiz; if (!W) return;
@@ -2118,8 +2281,8 @@ function mcWizRender() {
   let body = '', acts = '';
   if (W.step === 0) {
     const q = W.q || [];
-    body = `<b>${MC.cams.length} Kamera${MC.cams.length === 1 ? '' : 's'} gefunden</b>${(MC.fail || []).length ? `<p class="wiz-warn">${mcFailText()}</p>` : MC.cams.length < 3 ? '<p class="wiz-warn">Ein Ring hat meist drei Kameras – sind alle eingesteckt? Mit zwei geht es auch, aber verdeckte Spitzen werden seltener erkannt.</p>' : ''}
-      <div class="wiz-q">${MC.cams.map((c, i) => { const x = q[i]; return `<div><b>Kamera ${i + 1}</b><small>${esc(c.label || '')}${x ? ` · ${x.res}` : ''}</small>${!x ? '<em class="warn">kein Bild</em>' : x.tips.length ? x.tips.map(t => `<em class="warn">${esc(t)}</em>`).join('') : '<em class="ok">Bild gut</em>'}</div>`; }).join('')}</div>
+    body = `<b>${MC.cams.length} Kamera${MC.cams.length === 1 ? '' : 's'} gefunden</b>${MC.fail.length ? `<p class="wiz-warn">${mcFailText()}</p>` : MC.cams.length < 3 ? '<p class="wiz-warn">Ein Ring hat meist drei Kameras – sind alle eingesteckt? Mit zwei geht es auch, aber verdeckte Spitzen werden seltener erkannt.</p>' : ''}
+      <div class="wiz-q">${MC.cams.map((c, i) => { const x = q[i]; return `<div><b>Kamera ${mcNr(c)}</b><small>${esc(c.label || '')}${x ? ` · ${x.res}` : ''}</small>${!x ? '<em class="warn">kein Bild</em>' : x.tips.length ? x.tips.map(t => `<em class="warn">${esc(t)}</em>`).join('') : '<em class="ok">Bild gut</em>'}</div>`; }).join('')}</div>
       <p class="small mut">Siehst du in jedem Bild unten das ganze Board? Die Kameras sollen flach übers Board schauen, rundherum verteilt.</p>`;
     acts = `<button class="btn ghost" onclick="mcPage()">Kameras neu starten</button><button class="btn" onclick="mcWizGo(1)">Weiter</button>`;
   } else if (W.step === 1) {
@@ -2144,7 +2307,8 @@ function mcWizRender() {
 }
 function mcWizDone() {
   mcWizClose();
-  camPageInfo('<b>Fertig eingerichtet.</b> Im Match, in Cricket, den Partyspielen und im Training startest du die Ring-Kameras mit dem Kamera-Knopf oben. Die Aufnahme zählt, sobald du die Darts ziehst.');
+  APP.settings.camAuto = true; saveApp();
+  camPageInfo('<b>Fertig eingerichtet.</b> Im Match, in Cricket, den Partyspielen und im Training gehen die Kameras jetzt von selbst an, aus- und einschalten geht mit dem Kamera-Knopf oben. Die Aufnahme zählt, sobald du die Darts ziehst.');
 }
 /* Tipp ins Kamerabild auf die echte 20. Das Farbmuster wiederholt sich alle 36°, darum kann nur um Vielfache davon gedreht sein.
    Schon eingestellt: alle Netze gemeinsam drehen. Die 20 war nicht zu finden: nur das Netz dieser Kamera. */
@@ -2165,7 +2329,7 @@ function camDiag() {
   const st = APP.settings || {}, cm = st.camMulti || {};
   return {
     an: !!(CAM.on || MC.on), modus: MC.on ? 'Ring' : CAMLINK.role ? 'Handy→PC (' + CAMLINK.role + ')' : CAM.on ? 'Handy' : 'aus',
-    handyKalibriert: !!st.camCal, ring: (cm.cams || []).map((c, i) => ({ cam: i + 1, name: c.label || '', kalibriert: !!c.cal, ausgerichtet: !!(c.cal && c.cal.al), fein: !!(c.cal && c.cal.x), mm: c.cal ? c.cal.mm : null, kanten: c.cal ? c.cal.n : null })), fehler: (MC.fail || []).map(f => f.label + ': ' + f.err),
+    handyKalibriert: !!st.camCal, ring: (cm.cams || []).map((c, i) => ({ cam: i + 1, name: c.label || '', kalibriert: !!c.cal, ausgerichtet: !!(c.cal && c.cal.al), fein: !!(c.cal && c.cal.x), mm: c.cal ? c.cal.mm : null, kanten: c.cal ? c.cal.n : null })), fehler: MC.fail.map(f => `Kamera ${f.nr}: ${f.msg || f.err}`), starts: MC.starts,
     laufend: MC.on ? MC.cams.map((c, i) => ({ cam: i + 1, aufloesung: `${c.vw}×${c.vh}`, kalibriert: !!c.x, getrennt: !!c.dead })) : CAM.on ? [{ aufloesung: `${CAM.vw || 0}×${CAM.vh || 0}` }] : [],
     zustand: MC.on ? MC.st : null, darts: MC.darts.length, dartForm: MC.shape ? MC.shape.n : 0, faden: !!MC.wk, letzte: (CAMPACK.ev || []).slice(-60)
   };
