@@ -338,7 +338,7 @@ function renderParty() {
       }).join('')}</div>`;
   }
   const fixable = !G.done && !cp.bot;   // eingetragene Darts antippen → auf dem Board korrigieren
-  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return d ? `<span class="${fixable ? 'fx' : ''} ${d.cam ? 'cam' : ''}" ${fixable ? `onclick="pgFix(${k})"` : ''}>${segLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
+  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return d ? `<span class="${fixable ? 'dfix' : ''} ${d.cam ? 'cam' : ''}" ${fixable ? `onclick="pgFix(${k})"` : ''}>${segLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
   let input;
   if (!G.done && !cp.bot && !pgBusy) {
     let hi = new Set(), fin = new Set();
@@ -361,7 +361,7 @@ function renderParty() {
   show(`<div class="match party">
     <div class="mhead"><button onclick="pgMenu()">${ic('menu')}</button><div class="t"><b>${info.name}</b><span>${esc(pgOptsText(G.game, G.opts))}${G.game === 'killer' || G.game === 'rauswurf' ? ' · Runde ' + G.round : ''}</span></div>${typeof camBtn === 'function' ? camBtn() : ''}${voiceBtn()}</div>
     <div class="pg-board${G.game === 'rauswurf' ? ' mb-mode' : ''}">${board}</div>
-    ${input}
+    ${typeof mcBar === 'function' ? mcBar() : ''}${input}
   </div>`);
   pgAfterRender();
 }
@@ -559,9 +559,10 @@ function pgDartFx(G, darts) {
 function pgFix(k) {
   const G = PG; if (!G || G.done || !G.cur[k]) return;
   pgStopTimer();
-  boardPick(`Dart ${k + 1} korrigieren`, G.cur[k], (m, n, b) => {
-    if (PG !== G || !G.cur[k]) return;
-    G.cur[k] = b ? { m, n, b } : { m, n };
+  const d = G.cur[k];
+  boardPick(`Dart ${k + 1} korrigieren`, d, (m, n, b) => {
+    if (PG !== G || G.cur[k] !== d) return;
+    G.cur[k] = d.cam && typeof camSwap === 'function' ? camSwap(d, { m, n, b }) : b ? { m, n, b } : { m, n };
     renderParty();
   });
 }

@@ -1,6 +1,7 @@
 // Testaufbau für die Ring-Kameras (nur für Tests im Browser, nicht Teil der App):
 // drei virtuelle USB-Kameras an einem Lichtring, flach übers Board, mit Weitwinkel-Verzerrung.
-// mcEval() wirft Darts und misst, wie genau die zusammengerechneten Treffer sind.
+// mcEval() wirft Darts und misst, wie genau die Treffer sind. mcSeek() prüft die Board-Suche jeder Kamera für sich.
+// mcReplay(Testpaket) rechnet die Bilder eines Testpakets mit der jetzigen Erkennung nach.
 (function () {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -23,11 +24,18 @@
     return { W, H, pos, fwd, right, down, f, cx, cy, k1, dist, undist, projU, proj };
   }
   const world = (bx, by, z = 0) => [bx, -by, z];
+  // Zahlenring: ohne Zahlen kann die App die 20 nicht finden. Oben stehen die Zahlen mit dem Fuß zur Mitte, unten mit dem Kopf.
+  const DW = 1600, DS = DW / 2.8, DIG = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = DW; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 ${Math.round(27 / 170 * DS)}px Arial, sans-serif`;
+    [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5].forEach((n, k) => { const a = k * Math.PI / 10, dn = Math.cos(a) < -.05; g.save(); g.translate(DW / 2 + 1.18 * DS * Math.sin(a), DW / 2 - 1.18 * DS * Math.cos(a)); g.rotate(a + (dn ? Math.PI : 0)); g.fillText(n, 0, 0); g.restore(); });
+    const d = g.getImageData(0, 0, DW, DW).data; return (u, v) => { const x = Math.round(DW / 2 + u * DS), y = Math.round(DW / 2 + v * DS); return x < 0 || y < 0 || x >= DW || y >= DW ? 0 : d[(y * DW + x) * 4 + 3] / 255; };
+  })();
+  let o_ = {};
   const colorAt = (u, v) => {
     const RED = [196, 38, 40], GRN = [28, 138, 70], DK = [30, 30, 32], LT = [232, 222, 196], WIRE = [196, 198, 204], wire = .0065;
     const r = Math.hypot(u, v);
     if (r > 1.33) return r > 2.1 ? [196, 192, 184] : [36, 36, 40];
-    if (r > 1) return [20, 20, 22];
+    if (r > 1) { const q = o_.zahlen === false ? 0 : DIG(u, v); return [20 + 195 * q, 20 + 197 * q, 22 + 198 * q]; }
     for (const R of RING) if (Math.abs(r - R) < wire / 2) return WIRE;
     if (r > RING[1]) {
       const deg = (Math.atan2(-v, u) * 180 / Math.PI + 360) % 360, dl = ((deg - 9) % 18 + 18) % 18;
@@ -56,6 +64,7 @@
 
   window.mcSim = async function (o = {}) {
     if (typeof ACCT_GATE !== 'undefined') ACCT_GATE = false;
+    o_ = o;
     const angs = o.angles || [-70, 50, 170];
     const cams = angs.map((a, i) => makeCam(o, a, i));
     const light = o.light || ((u, v) => 1.02 - .05 * Math.hypot(u, v) - .04 * u * (o.grad || 0));
@@ -117,29 +126,17 @@
     CAM.page = true; MC.page = true; CAM.visit = [];
     await mcStart({ streams: cams.map(K => K.C.captureStream(15)) });
     mcTiles();
-    await new Promise(r => setTimeout(r, 600));
-    if (o.autocal) await mcCalAuto();
-    return { cams, darts, evs, truth, paint, sleep: ms => new Promise(r => setTimeout(r, ms)) };
+    const R = o.autocal ? await mcCalAuto() : await mcSetup();
+    return { cams, R, darts, evs, truth, paint, sleep: ms => new Promise(r => setTimeout(r, ms)) };
   };
 
-  // Selbst-Kalibrierung jeder Kamera einzeln ansehen (Protokoll der Zwischenschritte)
-  window.mcDbgCal = async function (o) {
-    const S = await mcSim(o); window.__S = S; await S.sleep(800);
-    return MC.cams.map((c, i) => {
-      camUse(c); CAM.debug = [];
-      const t0 = performance.now(), r = camFindBoard(camGrab(o.gw || 1400), camGrab(2000), { flat: true });
-      const K = S.cams[i], out = { err: r.err, mm: r.mm && +r.mm.toFixed(2), k1: r.k1 && +r.k1.toFixed(4), ms: Math.round(performance.now() - t0), dbg: CAM.debug.filter(x => x.cc || x.ref || typeof x === 'string') };
-      if (!r.err) { camSetCal(camCalFromH(r.Hn), r.k1, c.vw, c.vh); const e = rotErr(K); out.errMM = e.mean; out.rot = e.rot; out.maxMM = e.max; }
-      CAM.debug = null; return out;
-    });
-  };
-  // Abweichung der aktuellen Kamera (CAM) von der Wahrheit in mm – bei der besten der 10 Drehungen (rot = Stufe, 0 = stimmt)
-  function rotErr(K) {
+  // Abweichung eines Netzes (rvCam) von der Wahrheit in mm – bei der besten der 10 Drehungen (rot = Stufe, 0 = stimmt)
+  function rotErr(K, N) {
     let best = null;
     for (let k = 0; k < 10; k++) {
       const a = k * 36 * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), e = [];
       for (const r of [.1, .6, .98]) for (let j = 0; j < 20; j++) {
-        const t = j / 20 * Math.PI * 2, p = [r * Math.cos(t), r * Math.sin(t)], q = K.proj(world(p[0], p[1])), b = camI2B(q[0] / K.W, q[1] / K.H);
+        const t = j / 20 * Math.PI * 2, p = [r * Math.cos(t), r * Math.sin(t)], q = K.proj(world(p[0], p[1])), b = rvOnBoard(N, q[0], q[1]) || [9, 9];
         e.push(Math.hypot(cs * b[0] - sn * b[1] - p[0], sn * b[0] + cs * b[1] - p[1]) * 170);
       }
       const m = e.reduce((x, y) => x + y) / e.length;
@@ -148,18 +145,11 @@
     return best;
   }
   // Kalibrierfehler je Kamera in mm (gegen die Wahrheit; rot ≠ 0: Netz um rot·36° verdreht)
-  window.mcCalErr = function (S) {
-    return MC.cams.map((c, i) => { camUse(c); if (!CAM.H) return null; return { ...rotErr(S.cams[i]), k1: +CAM.k1.toFixed(3) }; });
-  };
-  // nach dem Ausrichten: die gemeinsame Drehung so wählen, dass die 20 stimmt (macht sonst der Nutzer mit „Netz drehen“)
-  window.mcFix20 = function (S) {
-    const i0 = Math.max(0, MC.cams.findIndex(c => c.calRec && c.calRec.al)), c = MC.cams[i0]; camUse(c); if (!CAM.H) return null;
-    const K = S.cams[i0], q = K.proj(world(0, -.8)), b = camI2B(q[0] / K.W, q[1] / K.H);
-    let best = 0, bd = Infinity;
-    for (let k = 0; k < 10; k++) { const a = k * 36 * Math.PI / 180, x = Math.cos(a) * b[0] - Math.sin(a) * b[1], y = Math.sin(a) * b[0] + Math.cos(a) * b[1], d = Math.hypot(x, y + .8); if (d < bd) { bd = d; best = k; } }
-    if (best) for (const cc of MC.cams) mcRotCam(cc, best * 36);
-    mcSave();
-    return best;
+  window.mcCalErr = S => MC.cams.map((c, i) => c.cam ? { ...rotErr(S.cams[i], c.cam), mm: c.calRec.mm, n: c.calRec.n } : null);
+  // Board-Suche jeder Kamera für sich: gefunden? wie weit daneben (vor dem Feinabgleich)?
+  window.mcSeek = async function (o) {
+    const S = await mcSim(o), rgb = im => { const d = new Float32Array(im.width * im.height * 3); for (let i = 0, j = 0; i < d.length; i += 3, j += 4) { d[i] = im.data[j]; d[i + 1] = im.data[j + 1]; d[i + 2] = im.data[j + 2]; } return { w: im.width, h: im.height, d }; };
+    return S.cams.map(K => { const t = performance.now(), r = rvSeek(rgb(K.g.getImageData(0, 0, K.W, K.H))), ms = Math.round(performance.now() - t); return r ? { v: +r.v.toFixed(2), ms, ...rotErr(K, rvCam(r.p, K.W, K.H)) } : { ms, weg: true }; });
   };
 
   // so tun, als hingen die Testkameras per USB am PC (plus eine Laptop-Webcam, die nicht gewählt werden soll)
@@ -178,25 +168,17 @@
 
   // n Würfe, je 3 pro Aufnahme, dann ziehen
   window.mcEval = async function (n = 15, o = {}) {
-    const S = await mcSim(o), out = [];
-    await S.sleep(1500);
-    if (o.autocal) {
-      // erster Wurf zum Ausrichten
-      S.darts.push({ x: .45, y: -.3, u: norm([.05, .1, 1]), col: '#1e6fd6' }); await S.sleep(o.wait || 1600);
-      S.darts.length = 0; await S.sleep(1800);
-      mcFix20(S); await S.sleep(300);
-    }
-    const ce = mcCalErr(S);
-    if (o.calOnly) return { cal: ce, aligned: MC.aligned };
+    const S = await mcSim(o), out = [], ce = mcCalErr(S);
+    if (o.calOnly || !MC.ready) return { cal: ce, zustand: MC.st, frage: !!MC.ask };
     const cols = ['#1e6fd6', '#e8c02a', '#d2342a', '#22b07a', '#f2f2f2'];
     const TH = camThrows(n, o);
     for (let i = 0; i < n; i++) {
       const [x, y, u] = TH[i], before = S.evs.length;
       S.darts.push({ x, y, u, col: cols[i % cols.length] });
-      await S.sleep(o.wait || 1600);
-      const ev = S.evs.slice(before).find(e => e.dart);
+      const t0 = performance.now(); while (!S.evs.slice(before).some(e => e.dart) && performance.now() - t0 < (o.wait || 7000)) await S.sleep(50);   // das Zeichnen der Testbilder bremst, darum aufs Ergebnis warten
+      await S.sleep(250); const ev = S.evs.slice(before).find(e => e.dart);
       out.push({ truth: segLabel(camSeg(x, y)), got: ev ? segLabel(ev.dart) + (ev.unsure ? '?' : '') : '–', err: ev ? Math.hypot(ev.board[0] - x, ev.board[1] - y) * 170 : null, cams: ev && ev.cams });
-      if (S.darts.length === 3) { await S.sleep(200); S.darts.length = 0; await S.sleep(1800); }
+      if (S.darts.length === 3) { S.darts.length = 0; const t1 = performance.now(), n0 = S.evs.length; while (!S.evs.slice(n0).some(e => e.reset) && performance.now() - t1 < 7000) await S.sleep(50); await S.sleep(400); }
     }
     const errs = out.filter(r => r.err != null).map(r => r.err).sort((a, b) => a - b);
     return {
@@ -205,30 +187,30 @@
       cal: ce, list: out.map(r => r.truth + '→' + r.got + (r.err != null ? ' ' + r.err.toFixed(1) : '') + (r.cams ? '/' + r.cams : '')).join(' | ')
     };
   };
-  /* Testpaket nachspielen (Datei „darts-kamera-test-….json“ aus der App): die gespeicherten Bilder werden der
-     Reihe nach als Kamerabild gezeigt, die Erkennung läuft wie am echten Ring. o.cal = false → neu kalibrieren.
-     Ergebnis: was die App jetzt erkennt, neben dem, was sie damals erkannt hat. */
+  /* Testpaket nachrechnen (Datei „darts-kamera-test-….json“ aus der App): die gespeicherten Bilder gehen der Reihe nach in die
+     Auswertung. o.cal = false → Netze von null einstellen statt der gespeicherten. Ergebnis: Kalibrierung, je Bildsatz „damals“
+     und „jetzt“, und für jeden berichtigten Dart (fix): was die App eingetragen hatte, was richtig war, was jetzt herauskommt. */
   window.mcReplay = async function (P, o = {}) {
     if (typeof P === 'string') P = JSON.parse(P);
-    const load = u => u ? new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = u; }) : Promise.resolve(null);
-    const imgs = await Promise.all(P.shots.map(s => Promise.all(s.img.map(load))));
-    const cvs = P.cams.map(c => { const v = document.createElement('canvas'); v.width = c.w || 1280; v.height = c.h || 720; return v; });
-    let cur = 0;
-    const draw = () => cvs.forEach((c, i) => { const im = imgs[cur] && imgs[cur][i]; if (im) c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); });
-    draw(); clearInterval(window.__rpT); window.__rpT = setInterval(draw, 60);
-    APP.settings.camMulti = o.cal === false ? null : { aligned: P.aligned, cams: P.cams.map((c, i) => ({ id: 'rp' + i, label: c.label, cal: c.cal })) };
-    const evs = [];
-    if (!window.__origEv) window.__origEv = camEvent;
-    window.camEvent = ev => { evs.push({ k: cur, ...ev }); window.__origEv(ev); };
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    await mcStart({ streams: cvs.map(c => c.captureStream(15)) });
-    await sleep(1200);
-    if (o.cal === false) { await mcCalAuto(); await sleep(300); }
-    MC.log = []; CAMPACK.ev = [];
-    for (cur = 0; cur < P.shots.length; cur++) { draw(); await sleep(o.wait || 1700); }
-    const old = P.shots.filter(s => s.kind === 'dart').map(s => (s.darts || []).map(d => d.dart).join('+')).join(' | ');
-    const now = evs.filter(e => e.dart).map(e => `${segLabel(e.dart)}${e.unsure ? '?' : ''}@${P.shots[e.k].kind}${e.k}`).join(' | ');
-    clearInterval(window.__rpT);
-    return { damals: old, jetzt: now, obs: CAMPACK.ev.filter(e => e.obs), log: MC.log };
+    const size = P.cams.map(c => [c.w || 1280, c.h || 720]), lab = d => (d.seg.m ? segLabel(d.seg) : '0') + '@' + Math.round(d.x * 170) + ',' + Math.round(d.y * 170) + (d.alt ? '?' : '');
+    const load = u => u ? new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = u; }) : null;
+    const px = L => Promise.all(L.map(async (u, i) => { const im = await load(u); if (!im) return null; const c = document.createElement('canvas'); [c.width, c.height] = size[i]; const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height); return [g.getImageData(0, 0, c.width, c.height).data.buffer]; }));
+    const E = P.shots.find(s => s.kind === 'leer') || P.shots[0], I = await px(E.img); let x = P.cams.map(c => c.cal && c.cal.x), g = P.g || null, cal = 'gespeichert';
+    if (o.cal === false || x.some(v => !v)) {
+      const Q = rvJob({ do: 'seek', imgs: I, size }); if (Q.P.some(p => !p)) return { cal: 'Board nicht gefunden', guete: Q.v };
+      const C = rvJob({ do: 'cal', imgs: I, size, P: Q.P, turn: 'must' }); if (!C.x) return { cal: C.ask ? '20 unklar' : 'passt nicht', C }; x = C.x; g = C.g; cal = 'neu: ' + C.mm.map(v => v.toFixed(2)).join('/') + ' mm';
+    }
+    const start = (I, x, g, shape) => rvJob({ do: 'start', imgs: I, size, x, g, shape: shape || null }), shots = [], fix = [];
+    start(I, x, g, P.shape);
+    for (const s of P.shots) {
+      const J = await px(s.img), R = rvJob({ do: 'step', imgs: J, info: { hand: false } });
+      shots.push({ art: s.kind, damals: (s.darts || []).map(d => d && d.dart).join(' '), jetzt: R.ev + ' ' + R.add.map(lab).join(' '), stecken: R.n });
+    }
+    for (const f of P.fix || []) {
+      if (!f.before || !f.after || !f.cams.every(c => c.x)) { fix.push({ war: f.was, richtig: f.now, jetzt: 'Bilder fehlen' }); continue; }
+      start(await px(f.before), f.cams.map(c => c.x), f.g, f.shape); const R = rvJob({ do: 'step', imgs: await px(f.after), info: { hand: false } });
+      fix.push({ war: f.was, richtig: f.now, jetzt: R.ev + ' ' + R.add.map(lab).join(' ') });
+    }
+    return { cal, shots, fix };
   };
 })();

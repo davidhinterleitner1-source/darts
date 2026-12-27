@@ -291,7 +291,7 @@ function renderMatch() {
     ${big ? '' : bar}
     ${typeof tvLineHTML === 'function' && !big ? tvLineHTML() : ''}
     <div class="vlog">${vlog}</div>
-    ${input}
+    ${typeof mcBar === 'function' ? mcBar() : ''}${input}
   </div>`);
   fitScreen('x01');
   if (typeof liveTick === 'function') liveTick();
@@ -353,7 +353,7 @@ function dartPadHTML() {
   const M = AM.M, i = M.turn;
   const e = AM.dIn.length ? evalDarts(M.rem[i], AM.dIn, M.fmt.din && !M.inOk[i]) : null;
   // ein eingetragener Dart lässt sich antippen und auf dem Board korrigieren
-  const slots = [0, 1, 2].map(k => { const d = AM.dIn[k]; return d ? `<span class="fx ${d.cam ? 'cam' : ''}" onclick="dFix(${k})">${segLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
+  const slots = [0, 1, 2].map(k => { const d = AM.dIn[k]; return d ? `<span class="dfix ${d.cam ? 'cam' : ''} ${d.alt ? 'q' : d.q ? 'us' : ''}" onclick="dFix(${k})">${d.alt ? `<i>${segLabel(d)}</i><em onclick="event.stopPropagation();dAlt(${k})">${d.alt.m ? segLabel(d.alt) : '0'}?</em>` : segLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
   const nums = Array.from({ length: 20 }, (_, k) => `<button onclick="dTap(${k + 1})">${k + 1}</button>`).join('');
   return `<div class="input dartmode">${modeSwitch()}
     <div class="disp">${whoTurnHTML()}<div class="dslots">${slots}</div><div class="dsum"><span>Aufnahme</span><b>${e ? (e.bust ? 'Bust' : e.score) : 0}</b></div></div>
@@ -366,12 +366,17 @@ function dartPadHTML() {
 // Dart korrigieren: auf die Stelle tippen, wo er wirklich steckt
 function dFix(k) {
   if (!AM || !isHumanTurn() || !AM.dIn[k]) return;
-  dStopTimer();
-  boardPick(`Dart ${k + 1} korrigieren`, AM.dIn[k], (m, n, b) => {
-    if (!AM || !AM.dIn[k]) return;
-    AM.dIn[k] = b ? { m, n, b } : { m, n };
+  dStopTimer(); const d = AM.dIn[k];
+  boardPick(`Dart ${k + 1} korrigieren`, d, (m, n, b) => {
+    if (!AM || AM.dIn[k] !== d) return;
+    AM.dIn[k] = d.cam && typeof camSwap === 'function' ? camSwap(d, { m, n, b }) : b ? { m, n, b } : { m, n };
     renderMatch(); toast(`Dart ${k + 1}: ${m ? segLabel({ m, n }) : 'daneben'}`);
   });
+}
+// Kamera war sich nicht sicher: die andere Möglichkeit übernehmen
+function dAlt(k) {
+  if (!AM || !isHumanTurn() || !AM.dIn[k] || !AM.dIn[k].alt) return;
+  dStopTimer(); AM.dIn[k] = camAlt(AM.dIn[k]); sfx('tick'); renderMatch();
 }
 // Vorschau beim Eintippen: was bleibt stehen?
 function restText() {
@@ -454,6 +459,7 @@ function dTap(n) {
   let m = n === 0 ? 0 : dMult;
   if (n === 25 && m === 3) m = 2;
   AM.dIn.push({ m, n });
+  if (typeof camTyped === 'function') camTyped({ m, n });
   if (typeof haptic === 'function') haptic(m === 3 || (n === 25 && m === 2) ? 'hit' : 'tap');
   dMult = 1; sfx('dart');
   const M = AM.M, i = M.turn;
@@ -468,7 +474,7 @@ function dTap(n) {
 function dBull() { dMult = 2; dTap(25); }
 function dBack() {
   dStopTimer();
-  if (AM.dIn.length) { AM.dIn.pop(); renderMatch(); return; }
+  if (AM.dIn.length) { const d = AM.dIn.pop(); if (d.cam && typeof camNoteFix === 'function') camNoteFix(d, null); renderMatch(); return; }
   undo();
 }
 function dCommit() {
@@ -481,9 +487,11 @@ function dCommit() {
   const full = e.done ? e : evalDarts(M.rem[i], darts, M.fmt.din && !M.inOk[i]);
   // Kamera-Darts: genaue Stelle auf dem Board mitschicken (Fernduell zeigt sie dem Gegner)
   const bp = AM.dIn.some(d => d.b) ? AM.dIn.slice(0, full.darts.length).map(d => d.b || 0) : null;
+  const cam = AM.dIn.some(d => d.cam) ? AM.dIn : null;
   AM.dIn = [];
   if (full.bust) toast('Überworfen! (Bust)');
   commit({ score: full.score, bust: full.bust, finished: full.finished, dartsUsed: full.dartsUsed, dblAtt: full.dblAtt, darts: full.darts, dstat: full.dstat, inHit: full.inHit, ...(bp ? { bp } : {}) });
+  if (cam && AM) AM.camLast = { st: AM.undo[AM.undo.length - 1], darts: cam };   // für „Zurück“: die erkannten Darts wieder zeigen
 }
 
 function commit(v) {
@@ -504,11 +512,12 @@ function undo() {
   if (busy || !AM || AM.M.done || !AM.undo.length) return; // nach dem Matchgewinn nichts mehr zurückdrehen
   if (AM.ctx.remote && !AM.rmUndoOk) { if (!rmCanUndo('x01')) return toast('Dein Gegner hat schon geworfen'); return rmUndo('x01'); }
   if (typeof hcBlockUndo === 'function' && hcBlockUndo()) return;
-  AM.M = JSON.parse(AM.undo.pop());
-  inp = ''; AM.dIn = []; AM.replay = null;
+  const st = AM.undo.pop(), cam = AM.camLast && AM.camLast.st === st ? AM.camLast.darts : null; AM.camLast = null;
+  AM.M = JSON.parse(st);
+  inp = ''; AM.dIn = cam && setting('dartInput') ? cam.slice() : []; AM.camWait = !!AM.dIn.length; AM.replay = null;
   persist();
   renderMatch();
-  toast('Letzte Aufnahme zurückgenommen');
+  toast(AM.dIn.length ? 'Zurückgenommen – falschen Dart antippen, dann OK' : 'Letzte Aufnahme zurückgenommen');
 }
 function callScore(ev, i) {
   const M = AM.M;

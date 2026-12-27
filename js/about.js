@@ -8,10 +8,11 @@
 // Version der App. APP_BUILD muss zur Cache-Version in sw.js passen ('dc-v' + APP_BUILD) –
 // der Selbsttest (tools/test-career.js) prüft das.
 const APP_VERSION = '4.2';
-const APP_BUILD = 107;
+const APP_BUILD = 108;
 
 const CHANGELOG = [
   { v: '4.2', t: 'Mods & Spieler-Editor', items: [
+    'Ring-Kameras mit neuer Erkennung: Alle Kameras suchen jeden Dart jetzt gemeinsam im Raum. Dicht beieinander steckende, verdeckte und angestoßene Darts werden erkannt, Ziehen wird nicht mehr als Wurf gezählt, Abpraller lösen nichts aus, und die Ausrichtung stellt sich beim Start selbst nach. Ist ein Dart unsicher, steht ein Fragezeichen dabei und die andere Möglichkeit ist einen Tipp entfernt.',
     'Ring-Kameras an echten Kameras verbessert: Das Board wird jetzt auch bei dünnen Ringen, dicken Drähten und steckenden Darts gefunden, Bildrauschen blockiert die Erkennung nicht mehr, belegte oder fehlende Kameras werden genau gemeldet, und die Seite öffnet am PC direkt die Ring-Kameras',
     'Live zuschauen per Link: im Match-Menü die Übertragung starten und den Link teilen – Freunde sehen Spielstand, Averages, Checkout-Wege und mit Kamera die Darts am Board live im Browser, ohne App und ohne Konto',
     'Freundesliga online: eine Saison mit Tabelle für bis zu 8 Freunde – Liga gründen, Code teilen, jeder spielt gegen jeden als Fernduell (X01 oder Cricket, auf Wunsch mit Rückrunde), Ergebnisse tragen sich selbst ein, am Ende Meister-Zeremonie mit Pokal und neue Saison.',
@@ -257,7 +258,8 @@ async function wipeAll() {
   try { if (typeof BDB !== 'undefined' && BDB.db) BDB.db.close(); } catch (e) { }
   const del = name => new Promise(res => { try { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch (e) { res(); } setTimeout(res, 1500); });
   try { if (typeof KV !== 'undefined' && KV.db) { KV.db.close(); KV.on = false; } } catch (e) { }
-  await Promise.all(['dartsBackup', 'dartsMedia', 'dartsStore'].map(del));
+  try { if (typeof CAMPACK !== 'undefined' && CAMPACK.db) { const d = await CAMPACK.db; if (d) d.close(); } } catch (e) { }
+  await Promise.all(['dartsBackup', 'dartsMedia', 'dartsStore', 'dartsKamera'].map(del));
   // nur die eigenen Schlüssel – andere Seiten unter derselben Adresse bleiben unberührt
   const keys = [];
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(darts|dc_)/.test(k)) keys.push(k); }

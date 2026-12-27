@@ -156,7 +156,7 @@ function renderCricket() {
   }
   const cp = G.players[G.turn];
   const fixable = !G.done && !cp.bot && !cp.remote;   // eingetragene Darts antippen → auf dem Board korrigieren
-  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return d ? `<span class="${fixable ? 'fx' : ''} ${d.cam ? 'cam' : ''}" ${fixable ? `onclick="crFix(${k})"` : ''}>${crDartLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
+  const slots = [0, 1, 2].map(k => { const d = G.cur[k]; return d ? `<span class="${fixable ? 'dfix' : ''} ${d.cam ? 'cam' : ''}" ${fixable ? `onclick="crFix(${k})"` : ''}>${crDartLabel(d)}</span>` : '<span class="e"></span>'; }).join('');
   let input;
   if (!G.done && !cp.bot && !cp.remote && !crBusy) {
     const nb = x => `<button class="crk" onclick="crTap(${x})">${x === 25 ? 'Bull' : x}</button>`;
@@ -174,7 +174,7 @@ function renderCricket() {
   show(`<div class="match cricket${typeof fitCls === 'function' ? fitCls('cr') : ''}">
     <div class="mhead"><button onclick="crMenu()">${ic('menu')}</button><div class="t"><b>Cricket · ${CR_VARIANTS[G.opts.variant]}</b><span>Leg ${G.legNo} · Runde ${G.round}${G.opts.maxRounds ? '/' + G.opts.maxRounds : ''}</span></div>${typeof camBtn === 'function' ? camBtn() : ''}${voiceBtn()}</div>
     ${board}
-    ${input}
+    ${typeof mcBar === 'function' ? mcBar() : ''}${input}
   </div>`);
   if (typeof fitScreen === 'function') fitScreen('cr');
   if (typeof liveTick === 'function') liveTick();
@@ -199,9 +199,11 @@ function crTap(x) {
 }
 function crFix(k) {
   const G = CG; if (!G || G.done || !G.cur[k] || crBusy) return;
-  boardPick(`Dart ${k + 1} korrigieren`, G.cur[k], (m, n, b) => {
-    if (CG !== G || !G.cur[k]) return;
-    G.cur[k] = m && CR_NUMS.includes(n) ? { n, m, ...(b ? { b } : {}) } : { n: 0, m: 0, ...(m ? { miss: segLabel({ m, n }) } : {}), ...(b ? { b } : {}) };
+  const d = G.cur[k];
+  boardPick(`Dart ${k + 1} korrigieren`, d, (m, n, b) => {
+    if (CG !== G || G.cur[k] !== d) return;
+    G.cur[k] = { ...(m && CR_NUMS.includes(n) ? { n, m } : { n: 0, m: 0, ...(m ? { miss: segLabel({ m, n }) } : {}) }), ...(b ? { b } : {}), ...(d.cam ? { cam: d.cam } : {}) };
+    if (d.cam && typeof camNoteFix === 'function' && crDartLabel(d) !== crDartLabel(G.cur[k])) camNoteFix(d, { m, n, b });
     crRebuild(); renderCricket();
   });
 }

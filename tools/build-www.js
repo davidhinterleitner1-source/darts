@@ -37,7 +37,7 @@ fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace(/<script src="rosters
     map.push([line + 1, t[1]]);
     bundle += `;// ==== ${t[1]} ====\n${code}${code.endsWith('\n') ? '' : '\n'}`;
     line += 1 + code.split('\n').length - (code.endsWith('\n') ? 1 : 0);
-    fs.rmSync(path.join(OUT, t[1]));
+    if (t[1] !== 'js/ring.js') fs.rmSync(path.join(OUT, t[1]));   // ring.js läuft zusätzlich als eigener Rechen-Faden (Worker)
   }
   fs.writeFileSync(path.join(OUT, 'js', 'app.bundle.js'), bundle);
   html = html.replace(tags[0][0], '<script src="js/app.bundle.js"></script>\n');
