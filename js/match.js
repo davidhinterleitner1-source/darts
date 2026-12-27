@@ -508,7 +508,7 @@ function commit(v) {
   const flashed = false; // keine Dartboard-Einblendung mehr nach der Aufnahme
   afterVisit(ev, i, pre, flashed);
 }
-function undo() {
+function undo(msg) {
   if (busy || !AM || AM.M.done || !AM.undo.length) return; // nach dem Matchgewinn nichts mehr zurückdrehen
   if (AM.ctx.remote && !AM.rmUndoOk) { if (!rmCanUndo('x01')) return toast('Dein Gegner hat schon geworfen'); return rmUndo('x01'); }
   if (typeof hcBlockUndo === 'function' && hcBlockUndo()) return;
@@ -517,7 +517,7 @@ function undo() {
   inp = ''; AM.dIn = cam && setting('dartInput') ? cam.slice() : []; AM.camWait = !!AM.dIn.length; AM.replay = null;
   persist();
   renderMatch();
-  toast(AM.dIn.length ? 'Zurückgenommen – falschen Dart antippen, dann OK' : 'Letzte Aufnahme zurückgenommen');
+  toast(AM.dIn.length ? msg || 'Zurückgenommen – falschen Dart antippen, dann OK' : 'Letzte Aufnahme zurückgenommen');
 }
 function callScore(ev, i) {
   const M = AM.M;
@@ -835,17 +835,18 @@ function logTap(k) {
     <p class="center small">Gib danach den richtigen Score ein.${later ? ` ${later === 1 ? 'Die Aufnahme danach wird' : `Die ${later} Aufnahmen danach werden`} automatisch wieder eingetragen, solange sie noch passen.` : ''}</p>
     <div class="row"><button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="closeModal();logRewind(${at})">Zurücksetzen</button></div>`);
 }
-function logRewind(at) {
+function logRewind(at, msg) {
   if (!AM || busy) return;
   if (typeof hcBlockUndo === 'function' && hcBlockUndo()) return;
   const k = JSON.parse(AM.undo[at]).log.length;
   AM.replay = AM.M.log.slice(k + 1).map(x => ({ i: x.i, score: x.score, bust: x.bust, fin: x.fin, darts: x.darts }));
+  const cam = AM.camLast && AM.camLast.st === AM.undo[at] ? AM.camLast.darts : null; AM.camLast = null;   // Kamera-Darts dieser Aufnahme wieder zeigen
   AM.M = JSON.parse(AM.undo[at]);
   AM.undo = AM.undo.slice(0, at);
-  inp = ''; AM.dIn = [];
+  inp = ''; AM.dIn = cam && setting('dartInput') ? cam.slice() : []; AM.camWait = !!AM.dIn.length;
   persist();
   renderMatch();
-  toast('Zurückgesetzt – gib den richtigen Score ein');
+  toast(AM.dIn.length ? msg || 'Zurückgesetzt – falschen Dart antippen, dann OK' : 'Zurückgesetzt – gib den richtigen Score ein');
   maybeAI();
 }
 // nach einer Korrektur: spätere Aufnahmen wieder eintragen, solange sie gültig bleiben

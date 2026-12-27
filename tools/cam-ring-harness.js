@@ -203,12 +203,12 @@
     const start = (I, x, g, shape) => rvJob({ do: 'start', imgs: I, size, x, g, shape: shape || null }), shots = [], fix = [];
     start(I, x, g, P.shape);
     for (const s of P.shots) {
-      const J = await px(s.img), R = rvJob({ do: 'step', imgs: J, info: { hand: false } });
+      const J = await px(s.img), R = rvJob({ do: 'step', imgs: J, size, info: { hand: false } });
       shots.push({ art: s.kind, damals: (s.darts || []).map(d => d && d.dart).join(' '), jetzt: R.ev + ' ' + R.add.map(lab).join(' '), stecken: R.n });
     }
     for (const f of P.fix || []) {
       if (!f.before || !f.after || !f.cams.every(c => c.x)) { fix.push({ war: f.was, richtig: f.now, jetzt: 'Bilder fehlen' }); continue; }
-      start(await px(f.before), f.cams.map(c => c.x), f.g, f.shape); const R = rvJob({ do: 'step', imgs: await px(f.after), info: { hand: false } });
+      const fx = f.cams.map(c => c.x); start(await px(f.empty || f.before), fx, f.g, f.shape); if (f.empty) rvJob({ do: 'step', imgs: await px(f.before), size, info: { hand: false } }); const R = rvJob({ do: 'step', imgs: await px(f.after), size, info: { hand: false } });
       fix.push({ war: f.was, richtig: f.now, jetzt: R.ev + ' ' + R.add.map(lab).join(' ') });
     }
     return { cal, shots, fix };

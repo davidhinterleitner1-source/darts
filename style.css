@@ -4532,6 +4532,11 @@ html[data-theme="light"] .pl8.opp { background: linear-gradient(180deg, #4a5160,
 .mc-bar b { font-family: var(--disp); font-size: 32px; line-height: 1; min-width: 56px; text-align: right; }
 .mc-bar .mc-st { font-family: var(--disp); font-size: 21px; padding: 7px 18px; border-radius: 99px; background: rgba(255,176,32,.14); box-shadow: inset 0 0 0 1px rgba(255,176,32,.45); }
 .mc-bar .mc-st::before { width: 12px; height: 12px; }
+.mc-few { border: 0; background: none; padding: 2px 4px; color: var(--txt); text-align: right; cursor: pointer; }
+.mc-few b { display: block; font-size: 20px; min-width: 0; color: #ffb020; white-space: nowrap; }
+.mc-few span { display: block; font-size: 13px; line-height: 1.25; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+html[data-theme="light"] .mc-few b { color: #a05c00; }
+@media (max-width: 480px) { .mc-bar.few { gap: 8px; margin: 4px 6px 8px; } .mc-bar.few .mc-few b { font-size: 17px; } .mc-bar.few .mc-few span { font-size: 12.5px; } .mc-bar.few .mc-st { font-size: 15px; line-height: 1.05; padding: 3px 12px; min-height: 37px; box-sizing: border-box; min-width: 0; white-space: normal; text-align: left; } }
 .mc-bar .mc-st[data-st="ready"] { background: rgba(60,207,126,.12); box-shadow: inset 0 0 0 1px rgba(60,207,126,.4); }
 .mc-bar .mc-st[data-st="pull"] { background: rgba(255,176,32,.24); }
 .mc-bar .mc-st[data-st="bad"] { background: rgba(255,74,61,.14); box-shadow: inset 0 0 0 1px rgba(255,74,61,.5); }

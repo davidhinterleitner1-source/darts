@@ -526,6 +526,7 @@ function pgTap(n, mOverride) {
   let m = n === 0 ? 0 : (mOverride || pgMult);
   if (n === 25 && m === 3) m = 2;
   G.cur.push({ m, n: m ? n : 0 });
+  if (typeof camTyped === 'function') camTyped({ m, n: m ? n : 0 });
   pgMult = 1; sfx('dart');
   const pv = pgPreview();
   pgDartFx(G, G.cur);

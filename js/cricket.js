@@ -191,6 +191,7 @@ function crTap(x) {
   let m = crMult;
   if (x === 25 && m === 3) m = 2;
   CG.cur.push(x ? { n: x, m } : { n: 0, m: 0 });
+  if (typeof camTyped === 'function') camTyped({ m: x ? m : 0, n: x });
   crMult = 1;
   sfx('dart');
   crRebuild();

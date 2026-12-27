@@ -906,7 +906,7 @@ function camToCricket(ev) {
   if (G.done || cp.bot || cp.remote || G.cur.length >= 3 || G.legWon || crBusy) return;
   G.camWait = true; G.camAt = Date.now();
   const hit = d.m && CR_NUMS.includes(d.n);
-  crMult = hit ? d.m : 1; crTap(hit ? d.n : 0);
+  crMult = hit ? d.m : 1; CAM.tap = true; crTap(hit ? d.n : 0); CAM.tap = false;
   const last = G.cur[G.cur.length - 1];
   if (last) { if (!hit && d.m) last.miss = segLabel(d); if (ev.board) last.b = camRound(ev.board); last.cam = ev.id || 1; }
   renderCricket();
@@ -918,7 +918,7 @@ function camToParty(ev) {
   const pv0 = G.cur.length ? pgPreview() : null;
   if (pv0 && (pv0.G.done || pv0.r.bust)) return;   // Aufnahme ist schon entschieden
   G.camWait = true; G.camAt = Date.now();
-  pgTap(d.m ? d.n : 0, d.m || undefined);
+  CAM.tap = true; pgTap(d.m ? d.n : 0, d.m || undefined); CAM.tap = false;
   const last = G.cur[G.cur.length - 1];
   if (last) { if (ev.board) last.b = camRound(ev.board); last.cam = ev.id || 1; }
   renderParty();
@@ -974,7 +974,8 @@ function camPulled(ev) {
       return toast('Bounce-out – der Dart zählt als daneben');
     }
     if (!full && !MC.on && ev.reset) return toast('Darts gezogen? Dann mit OK übernehmen');
-    return cr ? crCommit() : pgCommit();
+    const D = G.cur.slice(); if (cr) crCommit(); else pgCommit();
+    return camShort(full ? null : D);
   }
   if (typeof AM === 'undefined' || !AM || !AM.M || AM.M.done || !isHumanTurn() || !AM.camWait || !AM.dIn.length) return;
   const M = AM.M, i = M.turn, last = AM.dIn[AM.dIn.length - 1];
@@ -985,7 +986,43 @@ function camPulled(ev) {
   }
   // Handy-Kamera: eine Person im Bild sieht aus wie eine Hand am Board – unvollständige Aufnahmen dann nicht übernehmen
   if (!done && !MC.on && ev.reset) return toast('Darts gezogen? Dann mit OK übernehmen');
-  dCommit();
+  const D = AM.dIn.slice(); dCommit(); camShort(done ? null : D);
+}
+/* Ring-Kameras: die Aufnahme wurde mit weniger als drei Darts übernommen. Meist stimmt das (abgeprallt, am Board vorbei).
+   Hat die Kamera aber einen Dart übersehen, soll er nicht unbemerkt als „daneben“ zählen: Die Leiste im Spiel sagt es bis zum
+   nächsten eigenen Wurf, ein Tipp darauf holt die Aufnahme zurück (camFewFix). darts = null: alle da, nur aufräumen */
+const camGame = () => camTrainOn() ? TR : camCrOn() ? CG : camPgOn() ? PG : typeof AM !== 'undefined' && AM ? AM.M : null;
+const camUndo = () => camTrainOn() ? TRundo : camCrOn() ? CG.undo : camPgOn() ? PG.undo : typeof AM !== 'undefined' && AM ? AM.undo : [];
+function camShort(darts) {
+  const G = camGame(), L = camUndo(), P = CAMPACK.still; CAMPACK.still = []; MC.few = MC.miss = null;
+  if (!MC.on || !darts || !darts.length || !G || !L.length) return;
+  for (const p of P) if (!CAMPACK.shots.includes(p)) camPackAdd(p);
+  MC.few = { darts, st: L[L.length - 1], leg: G.legNo || 0, img: P }; if (camTrainOn()) MC.hit = null;
+  document.querySelectorAll('.mc-bar').forEach(e => { e.outerHTML = mcBar(); });
+}
+function camFew() {
+  const f = MC.few, G = f && camGame(), L = G ? camUndo() : []; if (!f) return null;
+  if (!G || G.done || L[L.length - 1] !== f.st || (G.legNo || 0) !== f.leg) return MC.few = null;   // nächste Aufnahme, zurückgenommen oder neues Leg: erledigt
+  const p = G.players && G.players[G.turn];   // in Cricket und Partyspielen stehen dort auch die Darts des Gegners – die zählen nicht als nächster eigener Wurf
+  return camCur().length && !(p && (p.bot || p.remote)) ? null : f;
+}
+const camFewHTML = () => { const f = camFew(); return f ? `<button class="mc-few" onclick="camFewFix()"><b>${f.darts.length === 1 ? 'Nur 1 Dart gesehen' : 'Nur 2 Darts gesehen'}</b><span>Fehlt einer? Antippen</span></button>` : ''; };
+// „Fehlt einer?“ – die Aufnahme zurückholen, die erkannten Darts stehen wieder da, der fehlende wird eingetippt
+function camFewFix(k = 0) {
+  const f = camFew(); if (!f) return;
+  if (camTrainOn()) { trUndo(); return toast('Letzte Aufnahme zurückgenommen – bitte richtig eintragen'); }
+  const cr = camCrOn(), pg = camPgOn();
+  if (cr ? crBusy : pg ? pgBusy : busy) {   // der Gegner wirft gerade: gleich danach
+    if (!k) toast('Gleich – dein Gegner wirft noch');
+    if (k < 80) setTimeout(camFewFix, 250, k + 1);
+    return;
+  }
+  const back = () => camUndo()[camUndo().length - 1] !== f.st, msg = 'Fehlenden Dart eintippen, dann OK';
+  if (cr) { crBack(); if (back() && !CG.cur.length) { CG.cur = f.darts.slice(); crRebuild(); renderCricket(); } }
+  else if (pg) { pgBack(); if (back() && !PG.cur.length) { PG.cur = f.darts.slice(); renderParty(); } }
+  else if (AM.ctx.remote || AM.M.log.length - 1 === JSON.parse(f.st).log.length) undo(msg);
+  else logRewind(AM.undo.length - 1, msg);
+  if (back()) { MC.few = null; MC.miss = f.img; }
 }
 
 /* ---------- Training mit Kamera ---------- */
@@ -1038,7 +1075,7 @@ function camTrainVisit() {
   return trScore(v.reduce((a, x) => a + segVal(x), 0));
 }
 // Darts gezogen, bevor drei erkannt wurden (z. B. einer daneben): die Aufnahme so werten
-function camTrainPulled() { if (CAM.tv && CAM.tv.length) camTrainVisit(); }
+function camTrainPulled() { const D = (CAM.tv || []).slice(); if (!D.length) return; camTrainVisit(); camShort(D); }
 function camTrainStrip() {
   if (!(CAM.on || MC.on || CAMLINK.role === 'view')) return '';
   const v = CAM.tv || [];
@@ -1407,7 +1444,7 @@ async function camLinkView(match) {
      • an kleinen Vorschaubildern erkennen, wann sich etwas bewegt und wann alles wieder ruhig ist (mcTick)
      • dann ein paar scharfe Bilder mitteln, auswerten lassen (mcEvaluate) und das Ergebnis ans Spiel geben (mcResult)
    ========================================================= */
-const MC = { on: false, cams: [], act: [], timer: 0, page: false, devs: [], aligned: false, gen: 0, st: 'off', g: null, shape: null, darts: [], late: [], askN: 0, wait: new Map(), wk: null };
+const MC = { on: false, cams: [], act: [], timer: 0, page: false, devs: [], aligned: false, gen: 0, st: 'off', g: null, shape: null, darts: [], late: [], few: null, miss: null, askN: 0, wait: new Map(), wk: null };
 // Zustand für die Anzeige: st → Text
 const MC_TXT = { cal: 'Kameras stellen sich ein …', ready: 'Bereit – wirf', calc: 'Wertet aus …', hand: 'Etwas ist vor dem Board', pull: 'Darts ziehen', bad: 'Kameras prüfen' };
 const camUse = c => { CAM.video = c.video; };   // die Bildprüfung im Assistenten arbeitet mit CAM.video
@@ -1525,7 +1562,7 @@ async function mcStart(o = {}) {
   await mcWorker();
   if (gone()) { drop(); return false; }
   const cm = APP.settings.camMulti || {}, saved = cm.cams || [];
-  Object.assign(MC, { cams, act: [], on: true, ready: false, calib: false, busy: false, moved: false, takeout: 0, hand: 0, handAt: 0, again: 0, tries: 0, nd: 0, darts: [], late: [], shots: null, quietAt: 0, busyAt: 0, told: false, tickAt: 0, openAt: Date.now(), auto: 0, stuck: 0, failAt: 0, ask: false, g: cm.g || null, shape: cm.shape || null, st: 'cal' });
+  Object.assign(MC, { cams, act: [], on: true, ready: false, calib: false, busy: false, moved: false, takeout: 0, hand: 0, handAt: 0, again: 0, tries: 0, nd: 0, darts: [], late: [], shots: null, quietAt: 0, busyAt: 0, told: false, tickAt: 0, openAt: Date.now(), auto: 0, stuck: 0, failAt: 0, ask: false, g: cm.g || null, shape: cm.shape || null, st: 'cal', few: null, miss: null });
   MC.cams.forEach((c, i) => { c.calRec = (saved.find(x => x.id === c.id) || (o.streams ? saved[i] : null) || {}).cal || null; mcApply(c); });
   MC.aligned = MC.cams.some(c => c.calRec) && MC.cams.filter(c => c.calRec).every(mcAl);
   clearInterval(MC.timer); MC.timer = setInterval(mcTick, 40);
@@ -1557,7 +1594,7 @@ function mcState(st) {
   document.querySelectorAll('.mc-st').forEach(e => { e.dataset.st = st; e.innerHTML = MC_TXT[st] || ''; });
 }
 // Leiste im Spiel, vom Oche aus lesbar: letzter Dart und Zustand (bereit, wertet aus, Darts ziehen …)
-const mcBar = () => MC.on && !MC.page ? `<div class="mc-bar">${mcLastHit()}${mcStHTML()}</div>` : '';
+const mcBar = () => { if (!MC.on || MC.page) return ''; const few = camFewHTML(), last = mcLastHit(); return `<div class="mc-bar${few && !last ? ' few' : ''}">${last || few}${mcStHTML()}</div>`; };
 function mcLastHit() {
   const L = camCur(), d = L[L.length - 1] || (camTrainOn() ? MC.hit : null); if (!d || !d.cam) return '';
   return `<b>${camCrOn() ? crDartLabel(d) : d.m ? segLabel(d) : '0'}${d.q ? '?' : ''}</b>`;
@@ -1805,13 +1842,14 @@ async function mcResult(R, hand) {
   else if (out.length && R.ev === 'pull') camEvent({ pulled: true, ids: out });
   else if (out.length) camEvent({ fell: true, ids: out });
   if (R.ev === 'pull') MC.takeout = now;
-  if (R.ev === 'empty') { MC.takeout = 0; MC.darts = []; if (R.emptied || R.healed) camPackShot('leer'); if (R.healed) toast('Beim Start steckten noch Darts – das leere Board ist jetzt eingelesen'); }
+  if (R.ev === 'empty') { MC.takeout = 0; MC.darts = []; CAMPACK.still = []; if (R.emptied || R.healed) camPackShot('leer'); if (R.healed) toast('Beim Start steckten noch Darts – das leere Board ist jetzt eingelesen'); }
   if (R.ev === 'dart') { MC.takeout = 0; for (const d of R.add) mcHit(d); }
+  if (R.ev === 'same' && !hand && !MC.takeout && !mcFull()) camStill(camPackSet('gleich'));
   const open = R.ev === 'unclear' || R.more;   // more = zu den gemeldeten Darts bleibt noch etwas übrig, vielleicht ein zweiter
   if (open && !MC.moved) {
     if (++MC.tries < 3) MC.again = now + 200;
     else {   // auch mit neuen Bildern nicht eindeutig: beste Vermutung als „bitte prüfen“ eintragen
-      MC.tries = 0; camPackShot('unklar'); const T = await mcAsk({ do: 'take' }); if (gen !== MC.gen) return; MC.nd = T.n;
+      MC.tries = 0; camStill(camPackShot('unklar')); const T = await mcAsk({ do: 'take' }); if (gen !== MC.gen) return; MC.nd = T.n;
       if (T.dart) mcHit(T.dart, true); else if ((R.left || R.nB).some(v => v > .002)) toast('Kamera: Dart nicht erkannt – bitte eintippen');
     }
   } else if (!open) MC.tries = 0;
@@ -1822,7 +1860,7 @@ async function mcResult(R, hand) {
 }
 const mcNote = d => ({ d: segLabel(d.seg), at: camRound([d.x, d.y]), p: +d.p.toFixed(2), alt: d.alt ? segLabel(d.alt) : null, mm: +d.mm.toFixed(1), ok: d.ok, s: +d.s.toFixed(2), sd: [+d.sx.toFixed(2), +d.sy.toFixed(2)] });
 function mcHit(d, weak) {
-  MC.darts.push(d); const unsure = !!weak || d.p < .8;
+  MC.darts.push(d); MC.miss = null; const unsure = !!weak || d.p < .8;
   camEvent({ dart: { m: d.seg.m, n: d.seg.n }, board: [d.x, d.y], unsure, alt: d.alt && (unsure || d.p < .93) ? { m: d.alt.m, n: d.alt.n } : null, cams: d.ok, id: d.id });
 }
 // Darts, die flogen, während noch der Gegner dran war (Bot wirft noch, Dialog offen), jetzt eintragen – falls sie noch stecken
@@ -1939,7 +1977,7 @@ async function mcAgain() {
    Korrigierst du bei laufenden Ring-Kameras einen Dart, werden die Bilder davor und danach aufgehoben (höchstens acht
    Würfe), bis das Testpaket gespeichert ist. Die Bilder bleiben auf dem Gerät, bis du die Datei selbst weitergibst.
    ========================================================= */
-const CAMPACK = { shots: [], ev: [], timer: 0, fix: [], db: null };
+const CAMPACK = { shots: [], ev: [], timer: 0, fix: [], db: null, still: [] };   // still = Bilder dieser Aufnahme, auf denen nichts Neues gefunden wurde
 function camPackVideos() {
   if (MC.on) return MC.cams.map((c, i) => ({ label: c.label || 'Kamera ' + (i + 1), v: c.video, cap: c.cap, w: c.vw, h: c.vh, cal: c.calRec || null }));
   if (CAM.on && CAM.video) return [{ label: CAMLINK.role === 'view' ? 'Handy (Bild am PC)' : 'Handy', v: CAM.video, w: CAM.video.videoWidth, h: CAM.video.videoHeight, cal: APP.settings.camCal ? { pts: APP.settings.camCal } : null }];
@@ -1949,12 +1987,17 @@ function camPackShot(kind, info) {
   const vids = camPackVideos(); if (!vids.length) return null;
   const last = CAMPACK.shots[CAMPACK.shots.length - 1];
   if (last && last.kind === kind && kind === 'dart' && Date.now() - last.t < 400) { (last.darts = last.darts || []).push(info); return last; }   // zwei Darts im selben Bild
-  const set = { t: Date.now(), kind, darts: info ? [info] : [], img: vids.map(x => {
+  return camPackAdd(camPackSet(kind, info, vids));
+}
+function camPackSet(kind, info, vids = camPackVideos()) {
+  return { t: Date.now(), kind, darts: info ? [info] : [], img: vids.map(x => {
     let c = x.cap;   // Ring-Kameras: genau das Bild, das ausgewertet wurde
     if (!c) { const v = x.v; if (!v || !v.videoWidth) return Promise.resolve(null); c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); }
     return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
   }) };
-  CAMPACK.shots.push(set);
+}
+function camPackAdd(set) {
+  CAMPACK.shots.push(set); CAMPACK.shots.sort((a, b) => a.t - b.t);
   // höchstens 9 Bildsätze; das letzte Bild vom leeren Board bleibt immer drin
   while (CAMPACK.shots.length > 9) {
     const keep = [...CAMPACK.shots].reverse().find(x => x.kind === 'leer');
@@ -1962,6 +2005,8 @@ function camPackShot(kind, info) {
   }
   return set;
 }
+// Es hat sich etwas bewegt, aber kein neuer Dart: Bild merken, falls sich beim Ziehen zeigt, dass einer fehlt
+function camStill(set) { const L = CAMPACK.still; if (set) L.push(set); if (L.length > 3) L.splice(1, 1); }
 function camPackLater(kind, ms) { clearTimeout(CAMPACK.timer); CAMPACK.timer = setTimeout(() => camPackShot(kind), ms); }
 function camPackEv(ev) {
   if (typeof trail === 'function' && !ev.step) trail('kamera', ev.dart ? segLabel(ev.dart) + (ev.unsure ? ' (unsicher)' : '') : ev.reset ? 'Board leer' : ev.fell ? 'Dart gefallen' : ev.fix ? 'korrigiert' : 'Dart gezogen');
@@ -1993,10 +2038,15 @@ async function camNoteFix(was, now) {
   if (!MC.on || !MC.ready) return;
   const S0 = CAMPACK.shots, k = was && was.cam ? S0.findIndex(s => s.darts.some(d => d && d.id === was.cam)) : -1, lab = d => d ? (d.m ? segLabel(d) : '0') : null;
   camPackEv({ fix: { id: was && was.cam, was: lab(was), now: lab(now) } });
-  const B = k >= 0 ? S0[k - 1] : S0[S0.length - 1], A = k >= 0 ? S0[k] : was ? null : camPackShot('getippt', { dart: lab(now) }); if (!A) return;
-  const img = async s => s ? Promise.all(s.img) : null;
+  const miss = was ? null : MC.miss; if (!was) MC.miss = null; let A, B;
+  if (k >= 0) { A = S0[k]; B = S0[k - 1]; }
+  else if (was) return;
+  else if (miss) { A = miss[miss.length - 1] || S0.filter(s => s.kind === 'dart').pop(); const t = (miss[0] || A || {}).t; B = S0.filter(s => s.t < t).pop(); }   // erst nach dem Ziehen nachgetragen: die Bilder von damals
+  else { B = S0[S0.length - 1]; A = camPackShot('getippt', { dart: lab(now) }); }
+  if (!A) return;
+  const img = async s => s ? Promise.all(s.img) : null, E = B && B.kind !== 'leer' ? S0.filter(s => s.kind === 'leer' && s.t < B.t).pop() : null;   // leeres Board dazu: so lassen sich auch angestoßene Darts nachstellen
   camFixPut({ t: Date.now(), build: typeof APP_BUILD !== 'undefined' ? APP_BUILD : null, was: lab(was), now: lab(now), at: now && now.b ? now.b : null, id: was && was.cam, dart: k >= 0 ? A.darts.find(d => d.id === was.cam) : null,
-    ev: CAMPACK.ev.slice(-16), cams: MC.cams.map(c => ({ label: c.label, w: c.vw, h: c.vh, x: c.x || null })), g: MC.g, shape: MC.shape, before: await img(B), after: await img(A) });
+    ev: CAMPACK.ev.slice(-16), cams: MC.cams.map(c => ({ label: c.label, w: c.vw, h: c.vh, x: c.x || null })), g: MC.g, shape: MC.shape, empty: await img(E), before: await img(B), after: await img(A) });
 }
 // Von Hand getippt, obwohl die Ring-Kameras laufen: der Dart wurde offenbar nicht erkannt
 function camTyped(d) { if (MC.on && MC.ready && !CAM.tap && !MC.page && d.m) camNoteFix(null, d); }
@@ -2008,7 +2058,7 @@ async function camPackSave() {
   camPackShot('jetzt');
   const shots = [], F = [], urls = L => L ? Promise.all(L.map(camBlobURL)) : null;
   for (const x of CAMPACK.shots) shots.push({ t: x.t, kind: x.kind, darts: x.darts, img: await urls(await Promise.all(x.img)) });
-  for (const x of fix) F.push({ ...x, before: await urls(x.before), after: await urls(x.after) });
+  for (const x of fix) F.push({ ...x, empty: await urls(x.empty), before: await urls(x.before), after: await urls(x.after) });
   const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
   const pkg = { app: 'darts-kamera-test', v: 2, build: typeof APP_BUILD !== 'undefined' ? APP_BUILD : null, at: now.toISOString(),
     mode: MC.on ? 'ring' : CAMLINK.role === 'view' ? 'handy-am-pc' : 'handy',
